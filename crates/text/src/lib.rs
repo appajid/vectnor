@@ -10,10 +10,13 @@
 #![forbid(unsafe_code)]
 
 mod composer;
+mod context_alternates;
 pub mod craft_fonts;
 pub mod edit;
 pub mod embed;
 mod features;
+pub use context_alternates::{ContextAlternate, ContextAlternates, alternate_changes, alternates_in_context, is_alternate_feature};
+pub use fontdb::{GlyphAlternate, GlyphOrigin, JoiningPosition, Substitution, SubstitutionKind};
 mod fontdb;
 pub mod hyphen;
 mod layout;
@@ -26,6 +29,7 @@ pub mod thread;
 
 pub use craft_fonts::{CRAFT_FONTS, CraftFont, WEB_FONTS, WebFont};
 pub use features::{LIGATURE_TRACKING_LIMITS, OtFeatures, explicit_ligatures, ligatures_suppressed_by};
+pub use features::{MAX_FEATURE_VALUE, MAX_STYLE_FEATURES};
 pub use fontdb::{
     FALLBACK_FAMILY, FontClass, FontDb, FontFace, FontMatch, FontTraits, IcfMargins, PlatformFontFiles, WantedFont, WantedFonts, app_font_dir,
     is_font_file, is_suitcase, set_app_font_dir, set_platform_font_files, set_user_font_dirs, style_weight, system_font_dirs, user_font_dirs,
@@ -109,6 +113,51 @@ pub struct PositionedGlyph {
     pub xf: Affine,
     /// True when the logical leading edge is the glyph’s right edge.
     pub rtl: bool,
+    /// Inner ligature stops: source grapheme byte and fraction of the glyph's own width.
+    pub carets: Vec<(usize, f64)>,
+    /// Font advance at the glyph's size and scale, excluding added spacing.
+    pub width: f64,
+    /// Glyph placement relative to the left of its advance, in text space.
+    pub width_start: f64,
+}
+
+impl PositionedGlyph {
+    fn width_stops(&self) -> impl Iterator<Item = (usize, f64)> + '_ {
+        std::iter::once((self.byte, 0.0)).chain(self.carets.iter().copied()).chain(std::iter::once((self.byte.saturating_add(self.len), 1.0)))
+    }
+    fn stops_along(&self, extent: f64) -> impl Iterator<Item = (usize, f64)> + '_ {
+        let (width, start) = if self.width > 0.0 && self.width.is_finite() {
+            (self.width, if self.width_start.is_finite() { self.width_start } else { 0.0 })
+        } else {
+            (extent, 0.0)
+        };
+        let ends = (self.byte, self.byte.saturating_add(self.len));
+        self.width_stops().map(move |(b, f)| {
+            if b == ends.0 {
+                (b, 0.0)
+            } else if b == ends.1 {
+                (b, extent)
+            } else if self.rtl {
+                (b, extent - start - (1.0 - f) * width)
+            } else {
+                (b, start + f * width)
+            }
+        })
+    }
+    pub fn caret_offset(&self, byte: usize, extent: f64) -> f64 {
+        if byte <= self.byte || self.len == 0 {
+            return 0.0;
+        }
+        let mut from = (self.byte, 0.0);
+        for (b, d) in self.stops_along(extent).skip(1) {
+            if byte <= b {
+                let span = b.saturating_sub(from.0).max(1) as f64;
+                return from.1 + (d - from.1) * (byte - from.0) as f64 / span;
+            }
+            from = (b, d);
+        }
+        extent
+    }
 }
 
 /// One line of laid-out text.
@@ -270,15 +319,31 @@ fn dir(angle: f64) -> Vec2 {
     Vec2::new(angle.cos(), angle.sin())
 }
 
+fn cluster_extent(layout: &TextLayout, glyphs: &[PositionedGlyph], i: usize) -> Option<(f64, f64)> {
+    let g = glyphs.get(i).filter(|_| !layout.vertical && !layout.on_path)?;
+    let same = |o: &PositionedGlyph| o.byte == g.byte && (o.len == g.len || (o.len == 0 && o.advance == 0.0));
+    let start = glyphs.get(..i)?.iter().rposition(|o| !(o.byte == g.byte && o.len == g.len)).map_or(0, |p| p + 1);
+    let end = glyphs.get(i..)?.iter().position(|o| !same(o)).map_or(glyphs.len(), |p| i + p);
+    let span = glyphs.get(start..end)?;
+    let left = span.iter().map(|o| o.origin.x).fold(f64::INFINITY, f64::min);
+    let right = span.iter().map(|o| o.origin.x + o.advance).fold(f64::NEG_INFINITY, f64::max);
+    (left.is_finite() && right.is_finite()).then_some((left, right))
+}
+
 /// Caret for byte offset `byte`, as a (top, bottom) segment in text space.
 pub fn caret_position(layout: &TextLayout, byte: usize) -> (Point, Point) {
     let Some(line) = layout.lines.get(layout.line_of(byte)) else {
         return (Point::ZERO, Point::ZERO);
     };
     let glyphs = layout.glyphs.get(line.glyph_start..line.glyph_end).unwrap_or_default();
-    let (pos, angle) = if let Some(g) = glyphs.iter().find(|g| g.byte <= byte && g.byte + g.len > byte) {
-        let frac = if byte <= g.byte { 0.0 } else { (byte - g.byte) as f64 / g.len.max(1) as f64 };
-        (g.origin + dir(g.angle) * (g.advance * if g.rtl { 1.0 - frac } else { frac }), g.angle)
+    let (pos, angle) = if let Some(i) = glyphs.iter().position(|g| g.byte <= byte && g.byte + g.len > byte) {
+        let g = &glyphs[i];
+        let (origin, advance) = match cluster_extent(layout, glyphs, i) {
+            Some((left, right)) => (Point::new(left, g.origin.y), right - left),
+            None => (g.origin, g.advance),
+        };
+        let off = g.caret_offset(byte, advance);
+        (origin + dir(g.angle) * if g.rtl { advance - off } else { off }, g.angle)
     } else if let Some(g) = glyphs.iter().max_by_key(|g| g.byte + g.len) {
         (g.origin + dir(g.angle) * if g.rtl { 0.0 } else { g.advance }, g.angle)
     } else {
@@ -293,11 +358,16 @@ pub fn caret_position(layout: &TextLayout, byte: usize) -> (Point, Point) {
 /// Byte offset nearest to the text-space point `p` (for clicking/dragging with the Type tool).
 pub fn hit_byte(layout: &TextLayout, p: Point) -> usize {
     if layout.on_path {
-        let best = layout.glyphs.iter().enumerate().min_by(|(_, a), (_, b)| {
-            let ca = a.origin + dir(a.angle) * (a.advance * 0.5);
-            let cb = b.origin + dir(b.angle) * (b.advance * 0.5);
-            (p - ca).hypot2().total_cmp(&(p - cb).hypot2())
-        });
+        // The distance from `p` to a glyph's middle, or to one of its inner ligature caret stops
+        // when that is nearer (a stop can lie past the glyph's advance).
+        let near = |g: &PositionedGlyph| {
+            let along = dir(g.angle);
+            let mid = (p - (g.origin + along * (g.advance * 0.5))).hypot2();
+            (g.stops_along(g.advance).filter(|(b, _)| *b != g.byte && *b != g.byte + g.len))
+                .map(|(_, d)| (p - (g.origin + along * if g.rtl { g.advance - d } else { d })).hypot2())
+                .fold(mid, f64::min)
+        };
+        let best = layout.glyphs.iter().enumerate().min_by(|(_, a), (_, b)| near(a).total_cmp(&near(b)));
         let Some((i, g)) = best else { return layout.lines.first().map_or(0, |l| l.start) };
         // `first` and `last` are the first and last glyphs of the cluster. A click before the middle of
         // the cluster, measured along the first glyph's direction, goes to the cluster's start.
@@ -305,6 +375,14 @@ pub fn hit_byte(layout: &TextLayout, p: Point) -> usize {
         let first = layout.glyphs.get(..=i).unwrap_or_default().iter().rev().take_while(same).last().unwrap_or(g);
         let last = layout.glyphs.get(i..).unwrap_or_default().iter().take_while(same).last().unwrap_or(g);
         let along = dir(first.angle);
+        if !g.carets.is_empty() {
+            // A ligature: the nearest of its caret stops, measured along it from its logical
+            // leading edge in text space, within the span its stops cover.
+            let (lo, hi) = g.stops_along(g.advance).fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), (_, d)| (lo.min(d), hi.max(d)));
+            let t = (p - g.origin).dot(along);
+            let at = (if g.rtl { g.advance - t } else { t }).max(lo).min(hi);
+            return g.stops_along(g.advance).min_by(|a, b| (a.1 - at).abs().total_cmp(&(b.1 - at).abs())).map_or(g.byte, |s| s.0);
+        }
         let span = (last.origin + dir(last.angle) * last.advance - first.origin).dot(along);
         return if ((p - first.origin).dot(along) < span * 0.5) != g.rtl { g.byte } else { g.byte + g.len };
     }
@@ -343,19 +421,23 @@ pub fn byte_in_line(layout: &TextLayout, li: usize, x: f64) -> usize {
     let Some(line) = layout.lines.get(li) else { return 0 };
     let glyphs = layout.glyphs.get(line.glyph_start..line.glyph_end).unwrap_or_default();
     // A cluster drawn with several adjacent glyphs (a Devanagari pre-base matra and its consonant,
-    // a consonant and its reph) has one caret stop at each end of its glyphs taken together.
+    // a consonant and its reph) has one caret stop at each end of its glyphs taken together. The
+    // tatweels of a kashida have no source length or advance and come after the glyphs of the
+    // letter after the kashida in the text; they belong to that letter's cluster. A list marker's
+    // glyphs (no source length, an advance) are a cluster of their own. A ligature also has a stop
+    // at each of its caret stops.
     let mut clusters: Vec<(f64, f64, &PositionedGlyph)> = Vec::with_capacity(glyphs.len());
     for g in glyphs {
         let left = layout.logical_point(g.origin).x;
         let right = left + g.advance;
         match clusters.last_mut() {
-            Some((l, r, c)) if c.byte == g.byte && c.len == g.len => (*l, *r) = (l.min(left), r.max(right)),
+            Some((l, r, c)) if c.byte == g.byte && (c.len == g.len || (g.len == 0 && g.advance == 0.0)) => (*l, *r) = (l.min(left), r.max(right)),
             _ => clusters.push((left, right, g)),
         }
     }
     let nearest = clusters
         .iter()
-        .flat_map(|&(left, right, g)| if g.rtl { [(right, g.byte), (left, g.byte + g.len)] } else { [(left, g.byte), (right, g.byte + g.len)] })
+        .flat_map(|&(left, right, g)| g.stops_along(right - left).map(move |(b, d)| (if g.rtl { right - d } else { left + d }, b)))
         .min_by(|a, b| (a.0 - x).abs().total_cmp(&(b.0 - x).abs()));
     nearest.map_or(line.start, |(_, byte)| byte)
 }
@@ -384,11 +466,13 @@ pub fn line_end_of(layout: &TextLayout, byte: usize) -> usize {
 
 /// Caret x position (text space) of `byte` on line `li`.
 fn x_in_line(layout: &TextLayout, li: usize, byte: usize) -> f64 {
-    let line = &layout.lines[li];
+    let Some(line) = layout.lines.get(li) else { return 0.0 };
     let glyphs = layout.glyphs.get(line.glyph_start..line.glyph_end).unwrap_or_default();
-    if let Some(g) = glyphs.iter().find(|g| g.byte <= byte && g.byte + g.len > byte) {
-        let frac = if byte <= g.byte { 0.0 } else { (byte - g.byte) as f64 / g.len.max(1) as f64 };
-        return layout.logical_point(g.origin).x + g.advance * if g.rtl { 1.0 - frac } else { frac };
+    if let Some(i) = glyphs.iter().position(|g| g.byte <= byte && g.byte + g.len > byte) {
+        let g = &glyphs[i];
+        let (left, advance) = cluster_extent(layout, glyphs, i).map_or((layout.logical_point(g.origin).x, g.advance), |(l, r)| (l, r - l));
+        let off = g.caret_offset(byte, advance);
+        return left + if g.rtl { advance - off } else { off };
     }
     glyphs.iter().max_by_key(|g| g.byte + g.len).map_or(line.x0, |g| layout.logical_point(g.origin).x + if g.rtl { 0.0 } else { g.advance })
 }
@@ -416,12 +500,24 @@ pub fn selection_quads(layout: &TextLayout, a: usize, b: usize) -> Vec<[Point; 4
     if a == b {
         return out;
     }
+    // The part of glyph `g` that the selection covers, as distances in text space from its left
+    // (its start along a path), the smaller first: all of its advance, or the characters of a
+    // ligature that are selected. A ligature caret past a shortened advance lies outside it.
+    let covered = |g: &PositionedGlyph| {
+        if g.len == 0 {
+            return (g.advance.min(0.0), g.advance.max(0.0));
+        }
+        let (fa, fb) = (g.caret_offset(a.max(g.byte), g.advance), g.caret_offset(b.min(g.byte + g.len), g.advance));
+        let (f0, f1) = if g.rtl { (g.advance - fb, g.advance - fa) } else { (fa, fb) };
+        (f0.min(f1), f0.max(f1))
+    };
     if layout.on_path {
-        for g in layout.glyphs.iter().filter(|g| g.byte >= a && g.byte < b) {
-            let li = &layout.lines[0];
+        for g in layout.glyphs.iter().filter(|g| g.byte < b && g.byte + g.len > a) {
+            let Some(li) = layout.lines.first() else { return out };
             let d = dir(g.angle);
             let up = Vec2::new(d.y, -d.x);
-            let (p0, p1) = (g.origin, g.origin + d * g.advance);
+            let (f0, f1) = covered(g);
+            let (p0, p1) = (g.origin + d * f0, g.origin + d * f1);
             out.push([p0 + up * li.ascent, p1 + up * li.ascent, p1 - up * li.descent, p0 - up * li.descent]);
         }
         return out;
@@ -430,7 +526,8 @@ pub fn selection_quads(layout: &TextLayout, a: usize, b: usize) -> Vec<[Point; 4
         for g in layout.glyphs.iter().filter(|g| g.byte < b && g.byte + g.len > a) {
             let Some(l) = layout.lines.get(g.line) else { continue };
             let p = layout.logical_point(g.origin);
-            let (x0, x1) = (p.x, p.x + g.advance);
+            let (f0, f1) = covered(g);
+            let (x0, x1) = (p.x + f0, p.x + f1);
             out.push(
                 [
                     Point::new(x0, l.baseline - l.ascent),
@@ -454,6 +551,7 @@ pub fn selection_quads(layout: &TextLayout, a: usize, b: usize) -> Vec<[Point; 4
             let last = layout.glyphs[l.glyph_start..l.glyph_end].last().map_or(l.x1, |g| layout.logical_point(g.origin).x + g.advance);
             xb = last.max(l.x1) + (l.ascent + l.descent) * 0.25;
         }
+        let (xa, xb) = (xa.min(xb), xa.max(xb));
         if xb - xa <= 1e-9 {
             continue;
         }
@@ -496,7 +594,7 @@ fn caret_horizontal_filtered(layout: &TextLayout, byte: usize, right: bool, vali
         (layout.logical_point(caret_position(layout, b).0).x, if rtl { -(b as f64) } else { b as f64 })
     };
     let (x, order) = stop(byte);
-    let mut stops: Vec<_> = glyphs.iter().flat_map(|g| [g.byte, g.byte + g.len]).collect();
+    let mut stops: Vec<_> = glyphs.iter().flat_map(|g| g.width_stops().map(|(b, _)| b)).collect();
     stops.sort_unstable();
     stops.dedup();
     stops
@@ -577,3 +675,14 @@ mod tests_vertical;
 #[cfg(test)]
 #[path = "../build/web_fonts.rs"]
 mod web_fonts_build;
+
+#[cfg(test)]
+mod tests_ligature_carets;
+
+#[cfg(test)]
+mod tests_glyph_alternates;
+
+/// Resolved bidi direction of a source byte in its paragraph (including embeddings).
+pub fn char_is_rtl(text: &str, direction: Option<vectnor_doc::ParaDirection>, byte: usize) -> bool {
+    layout::para_bidi(text, direction).and_then(|b| b.levels.get(byte).copied()).is_some_and(|level| level.is_rtl())
+}

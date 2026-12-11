@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (named AI paragraph styles and source scaling; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (ligature carets and joined alternates; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -271,3 +271,7 @@ G9 shrank: named ATE keys, text strokes/kerning, later-frame ownership and place
 ## G9/G4 named paragraph style follow-up — 2026-12-12
 
 Named AI paragraph styles and source-scaled definitions are locally implemented, including overrides, uniform area/path scale and baseline preservation. Newer paragraph options, live parent graphs, live-envelope remapping and broader ligature/cluster work remain. Estimates and scores unchanged. [Audit](vectnor/upstream-paragraph-styles-2026-12-12.json).
+
+## G4 caret/alternate follow-up — 2026-12-12
+
+Adapted scopes #5225/#6084/#6565 add internal ligature stops, feature-range joined shaping, contextual glyph choice and no-op reporting. This shrinks the caret/OpenType gap; it does not close broader Indic/IME, composite-font, styled-mark, ruby or vertical-control work. Stage, scores and hours remain unchanged. [Source audit and verification](vectnor/upstream-joined-text-2026-12-12.json).

@@ -19,6 +19,62 @@ use crate::{Composer, FirstBaseline, InlineGlyph, LayoutOptions, LineInfo, OtFea
 
 const EPS: f64 = 1e-6;
 
+fn ligature_carets(text: &str, g: &SGlyph, rtl: bool, upright: bool) -> Vec<(usize, f64)> {
+    use unicode_segmentation::UnicodeSegmentation;
+    let Some(s) = g.byte.checked_add(g.len).and_then(|end| text.get(g.byte..end)).filter(|_| g.len > 1) else { return Vec::new() };
+    let starts: Vec<usize> = s.grapheme_indices(true).skip(1).map(|(i, _)| g.byte + i).collect();
+    if starts.is_empty() {
+        return Vec::new();
+    }
+    let parts = starts.len() + 1;
+    let from_font = if upright {
+        let (cell, top) = upright_extent(g);
+        g.face
+            .vertical_ligature_carets(g.gid, starts.len(), top, cell)
+            .filter(|c| c.len() == starts.len() && cell > 0.0)
+            .map(|c| c.into_iter().map(|d| d / cell).collect::<Vec<f64>>())
+    } else {
+        let advance = g.face.advance(g.gid);
+        g.face
+            .ligature_carets(g.gid, starts.len())
+            .filter(|c| c.len() == starts.len() && advance > 0.0)
+            .map(|c| c.into_iter().map(|x| if rtl { 1.0 - x / advance } else { x / advance }).collect::<Vec<f64>>())
+    };
+    let mut at = from_font.unwrap_or_else(|| (1..parts).map(|j| j as f64 / parts as f64).collect());
+    at.sort_by(f64::total_cmp);
+    starts.into_iter().zip(at).collect()
+}
+
+fn takes_cell(g: &SGlyph) -> bool {
+    g.adv > 0.0 || g.face.advance(g.gid) > 0.0
+}
+
+fn keep_lone_ligature_carets(glyphs: &mut [PositionedGlyph]) {
+    if glyphs.iter().all(|g| g.carets.is_empty()) {
+        return;
+    }
+    let mut count: std::collections::HashMap<(usize, usize), usize> = std::collections::HashMap::new();
+    for g in glyphs.iter().filter(|g| g.len > 0) {
+        *count.entry((g.byte, g.len)).or_default() += 1;
+    }
+    for g in glyphs.iter_mut().filter(|g| !g.carets.is_empty()) {
+        if count.get(&(g.byte, g.len)).is_some_and(|n| *n > 1) {
+            g.carets.clear();
+        }
+    }
+}
+
+pub(super) fn upright_extent(g: &SGlyph) -> (f64, f64) {
+    match g.face.vertical_glyph(g.gid) {
+        Some((advance, origin)) => (advance, origin),
+        None => {
+            let em = g.face.units_per_em();
+            let cell = g.face.advance(g.gid).max(em);
+            (cell, EM_CENTER * em + cell * 0.5)
+        }
+    }
+}
+
 struct Ctx<'a> {
     on_path: bool,
     db: &'a FontDb,
@@ -70,7 +126,9 @@ impl Ctx<'_> {
             // Inline graphics: art space to glyph space (no font outline).
             Some(ib) => Affine::translate((-lead, -g.bshift)) * ib.xf,
             None => {
-                Affine::rotate(-g.rotation.to_radians()) * Affine::translate((g.dx - lead, g.dy - g.bshift)) * Affine::scale_non_uniform(g.sx, g.sy)
+                Affine::rotate(-g.rotation.to_radians())
+                    * Affine::translate((g.kern_shift + g.dx - lead, g.dy - g.bshift))
+                    * Affine::scale_non_uniform(g.sx, g.sy)
             }
         };
         let mut m = pre * local;
@@ -90,7 +148,7 @@ impl Ctx<'_> {
             // middle of its own cell, not of its advance (tracking and justification add space
             // after the cell, and must not push the glyph off the centre line).
             let em = self.style_at(g.byte).size;
-            let cell = if g.adv > 0.0 { upright_cell(g) } else { advance };
+            let cell = if takes_cell(g) { upright_cell(g) } else { advance };
             // A leading space taken off moves it up the column after the turn (moving the
             // turning point instead would move it across the column too).
             m = Affine::translate((-g.lead, 0.0))
@@ -108,6 +166,29 @@ impl Ctx<'_> {
             p
         };
         let font_id = g.face.id();
+        // Its own width along the baseline: its font advance through its size, scale and the glyph
+        // scaling `pre` adds. In vertical type, an upright glyph's own length down the column is
+        // its cell with the Proportional Metrics change to it, and a tate-chu-yoko glyph takes its
+        // advance, as an inline graphic does.
+        let upright = self.vertical && g.inline.is_none() && g.tcy.is_none() && takes_cell(g) && stands_upright(g);
+        let width = if g.inline.is_some() || (self.vertical && g.tcy.is_some()) {
+            advance
+        } else if upright {
+            Some(upright_cell(g)).filter(|w| w.is_finite() && *w > 0.0).unwrap_or(advance)
+        } else {
+            let [a, b, ..] = pre.as_coeffs();
+            Some(g.face.advance(g.gid) * g.sx * a.hypot(b)).filter(|w| w.is_finite()).unwrap_or(advance)
+        };
+        // Where its own width starts along its advance: the shaper's placement, a leading space
+        // taken off and right-to-left manual kerning move the glyph along the line. An upright or
+        // tate-chu-yoko glyph in vertical type starts its cell at the start of its advance.
+        let width_start = if g.inline.is_none() && !upright && !(self.vertical && g.tcy.is_some()) {
+            let [a, b, ..] = pre.as_coeffs();
+            Some((g.kern_shift + g.dx - g.lead) * a.hypot(b)).filter(|s| s.is_finite()).unwrap_or(0.0)
+        } else {
+            0.0
+        };
+
         if let Some(art) = g.inline.as_ref().and_then(|ib| ib.art) {
             self.out.inlines.push(InlineGlyph { run: g.run, byte: g.byte, glyph: self.out.glyphs.len(), xf: m, bounds: m.transform_rect_bbox(art) });
         }
@@ -125,6 +206,9 @@ impl Ctx<'_> {
             xf: m,
             // Vertical type keeps its logical order down the column.
             rtl: g.level.is_rtl() && !self.vertical,
+            carets: if g.inline.is_some() { Vec::new() } else { ligature_carets(self.text, g, g.level.is_rtl() && !self.vertical, upright) },
+            width,
+            width_start,
         });
     }
 }
@@ -342,6 +426,7 @@ fn layout_once(db: &FontDb, t: &TextObject, opts: &LayoutOptions) -> TextLayout 
         cx.out.vertical = true;
         cx.out.line_xf = line_xf;
     }
+    keep_lone_ligature_carets(&mut cx.out.glyphs);
     finish_bounds(&mut cx.out);
     cx.out
 }
@@ -1155,6 +1240,7 @@ mod wrapping_tests {
                 len,
                 run: 0,
                 adv,
+                kern_shift: 0.0,
                 dx: 0.0,
                 dy: 0.0,
                 sx: 1.0,

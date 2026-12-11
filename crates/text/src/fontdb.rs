@@ -13,6 +13,12 @@ use skrifa::raw::FileRef;
 use skrifa::string::StringId;
 use skrifa::{GlyphId, MetadataProvider, Tag};
 
+mod alternates;
+mod gsub;
+pub use alternates::GlyphAlternate;
+pub(crate) use alternates::listed;
+pub use gsub::{GlyphOrigin, JoiningPosition, Substitution, SubstitutionKind};
+
 /// The family used when a requested family is unknown (Illustrator's Myriad Pro analogue).
 pub const FALLBACK_FAMILY: &str = "Source Sans 3";
 
@@ -89,6 +95,9 @@ pub struct FontFace {
     pub(crate) instance: Option<harfrust::ShaperInstance>,
     /// [`Self::ideographic_centre`], read once: layout asks for it per glyph.
     ideographic_centre: std::sync::OnceLock<f64>,
+    gsub: std::sync::OnceLock<gsub::GsubIndex>,
+    unencoded: std::sync::OnceLock<Arc<[u32]>>,
+    named_chars: std::sync::OnceLock<HashMap<String, char>>,
     /// [`Self::icf_margins`], read once.
     icf_margins: std::sync::OnceLock<IcfMargins>,
 }
@@ -154,6 +163,17 @@ impl FontFace {
     pub fn vertical_metrics(&self) -> (f64, f64) {
         (self.ascent, self.descent)
     }
+    pub fn postscript_name(&self) -> String {
+        let squeeze = |s: &str| -> String { s.chars().filter(|c| c.is_ascii_graphic() && !"[](){}<>/%".contains(*c)).collect() };
+        let own = self.skrifa().and_then(|f| localized(&f, StringId::POSTSCRIPT_NAME).into_iter().map(|(_, s)| s).next()).map(|s| squeeze(&s));
+        match own.filter(|s| !s.is_empty()) {
+            Some(name) if self.variations.is_empty() => name,
+            own => {
+                let prefix = own.as_deref().and_then(|n| n.split('-').next()).map_or_else(|| squeeze(&self.family), str::to_string);
+                format!("{prefix}-{}", squeeze(&self.style))
+            }
+        }
+    }
     /// Every mapped character and its glyph id, sorted by code point (the Glyphs panel).
     pub fn chars(&self) -> Vec<(char, u32)> {
         let Some(f) = self.skrifa() else { return vec![] };
@@ -168,6 +188,54 @@ impl FontFace {
             .and_then(|f| f.glyph_metrics(Size::unscaled(), self.location()).advance_width(GlyphId::new(gid)))
             .map(|a| a as f64)
             .unwrap_or(self.upem * 0.5)
+    }
+    fn ligature_caret_coordinates(&self, gid: u32, count: usize) -> Option<Vec<f64>> {
+        use skrifa::raw::TableProvider;
+        use skrifa::raw::tables::gdef::CaretValue;
+        use skrifa::raw::tables::layout::DeviceOrVariationIndex;
+        use skrifa::raw::tables::variations::DeltaSetIndex;
+        let font = self.skrifa()?;
+        let gdef = font.gdef().ok()?;
+        let list = gdef.lig_caret_list()?.ok()?;
+        let index = list.coverage().ok()?.get(GlyphId::new(gid))?;
+        let glyph = list.lig_glyphs().get(usize::from(index)).ok()?;
+        if usize::from(glyph.caret_count()) != count {
+            return None;
+        }
+        let carets = glyph
+            .caret_values()
+            .iter()
+            .map(|c| match c.ok()? {
+                CaretValue::Format1(v) => Some(f64::from(v.coordinate())),
+                CaretValue::Format3(v) => {
+                    let coordinate = f64::from(v.coordinate());
+                    if v.device_offset().is_null() {
+                        return Some(coordinate);
+                    }
+                    match v.device().ok()? {
+                        DeviceOrVariationIndex::Device(_) => Some(coordinate),
+                        DeviceOrVariationIndex::VariationIndex(ix) => {
+                            let store = gdef.item_var_store()?.ok()?;
+                            let index = DeltaSetIndex { outer: ix.delta_set_outer_index(), inner: ix.delta_set_inner_index() };
+                            Some(coordinate + store.compute_delta(index, self.location.coords()).ok()?.to_f64())
+                        }
+                    }
+                }
+                CaretValue::Format2(_) => None,
+            })
+            .collect::<Option<Vec<f64>>>()?;
+        (!carets.is_empty()).then_some(carets)
+    }
+    pub fn ligature_carets(&self, gid: u32, count: usize) -> Option<Vec<f64>> {
+        let carets = self.ligature_caret_coordinates(gid, count)?;
+        let advance = self.advance(gid);
+        let inside = carets.iter().all(|x| *x > 0.0 && *x < advance) && carets.windows(2).all(|w| w[0] < w[1]);
+        inside.then_some(carets)
+    }
+    pub fn vertical_ligature_carets(&self, gid: u32, count: usize, top: f64, cell: f64) -> Option<Vec<f64>> {
+        let carets = self.ligature_caret_coordinates(gid, count)?;
+        let inside = carets.iter().all(|y| *y < top && *y > top - cell) && carets.windows(2).all(|w| w[0] < w[1]);
+        inside.then(|| carets.iter().rev().map(|y| top - y).collect())
     }
     /// Glyph `gid` set upright in vertical type, from the font's vertical metrics: (its advance down
     /// the column, the height above the baseline of its vertical origin, the top of its cell), in
@@ -1358,6 +1426,9 @@ fn make_face(bytes: FontBytes, index: u32, spec: FaceStyle, path: Option<std::pa
         path,
         ideographic_centre: std::sync::OnceLock::new(),
         icf_margins: std::sync::OnceLock::new(),
+        gsub: std::sync::OnceLock::new(),
+        unencoded: std::sync::OnceLock::new(),
+        named_chars: std::sync::OnceLock::new(),
     })
 }
 

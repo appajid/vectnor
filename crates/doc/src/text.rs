@@ -63,7 +63,7 @@ pub struct CharStyle {
     #[serde(default)]
     pub all_caps: bool,
     /// OpenType features that differ from the defaults (OpenType panel), as tags: `"dlig"` turns
-    /// a feature on, `"-liga"` off.
+    /// a feature on, `"-liga"` off; `"salt=2"` chooses the second alternate.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub features: Vec<String>,
     /// Character style (Character Styles panel) these attributes come from; None = Normal.
@@ -98,6 +98,28 @@ pub struct CharStyle {
     /// BCP 47 shaping language; none preserves the existing English default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    /// Another glyph of the font for the run's first character (Glyphs panel › Show › Alternates
+    /// for Current Selection). The text keeps the character; layout draws the chosen glyph while
+    /// the run starts with that character and is set in the face the choice names, and the
+    /// default glyph otherwise. Saved only when set.
+    #[serde(default, rename = "glyphAlternate", skip_serializing_if = "Option::is_none")]
+    pub glyph_alternate: Option<GlyphChoice>,
+}
+
+/// A glyph chosen for one character ([`CharStyle::glyph_alternate`]): the glyph id and the face it
+/// belongs to, named by its PostScript name and version string, so that a glyph id is never used
+/// in another font or another version of the font.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct GlyphChoice {
+    /// The character the glyph is drawn for.
+    pub ch: char,
+    /// The glyph id in the face.
+    pub gid: u32,
+    /// The face's PostScript name (`SourceSans3-Regular`).
+    pub font: String,
+    /// The face's version string (`Version 3.052`); empty when it has none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub version: String,
 }
 
 /// Where a character smaller than the largest on its line lines up with it: on the Roman
@@ -209,6 +231,7 @@ impl Default for CharStyle {
             position: CharPosition::Normal,
             char_align: CharAlign::RomanBaseline,
             language: None,
+            glyph_alternate: None,
             small_caps: None,
         }
     }

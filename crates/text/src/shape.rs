@@ -7,7 +7,7 @@ use unicode_bidi::Level;
 use unicode_script::{Script, UnicodeScript};
 use unicode_segmentation::UnicodeSegmentation;
 
-use harfrust::{Direction, Feature, ShapeOptions, UnicodeBuffer};
+use harfrust::{Direction, Feature, ShapeOptions, Tag, UnicodeBuffer};
 use skrifa::MetadataProvider;
 use skrifa::charmap::Charmap;
 use skrifa::instance::Size;
@@ -29,6 +29,8 @@ pub(crate) struct SGlyph {
     /// Advance in points (tracking, manual kerning and horizontal scale applied).
     pub adv: f64,
     /// Offset from the pen position, y down.
+    /// RTL manual kerning moves the ink right, leaving spacing on the left.
+    pub kern_shift: f64,
     pub dx: f64,
     pub dy: f64,
     /// Outline scale (font units -> points).
@@ -291,7 +293,7 @@ pub(crate) fn shape_range(
             && let Some(previous) = spans.last_mut()
             && previous.art.is_none()
             && previous.bytes.end == a
-            && *previous.st == **st
+            && shapes_alike(previous.st, st)
         {
             previous.bytes.end = b;
             previous.source_runs.end = ri + 1;
@@ -340,7 +342,7 @@ pub(crate) fn shape_range(
             if (face.id() != seg.face.id() || small != seg.small || level != seg.level || script_change) && !is_mark(c) {
                 if i > seg.range.start {
                     seg.range.end = i;
-                    shape_segment(text, &range, &seg, feats, out);
+                    shape_segment(text, &range, &seg, runs, &source_runs, feats, out);
                 }
                 seg = Segment { range: i..i, face, small, level, ..seg };
             }
@@ -350,7 +352,7 @@ pub(crate) fn shape_range(
         }
         if b > seg.range.start {
             seg.range.end = b;
-            shape_segment(text, &range, &seg, feats, out);
+            shape_segment(text, &range, &seg, runs, &source_runs, feats, out);
         }
         for glyph in &mut out[group_output_start..] {
             glyph.run = source_run_at(runs, &source_runs, glyph.byte).unwrap_or(source_runs.start);
@@ -363,6 +365,73 @@ pub(crate) fn shape_range(
     {
         o.sort_by_key(|g| g.byte);
     }
+}
+
+/// Feature changes apply to byte ranges of one shaping buffer. Other drawing attributes
+/// still split spans; exhaustiveness makes new model fields an explicit decision.
+fn shapes_alike(a: &CharStyle, b: &CharStyle) -> bool {
+    let CharStyle {
+        font_family,
+        font_style,
+        font_version,
+        size,
+        leading,
+        tracking,
+        kerning,
+        baseline_shift,
+        h_scale,
+        v_scale,
+        rotation,
+        fill,
+        stroke,
+        stroke_width,
+        underline,
+        strikethrough,
+        all_caps,
+        style_name,
+        overprint_fill,
+        overprint_stroke,
+        stroke_cap,
+        stroke_join,
+        stroke_miter_limit,
+        stroke_dash,
+        position,
+        small_caps,
+        char_align,
+        language,
+        features: _,
+        glyph_alternate: _,
+    } = a;
+    a.glyph_alternate.is_none()
+        && b.glyph_alternate.is_none()
+        && font_family == &b.font_family
+        && font_style == &b.font_style
+        && font_version == &b.font_version
+        && size == &b.size
+        && leading == &b.leading
+        && tracking == &b.tracking
+        && kerning == &b.kerning
+        && baseline_shift == &b.baseline_shift
+        && h_scale == &b.h_scale
+        && v_scale == &b.v_scale
+        && rotation == &b.rotation
+        && fill == &b.fill
+        && stroke == &b.stroke
+        && stroke_width == &b.stroke_width
+        && underline == &b.underline
+        && strikethrough == &b.strikethrough
+        && all_caps == &b.all_caps
+        && style_name == &b.style_name
+        && overprint_fill == &b.overprint_fill
+        && overprint_stroke == &b.overprint_stroke
+        && stroke_cap == &b.stroke_cap
+        && stroke_join == &b.stroke_join
+        && stroke_miter_limit == &b.stroke_miter_limit
+        && stroke_dash == &b.stroke_dash
+        && position == &b.position
+        && small_caps == &b.small_caps
+        && char_align == &b.char_align
+        && language == &b.language
 }
 
 /// Index in the original run list containing `byte`, limited to one coalesced shaping span.
@@ -438,6 +507,7 @@ fn inline_glyph(face: &Arc<FontFace>, st: &CharStyle, art: &InlineArt, run: usiz
         len: range.len().max(1),
         run,
         adv: if adv.is_finite() { adv } else { 0.0 },
+        kern_shift: 0.0,
         dx: 0.0,
         dy: 0.0,
         // Not used to draw (the art has its own transform), but they make the glyph's em box
@@ -480,7 +550,26 @@ fn is_mark(c: char) -> bool {
         || matches!(c, '\u{200C}' | '\u{200D}' | '\u{FE00}'..='\u{FE0F}')
 }
 
-fn shape_segment(text: &str, context: &Range<usize>, seg: &Segment, feats: &OtFeatures, out: &mut Vec<SGlyph>) {
+fn ranged_features(base: &[Feature], own: &[Feature], range: Range<usize>, out: &mut Vec<Feature>) {
+    const ON_BY_DEFAULT: [&[u8; 4]; 7] = [b"kern", b"liga", b"clig", b"calt", b"apkn", b"vkrn", b"vapk"];
+    for f in own.iter().filter(|f| !base.iter().any(|b| b.tag == f.tag && b.value == f.value)) {
+        out.push(Feature::new(f.tag, f.value, range.start..=range.end));
+    }
+    for b in base.iter().filter(|b| !own.iter().any(|f| f.tag == b.tag)) {
+        let default = ON_BY_DEFAULT.iter().any(|t| Tag::new(t) == b.tag);
+        out.push(Feature::new(b.tag, u32::from(default), range.start..=range.end));
+    }
+}
+
+fn shape_segment(
+    text: &str,
+    context: &Range<usize>,
+    seg: &Segment,
+    runs: &[(Range<usize>, &CharStyle)],
+    source_runs: &Range<usize>,
+    feats: &OtFeatures,
+    out: &mut Vec<SGlyph>,
+) {
     let Segment { range, run, st, face, small, level } = seg;
     let (range, run, small) = (range.clone(), *run, *small);
     let text_seg = &text[range.clone()];
@@ -536,8 +625,18 @@ fn shape_segment(text: &str, context: &Range<usize>, seg: &Segment, feats: &OtFe
         if let Some(post) = text.get(range.end..context.end) {
             buf.set_post_context(post);
         }
-        let feats: Vec<Feature> = feats.resolve(st);
-        let gb = shaper.shape(buf, ShapeOptions::new().features(&feats));
+        let mut resolved: Vec<Feature> = feats.resolve(st);
+        let boundaries: Vec<usize> = text_seg.grapheme_indices(true).map(|(i, _)| range.start + i).chain(std::iter::once(range.end)).collect();
+        let boundary = |byte| boundaries.get(boundaries.partition_point(|b| *b < byte)).copied().unwrap_or(range.end);
+        for (rr, own) in runs.get(source_runs.clone()).unwrap_or_default() {
+            let (a, b) = (boundary(rr.start.max(range.start)), boundary(rr.end.min(range.end)));
+            if a < b && own.features != st.features {
+                let values = feats.resolve(own);
+                let base = feats.resolve(st);
+                ranged_features(&base, &values, a..b, &mut resolved);
+            }
+        }
+        let gb = shaper.shape(buf, ShapeOptions::new().features(&resolved));
         for (info, pos) in gb.glyph_infos().iter().zip(gb.glyph_positions()) {
             raw.push((info.glyph_id, info.cluster, pos.x_advance, pos.x_offset, pos.y_offset));
         }
@@ -568,7 +667,13 @@ fn shape_segment(text: &str, context: &Range<usize>, seg: &Segment, feats: &OtFe
         let end = cluster_starts.get(cluster_starts.partition_point(|&c| c <= cl)).copied().unwrap_or(range.end);
         let last_in_cluster = gi + 1 == n || raw[gi + 1].1 as usize != cl;
         let ch = first_char(cl);
-        let mut adv = xa as f64 * k * hs;
+        let own = source_run_at(runs, source_runs, cl).and_then(|i| runs.get(i));
+        let choice = own.filter(|(rr, _)| rr.start == cl).and_then(|(_, own)| own.glyph_alternate.as_ref()).filter(|choice| {
+            !upper && face.draws(choice, ch) && end == cl + ch.len_utf8() && last_in_cluster && (gi == 0 || raw[gi - 1].1 as usize != cl)
+        });
+        let source_gid = gid;
+        let gid = choice.map_or(gid, |choice| choice.gid);
+        let mut adv = (xa as f64 + face.advance(gid) - face.advance(source_gid)) * k * hs;
         if ch == SOFT_HYPHEN {
             adv = 0.0;
         } else if last_in_cluster {
@@ -581,6 +686,7 @@ fn shape_segment(text: &str, context: &Range<usize>, seg: &Segment, feats: &OtFe
             len: end.saturating_sub(cl).max(1),
             run,
             adv,
+            kern_shift: if level.is_rtl() && !feats.vertical { manual_kern } else { 0.0 },
             dx: xo as f64 * k * hs,
             dy: -(yo as f64) * k * vs,
             sx: k * hs,

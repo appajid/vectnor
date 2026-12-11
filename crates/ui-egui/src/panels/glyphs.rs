@@ -17,8 +17,9 @@ use crate::widgets::{self, menu_item};
 const CELL: f32 = 30.0;
 
 /// Character subsets offered by the Show menu.
-const SUBSETS: [(&str, u32, u32); 7] = [
+const SUBSETS: [(&str, u32, u32); 8] = [
     ("Entire Font", 0, 0x10FFFF),
+    ("Alternates for Current Selection", 0, 0),
     ("Basic Latin", 0x20, 0x7F),
     ("Latin-1 Supplement", 0xA0, 0xFF),
     ("Latin Extended", 0x100, 0x24F),
@@ -154,8 +155,19 @@ pub fn show(app: &mut VectnorApp, ui: &mut Ui) {
             set_pstate(ui.ctx(), "gl-subset", i);
         }
     });
-    let chars: Vec<(char, u32)> =
-        face.chars().into_iter().filter(|(c, _)| (lo..=hi).contains(&(*c as u32)) && !c.is_control() && !c.is_whitespace()).collect();
+    if subset == 1 {
+        show_alternates(app, ui);
+        return;
+    }
+    let mut chars: Vec<(Option<char>, u32)> = face
+        .chars()
+        .into_iter()
+        .filter(|(c, _)| (lo..=hi).contains(&(*c as u32)) && !c.is_control() && !c.is_whitespace())
+        .map(|(c, g)| (Some(c), g))
+        .collect();
+    if subset == 0 {
+        chars.extend(face.unencoded_glyphs().iter().map(|&gid| (None, gid)));
+    }
     let cols = ((w / CELL).floor() as usize).max(1);
     let rows = chars.len().div_ceil(cols);
     let px = (CELL * ui.ctx().pixels_per_point()).round() as u32;
@@ -174,24 +186,35 @@ pub fn show(app: &mut VectnorApp, ui: &mut Ui) {
                     ui.painter().rect_stroke(rect.shrink(0.5), 0, egui::Stroke::new(0.5, t.border), egui::StrokeKind::Inside);
                     let tex = glyph_texture(ui.ctx(), &face, gid, px);
                     ui.painter().image(tex.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), t.text_strong);
-                    let resp = resp.on_hover_text(format!("U+{:04X}  {c}  (glyph {gid})\n{}", c as u32, tl!("Double-click to insert")));
+                    let label = c.map_or_else(
+                        || format!("Unencoded glyph {gid}\nDouble-click to replace the selected character"),
+                        |c| format!("U+{:04X}  {c}  (glyph {gid})\nDouble-click to insert", c as u32),
+                    );
+                    let resp = resp.on_hover_text(label);
                     if resp.double_clicked() {
-                        insert(app, c);
+                        if let Some(c) = c {
+                            insert(app, c);
+                        } else if let Some((id, a, _)) = selected_character(app) {
+                            app.run("text.setGlyphAlternate", json!({"id":id.0,"start":a,"gid":gid})).ok();
+                        } else {
+                            app.status("Select one character with the Type tool to choose an unencoded glyph");
+                        }
                     }
                 }
             });
         }
     });
     ui.add_space(4.0);
-    let info = ui.ctx().data(|d| d.get_temp::<(char, u32)>(hover_id));
+    let info = ui.ctx().data(|d| d.get_temp::<(Option<char>, u32)>(hover_id));
     ui.label(
         egui::RichText::new(match info {
-            Some((c, g)) => format!(
+            Some((Some(c), g)) => format!(
                 "U+{:04X}  {}  ·  {}",
                 c as u32,
                 crate::i18n::fmt(tl!("glyph {id}"), &[("id", &g.to_string())]),
                 crate::i18n::tn(chars.len() as u64, "{n} glyph", "{n} glyphs")
             ),
+            Some((None, g)) => format!("Unencoded · glyph {g}"),
             None => crate::i18n::tn(chars.len() as u64, "{n} glyph", "{n} glyphs"),
         })
         .size(11.0)
@@ -224,5 +247,127 @@ pub fn menu(_app: &mut VectnorApp, ui: &mut Ui) {
         if menu_item(ui, tl!(name), true, cur == i) {
             set_pstate(ui.ctx(), "gl-subset", i);
         }
+    }
+}
+
+/// A single selected grapheme, or the character at the Type tool's caret.
+fn selected_character(app: &VectnorApp) -> Option<(vectnor_doc::NodeId, usize, usize)> {
+    let (id, a, b) = super::character::text_editing(app)?;
+    let state = app.session.active()?;
+    let vectnor_doc::NodeKind::Text(text) = &state.doc.node(id)?.kind else { return None };
+    let plain = text.plain_text();
+    let ch = plain.get(a..)?.chars().next()?;
+    let end = a + ch.len_utf8();
+    (b <= a || b <= vectnor_text::edit::next_cluster(&plain, a)).then_some((id, a, end))
+}
+
+// Retaining the document Arc prevents pointer reuse. A font refresh invalidates the result.
+type AlternateCache = Option<(std::sync::Arc<vectnor_doc::Document>, vectnor_doc::NodeId, usize, u64, serde_json::Value)>;
+thread_local! { static ALTERNATES: std::cell::RefCell<AlternateCache> = const { std::cell::RefCell::new(None) }; }
+
+fn show_alternates(app: &mut VectnorApp, ui: &mut Ui) {
+    let Some((id, a, b)) = selected_character(app) else {
+        widgets::dim_label(ui, "Select one character with the Type tool.");
+        return;
+    };
+    let Some(doc) = app.session.active().map(|s| s.doc.clone()) else { return };
+    let generation = FontDb::global().generation();
+    let cached = ALTERNATES.with(|c| {
+        c.borrow()
+            .as_ref()
+            .filter(|(d, i, at, g, _)| std::sync::Arc::ptr_eq(d, &doc) && *i == id && *at == a && *g == generation)
+            .map(|(_, _, _, _, v)| v.clone())
+    });
+    let result = match cached {
+        Some(value) => value,
+        None => match app.run("text.glyphAlternates", json!({"id":id.0,"start":a})) {
+            Ok(value) => {
+                ALTERNATES.with(|c| *c.borrow_mut() = Some((doc.clone(), id, a, generation, value.clone())));
+                value
+            }
+            Err(error) => {
+                widgets::dim_label(ui, &error);
+                return;
+            }
+        },
+    };
+    let Some(font_id) = result["context"]["fontId"].as_u64().and_then(|id| u32::try_from(id).ok()) else {
+        widgets::dim_label(ui, "No contextual glyph is available.");
+        return;
+    };
+    let Some(face) = FontDb::global().face_by_id(font_id) else { return };
+    let default = result["context"]["default"].as_u64().unwrap_or(0) as u32;
+    let current = result["context"]["current"].as_u64().unwrap_or(0) as u32;
+    let mut items = vec![(default, None)];
+    if let Some(variants) = result["context"]["alternates"].as_array() {
+        items.extend(variants.iter().filter_map(|v| Some((u32::try_from(v["gid"].as_u64()?).ok()?, v["apply"].as_str().map(str::to_string)))));
+    }
+    let tokens = Tokens::get(ui.ctx());
+    let px = (CELL * ui.ctx().pixels_per_point()).round().clamp(1.0, 512.0) as u32;
+    let mut picked = None;
+    ui.horizontal_wrapped(|ui| {
+        for (gid, feature) in &items {
+            let (rect, response) = ui.allocate_exact_size(vec2(CELL, CELL), Sense::click());
+            if *gid == current {
+                ui.painter().rect_filled(rect, 2, tokens.hover);
+            }
+            let texture = glyph_texture(ui.ctx(), &face, *gid, px);
+            ui.painter().image(texture.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), tokens.text_strong);
+            let response =
+                response.on_hover_text(format!("glyph {gid} · {}\nDouble-click to apply", feature.as_deref().unwrap_or("Default / explicit glyph")));
+            if response.double_clicked() {
+                picked = Some((*gid, feature.clone()));
+            }
+        }
+    });
+    widgets::dim_label(ui, &format!("{} {} · {} alternates", face.family, face.style, items.len().saturating_sub(1)));
+    if let Some((gid, feature)) = picked {
+        super::character::end_typing(app);
+        if feature.is_some() || gid == default {
+            let features = match &doc.node(id).map(|n| &n.kind) {
+                Some(vectnor_doc::NodeKind::Text(text)) => {
+                    vectnor_text::edit::slice_runs(&text.runs, a, b).first().map(|r| r.style.features.clone()).unwrap_or_default()
+                }
+                _ => return,
+            };
+            let changes = vectnor_text::alternate_changes(&features, feature.as_deref());
+            app.run("text.setRangeStyle", json!({"id":id.0,"start":a,"end":b,"featureChanges":changes,"glyphAlternate":null})).ok();
+        } else {
+            app.run("text.setGlyphAlternate", json!({"id":id.0,"start":a,"gid":gid})).ok();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn contextual_panel_caches_reads_and_invalidates_after_text_changes() {
+        let mut app = VectnorApp::new(vectnor_engine::Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width":300,"height":200})).unwrap();
+        let id = app.session.execute("text.create", &json!({"x":100,"y":100,"text":"fin","font":"Source Serif 4","size":40})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
+        let view = vectnor_engine::ViewInfo::default();
+        app.session.select_tool("type", view).unwrap();
+        for kind in [vectnor_tools::PointerKind::Down, vectnor_tools::PointerKind::Up] {
+            app.session.pointer(&vectnor_tools::PointerEvent::new(kind, 104.0, 95.0), view).unwrap();
+        }
+        assert_eq!(selected_character(&app).unwrap().0.0, id);
+        let ctx = egui::Context::default();
+        set_pstate(&ctx, "gl-subset", 1usize);
+        let undo = app.session.active().unwrap().history.undo.len();
+        for _ in 0..2 {
+            let mut out = ctx.run_ui(Default::default(), |ui| show(&mut app, ui));
+            out.textures_delta.clear();
+        }
+        assert_eq!(app.session.active().unwrap().history.undo.len(), undo, "browsing does not edit");
+        let before = ALTERNATES.with(|c| c.borrow().as_ref().unwrap().0.clone());
+        app.session.execute("text.setRangeStyle", &json!({"id":id,"start":0,"end":1,"featureChanges":["salt=2"]})).unwrap();
+        let mut out = ctx.run_ui(Default::default(), |ui| show(&mut app, ui));
+        out.textures_delta.clear();
+        let after = ALTERNATES.with(|c| c.borrow().as_ref().unwrap().0.clone());
+        assert!(!std::sync::Arc::ptr_eq(&before, &after), "changed text refreshes contextual alternates");
+        assert!(std::sync::Arc::ptr_eq(&after, &app.session.active().unwrap().doc));
     }
 }

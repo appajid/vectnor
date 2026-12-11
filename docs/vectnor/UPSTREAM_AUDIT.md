@@ -1,6 +1,6 @@
 # Upstream review
 
-> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (named AI paragraph styles and source scaling; scores unchanged)
+> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (ligature carets and joined alternates; scores unchanged)
 
 ## 2026-12-11 local review — M0.upstream-december-correctness
 
@@ -677,3 +677,7 @@ Actual native app/CLI and web frontend builds pass. The supplied announcement re
 Named paragraph definitions now appear in the existing Paragraph Styles catalog, with explicit links and local overrides preserved. Duplicate/unsafe names remain local formatting. Definitions use the majority source scale of retained text using each style, with deterministic ties. Positive uniform area/path scaling retains source geometry and baselines. [Pinned authors, ten postimages, bounds and compatibility limits](upstream-paragraph-styles-2026-12-12.json). No new external dependencies/fonts; no upload.
 
 Verification for the December 12 style batch: **5,409 passed, zero failed, four existing ignored**, including ten new regressions; all eight CI gates, actual native/CLI and web builds pass. The native Paragraph Styles panel was inspected. Apply/Clear Overrides preserves an unoverridden scaled object exactly; Redefine retains a separate local override; native menu Undo/Redo and exact catalog/node/PNG save-reopen pass. The supplied announcement keeps its geometry/effective formatting, linked pairs, both PNGs and existing warnings unchanged. Follow-up sequential perf runs pass 9/10 budgets in both builds; 400% zoom remains over budget. Local app refreshed; no upload.
+
+## Ligature carets/joined text — 2026-12-12
+
+PRs #5225/#6084 and the overlapping no-op fix #6565 are adapted to the older local model. Thirty-six immutable Rust postimages are Git-blob/SHA-256 verified; the #6565 diff and regression are reviewed separately. Supporting feature-value, GSUB indexing and glyph-choice systems are included. Stage, scores and hours remain unchanged. [Source audit and verification](upstream-joined-text-2026-12-12.json).

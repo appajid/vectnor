@@ -1627,7 +1627,11 @@ impl Writer<'_> {
         let resolved = doc.inline_resolved(t);
         let t = &*resolved;
         let inline = t.runs.iter().any(|r| r.inline.is_some());
-        let outlined = self.opts.outline_text || t.vertical || (inline && matches!(t.kind, TextKind::OnPath { .. }));
+        let chosen = t.runs.iter().any(|r| r.style.glyph_alternate.is_some());
+        if chosen {
+            self.warn("explicit glyph choices are outlined to preserve their appearance in SVG");
+        }
+        let outlined = self.opts.outline_text || chosen || t.vertical || (inline && matches!(t.kind, TextKind::OnPath { .. }));
         let chars = |w: &mut Self, n: &Node| if outlined { w.text_outlines(n, t) } else { w.text(n, t) };
         let painted = n.appearance.items.iter().any(|i| i.visible() && !i.paint().is_none());
         if !painted && !inline {

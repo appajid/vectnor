@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Ten catalog scopes have since been adapted locally, leaving **252 pending**: **227 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Thirteen catalog scopes have since been adapted locally, leaving **249 pending**: **224 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **99**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **96**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -24,11 +24,17 @@ Full source/test audit: [UPSTREAM_AUDIT.md](UPSTREAM_AUDIT.md) and [pinned snaps
 
 Eight reviewed scopes: [#10152](https://github.com/storytold/vectorcraft/pull/10152), [#10206](https://github.com/storytold/vectorcraft/pull/10206), [#7735](https://github.com/storytold/vectorcraft/pull/7735), [#2182](https://github.com/storytold/vectorcraft/pull/2182), [#2948](https://github.com/storytold/vectorcraft/pull/2948), [#6500](https://github.com/storytold/vectorcraft/pull/6500), [#6928](https://github.com/storytold/vectorcraft/pull/6928), [#10962](https://github.com/storytold/vectorcraft/pull/10962).
 
-[Compatibility details, source hashes and verification](upstream-ai-indic-2026-12-11.json). The pending list below excludes them. #10152 is an open proposal adapted independently. #8262/#8379 still need the newer import/cache foundation. Named paragraph styles/source scaling followed on December 12; next: joined-cluster/caret work (#5225/#6084).
+[Compatibility details, source hashes and verification](upstream-ai-indic-2026-12-11.json). The pending list below excludes them. #10152 is an open proposal adapted independently. #8262/#8379 still need the newer import/cache foundation. Named paragraph styles/source scaling followed on December 12; the joined-cluster/caret batch follows below.
 
 ## Named paragraph styles/source scaling — 2026-12-12
 
-[#10327](https://github.com/storytold/vectorcraft/pull/10327) and [#11082](https://github.com/storytold/vectorcraft/pull/11082) are adapted locally. Named definitions, explicit associations, overrides and source-scaled spacing share the existing style commands. [Pinned source and compatibility limits](upstream-paragraph-styles-2026-12-12.json). Ten catalog scopes are adapted; 252 remain pending.
+[#10327](https://github.com/storytold/vectorcraft/pull/10327) and [#11082](https://github.com/storytold/vectorcraft/pull/11082) are adapted locally. Named definitions, explicit associations, overrides and source-scaled spacing share the existing style commands. [Pinned source and compatibility limits](upstream-paragraph-styles-2026-12-12.json). That batch brought the implemented count to ten, with 252 pending at that point.
+
+## Ligature carets/joined text — 2026-12-12
+
+[#5225](https://github.com/storytold/vectorcraft/pull/5225), [#6084](https://github.com/storytold/vectorcraft/pull/6084) and [#6565](https://github.com/storytold/vectorcraft/pull/6565) are adapted locally with their feature-value, glyph-query and persistence prerequisites. All eight CI gates pass: 5,463 tests, zero failures, four existing ignored tests. Native/web builds and exact owned-AI artboard/node/thread comparisons pass. [Pinned source, scope and verification](upstream-joined-text-2026-12-12.json).
+
+Appaji Ambarisha requested implementation of the full 262-item shortlist, including missing prerequisites, on December 12. Thirteen catalog scopes are implemented; 249 remain pending. Work remains local. Indic support is the latest priority; #6480 and the import/cache foundations remain pending.
 
 ## Complete pending list
 
@@ -170,9 +176,6 @@ Prerequisites: Reconcile with local grapheme/joiner safeguards; measure existing
 
 | PR | Upstream state | Title |
 |---|---|---|
-| [#5225](https://github.com/storytold/vectorcraft/pull/5225) | Merged | Type: the caret, a click and the arrow keys reach the characters inside a ligature | <!-- brand-ok: upstream PR title -->
-| [#6084](https://github.com/storytold/vectorcraft/pull/6084) | Merged | Glyphs: alternates keep the word joined (feature values, one-piece shaping, unencoded glyphs) | <!-- brand-ok: upstream PR title -->
-| [#6565](https://github.com/storytold/vectorcraft/pull/6565) | Merged | Glyphs: gid null inside a ligature reports the ligature | <!-- brand-ok: upstream PR title -->
 | [#6480](https://github.com/storytold/vectorcraft/pull/6480) | Merged | Type: vertical-only settings keep horizontal ligatures whole | <!-- brand-ok: upstream PR title -->
 
 **P2 — Shared shaping and plan caches.** Improve consistent shaping, cluster boundaries, caret maps and reuse of outlines/plans.

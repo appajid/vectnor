@@ -1,14 +1,14 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 252,
+  "pending_count": 249,
   "priority_counts": {
-    "P1": 99,
+    "P1": 96,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 227,
+    "merged": 224,
     "open": 25
   },
   "candidate_status": "Remaining candidates are metadata-based suitability; ten catalog scopes have source-verified local adaptations.",
@@ -172,9 +172,6 @@
       "priority": "P1",
       "label": "Caret and joined-word fidelity",
       "numbers": [
-        5225,
-        6084,
-        6565,
         6480
       ],
       "why": "Keep caret mapping and glyph alternates consistent with ligatures and joined text.",
@@ -335,7 +332,7 @@
       "numbers": [
         11518
       ],
-      "why": "Open FreeHand 8\u201311 while protecting existing unsaved artwork on rejection.",
+      "why": "Open FreeHand 8–11 while protecting existing unsaved artwork on rejection.",
       "needs": "Open proposal requiring a bounded format reader and owned-document/synthetic coverage."
     },
     {
@@ -1578,7 +1575,7 @@
       "chain": "Caret and joined-word fidelity",
       "benefit": "Keep caret mapping and glyph alternates consistent with ligatures and joined text.",
       "prerequisites": "Reconcile with local grapheme/joiner safeguards; measure existing coverage before porting.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M0.joined-text-carets; source audit upstream-joined-text-2026-12-12.json"
     },
     {
       "number": 6084,
@@ -1592,7 +1589,7 @@
       "chain": "Caret and joined-word fidelity",
       "benefit": "Keep caret mapping and glyph alternates consistent with ligatures and joined text.",
       "prerequisites": "Reconcile with local grapheme/joiner safeguards; measure existing coverage before porting.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M0.joined-text-carets; source audit upstream-joined-text-2026-12-12.json"
     },
     {
       "number": 6565,
@@ -1606,7 +1603,7 @@
       "chain": "Caret and joined-word fidelity",
       "benefit": "Keep caret mapping and glyph alternates consistent with ligatures and joined text.",
       "prerequisites": "Reconcile with local grapheme/joiner safeguards; measure existing coverage before porting.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M0.joined-text-carets; source audit upstream-joined-text-2026-12-12.json"
     },
     {
       "number": 6480,
@@ -1974,7 +1971,7 @@
     },
     {
       "number": 6244,
-      "title": "Type: Composite Fonts\u2026 sets each class of character in a font of its own", "provenance_marker": "brand-ok: upstream PR title",
+      "title": "Type: Composite Fonts… sets each class of character in a font of its own", "provenance_marker": "brand-ok: upstream PR title",
       "url": "https://github.com/storytold/vectorcraft/pull/6244",
       "upstream_status": "merged",
       "author": "dotCooCoo",
@@ -2128,7 +2125,7 @@
     },
     {
       "number": 10281,
-      "title": "Fix #3211: Text Wrap \u203a Make wraps the area type selected with the object", "provenance_marker": "brand-ok: upstream PR title",
+      "title": "Fix #3211: Text Wrap › Make wraps the area type selected with the object", "provenance_marker": "brand-ok: upstream PR title",
       "url": "https://github.com/storytold/vectorcraft/pull/10281",
       "upstream_status": "merged",
       "author": "dotCooCoo",
@@ -2324,7 +2321,7 @@
     },
     {
       "number": 11518,
-      "title": "Open FreeHand 8\u201311 drawings with bounded desktop reads and preserve unsaved artwork on rejection", "provenance_marker": "brand-ok: upstream PR title",
+      "title": "Open FreeHand 8–11 drawings with bounded desktop reads and preserve unsaved artwork on rejection", "provenance_marker": "brand-ok: upstream PR title",
       "url": "https://github.com/storytold/vectorcraft/pull/11518",
       "upstream_status": "open",
       "author": "mattiapascal",
@@ -2332,7 +2329,7 @@
       "area": "Other file formats and print exchange",
       "priority": "P3",
       "chain": "FreeHand documents",
-      "benefit": "Open FreeHand 8\u201311 while protecting existing unsaved artwork on rejection.",
+      "benefit": "Open FreeHand 8–11 while protecting existing unsaved artwork on rejection.",
       "prerequisites": "Open proposal requiring a bounded format reader and owned-document/synthetic coverage.",
       "local_status": "candidate: not recorded as backported; existing behavior may overlap"
     },
@@ -3654,7 +3651,7 @@
     },
     {
       "number": 6568,
-      "title": "Document tabs: a middle-click closes the tab, as the \u00d7 does (#6506)", "provenance_marker": "brand-ok: upstream PR title",
+      "title": "Document tabs: a middle-click closes the tab, as the × does (#6506)", "provenance_marker": "brand-ok: upstream PR title",
       "url": "https://github.com/storytold/vectorcraft/pull/6568",
       "upstream_status": "merged",
       "author": "Hassan1305",
@@ -3934,7 +3931,7 @@
     },
     {
       "number": 4721,
-      "title": "Add-ons: Color Effects \u2014 live Vector Halftone effect", "provenance_marker": "brand-ok: upstream PR title",
+      "title": "Add-ons: Color Effects — live Vector Halftone effect", "provenance_marker": "brand-ok: upstream PR title",
       "url": "https://github.com/storytold/vectorcraft/pull/4721",
       "upstream_status": "merged",
       "author": "bflatastic",
@@ -4228,7 +4225,7 @@
     },
     {
       "number": 7747,
-      "title": "3D and Materials: Render Settings \u203a Wireframe draws the live 3D effect as its faces' edges", "provenance_marker": "brand-ok: upstream PR title",
+      "title": "3D and Materials: Render Settings › Wireframe draws the live 3D effect as its faces' edges", "provenance_marker": "brand-ok: upstream PR title",
       "url": "https://github.com/storytold/vectorcraft/pull/7747",
       "upstream_status": "merged",
       "author": "dotCooCoo",
@@ -4432,6 +4429,15 @@
         11082
       ],
       "audit": "upstream-paragraph-styles-2026-12-12.json"
+    },
+    {
+      "task": "M0.joined-text-carets",
+      "numbers": [
+        5225,
+        6084,
+        6565
+      ],
+      "audit": "upstream-joined-text-2026-12-12.json"
     }
   ],
   "last_implementation_date": "2026-12-12"
