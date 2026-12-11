@@ -932,3 +932,29 @@ fn a_painted_clipping_path_keeps_the_editing_structure_when_it_matches_the_page(
     assert_eq!(kinds(&r.document.layers[0]), ["clip[2]"]);
     assert!(r.document.layers[0].children().unwrap()[0].children().unwrap()[0].appearance.fill().is_some());
 }
+
+#[test]
+fn editing_data_resolves_direct_paragraph_sheet_references() {
+    let stories = [("Heading\r", 0, (8200.0, 8180.0), (0.0, 0.0), 0.0), ("Invalid\r", 0, (8200.0, 8160.0), (0.0, 0.0), 0.0)];
+    let mut doc = text_document(&stories)
+        .replacen(
+            "/0 << /1 ",
+            "/0 << /6 << /0 [ << /0 << /0 (Normal) /5 << /4 3 /9 false >> >> >> \
+             << /0 << /0 (Heading) /5 << /2 8 >> /6 0 >> >> ] >> /1 ",
+            1,
+        )
+        .replacen("/0 << /0 << /0 () /5 << /0 0 >> /6 0 >> >>", "/0 << /0 1 >>", 1)
+        .replacen("/0 << /0 << /0 () /5 << /0 0 >> /6 0 >> >>", "/0 << /0 1.5 >>", 1);
+    while ascii85(doc.as_bytes()).len() % 60 == 1 {
+        doc.push('\n');
+    }
+    let layers = layer("Back", true, &square(10, 10)) + &layer("Spare", false, &(text_object(0) + &text_object(1)));
+    let result = import(&eps(&page_square(10, 10), &native_with_text(&layers, &doc))).unwrap();
+    let text = text_of(&result.document.layers[1]);
+    assert_eq!(text.len(), 2);
+    assert_eq!(text[0].plain_text(), "Heading");
+    assert_eq!(text[0].para.left_indent, 8.0);
+    assert_eq!(text[0].para.space_before, 3.0);
+    assert_eq!(text[1].plain_text(), "Invalid");
+    assert_eq!(text[1].para.left_indent, 0.0);
+}

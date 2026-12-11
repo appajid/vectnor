@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-10-22 · **Last updated:** 2026-10-22 · **Change:** minor (multi-artboard and linked AI text recovery; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (multi-artboard and linked AI text recovery; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -80,6 +80,9 @@ from G14 and the budget run of G15: **~170–270 h** one agent, ~50–80 h wall 
 - **Impact:** blocks anyone who hands files back to Illustrator users. Opening and reworking their own archive
   works, with layer cleanup in some files. This is the main-format gap that keeps the stage at alpha.
 - **Estimate:** 10–20 h with users' files to test against.
+
+Direct paragraph-sheet references and zero-opacity EPS output have a dated correctness follow-up;
+Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPSTREAM_AUDIT.md#2026-12-11-local-review--m0upstream-december-correctness).
 
 ## G10 Launch and stability on real machines
 
@@ -240,6 +243,7 @@ from G14 and the budget run of G15: **~170–270 h** one agent, ~50–80 h wall 
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-11 | minor | Three bounded upstream correctness adaptations improve direct AI paragraph-sheet inheritance, zero-opacity EPS output and Replace Spine availability. No complete gap closure or score/effort reassessment. [Pinned review](vectnor/UPSTREAM_AUDIT.md). |
 | 2026-10-22 | minor | Supplied two-artboard AI: recover translated and linked original text frames, identity point matrices, saved first baselines and script positions; 143 fragments become 10 text objects locally. Scores unchanged. [Evidence](vectnor/AI_IMPORT.md#multi-artboard-linked-frames--2026-10-22). |
 | 2026-10-22 | minor | Recover original AI text frames during artwork fallback: multiline and mixed-style text stays together; ambiguous ownership stays unchanged. Scores unchanged. [Evidence](vectnor/AI_IMPORT.md#original-text-frames--2026-10-22). |
 | 2026-10-22 | minor | Prefer complete AI editing data before its optional PDF drawing; local real-file check and synthetic margin/option/hostile-input coverage. Scores unchanged. [Evidence](vectnor/AI_IMPORT.md). |

@@ -526,12 +526,14 @@ impl Texts {
 
     /// Run overrides, based-on paragraph sheets, Normal Paragraph Style, then document defaults.
     fn para(&self, run: Option<&Val>) -> Para {
+        let sheet_index = |n: f64| (n.is_finite() && n >= 0.0 && n.fract() == 0.0).then_some(n as usize);
+        let direct_sheet = run.and_then(Val::num).and_then(sheet_index);
         let mut chain = vec![];
-        let mut at = run;
+        let mut at = direct_sheet.and_then(|i| self.para_sheets.get(i)).or(run);
         for _ in 0..=MAX_SHEETS_BASED_ON {
             let Some(style) = at else { break };
             chain.extend(style.get("5"));
-            at = style.get("6").and_then(Val::num).filter(|i| i.is_finite() && *i >= 0.0).and_then(|i| self.para_sheets.get(i as usize));
+            at = style.get("6").and_then(Val::num).and_then(sheet_index).and_then(|i| self.para_sheets.get(i));
         }
         chain.extend(self.para_sheets.first().and_then(|s| s.get("5")));
         let pick = |k: &str| chain.iter().find_map(|s| s.get(k)).or_else(|| self.para_defaults.get(k));
@@ -1215,5 +1217,29 @@ mod tests {
         assert!(st.tabs_left_out());
         assert_eq!(styles.iter().map(|p| p.tabs.len()).sum::<usize>(), MAX_STORY_TABS);
         assert!(styles.last().unwrap().tabs.is_empty());
+    }
+    #[test]
+    fn direct_paragraph_sheets_keep_inherited_spacing_tabs_and_local_overrides() {
+        let mut t = frame_reader(b"/0 []");
+        t.para_sheets = vec![read(b"/5 << /4 3 /9 false >>").unwrap(), read(b"/6 0 /5 << /2 8 /30 << /0 [<< /0 20 /1 2 >>] >> >>").unwrap()];
+        let direct = t.para(Some(&Val::Num(1.0)));
+        assert_eq!((direct.left_indent, direct.space_before, direct.hyphenate), (8.0, 3.0, false));
+        assert_eq!((direct.tabs[0].position, direct.tabs[0].align), (20.0, TabAlign::Right));
+        let own = read(b"/6 1 /5 << /2 12 >>").unwrap();
+        let over = t.para(Some(&own));
+        assert_eq!((over.left_indent, over.space_before), (12.0, 3.0));
+        assert_eq!(over.tabs, direct.tabs);
+    }
+
+    #[test]
+    fn invalid_paragraph_sheet_indices_take_normal_style_without_truncating() {
+        let mut t = frame_reader(b"/0 []");
+        t.para_sheets = vec![read(b"/5 << /2 3 >>").unwrap(), read(b"/5 << /2 8 >>").unwrap()];
+        for n in [-1.0, 1.5, 1e100, f64::NAN, f64::INFINITY] {
+            assert_eq!(t.para(Some(&Val::Num(n))).left_indent, 3.0, "{n}");
+        }
+        let fractional_parent = read(b"/6 1.5 /5 << /4 9 >>").unwrap();
+        let p = t.para(Some(&fractional_parent));
+        assert_eq!((p.left_indent, p.space_before), (3.0, 9.0));
     }
 }

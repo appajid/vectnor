@@ -702,3 +702,34 @@ fn disabled_without_live_selection() {
     assert!(s.execute("object.blend.make", &json!({})).is_err(), "needs two objects");
     let _ = Paint::solid(Color::BLACK);
 }
+
+#[test]
+fn replace_spine_availability_requires_a_blend_and_a_separate_path_and_undo_restores_both() {
+    let mut s = session();
+    let available = |s: &Session| s.commands().into_iter().find(|c| c.id == "object.blend.replaceSpine").unwrap().enabled;
+    assert!(!available(&s));
+    let (a, _, g) = blend(&mut s, json!({"steps": 3}));
+    for selected in [vec![g], vec![a], vec![g, a]] {
+        sel(&mut s, &selected);
+        assert!(!available(&s));
+        let before = s.doc().unwrap().doc.clone();
+        let undo = undo_len(&s);
+        assert!(s.execute("object.blend.replaceSpine", &json!({})).is_err());
+        assert_eq!(s.doc().unwrap().doc, before);
+        assert_eq!(undo_len(&s), undo);
+    }
+    let path = id_of(&s.execute("path.create", &json!({"d":"M 20 20 L 100 100"})).unwrap());
+    sel(&mut s, &[path]);
+    assert!(!available(&s));
+    sel(&mut s, &[g, path]);
+    assert!(available(&s));
+    let before = s.doc().unwrap().doc.clone();
+    let undo = undo_len(&s);
+    s.execute("object.blend.replaceSpine", &json!({})).unwrap();
+    assert!(s.doc().unwrap().doc.node(path).is_none());
+    assert_eq!(undo_len(&s), undo + 1);
+    assert!(!available(&s));
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.doc().unwrap().doc, before);
+    assert!(available(&s));
+}

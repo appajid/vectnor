@@ -1,6 +1,6 @@
 # Type parity
 
-> **Last reviewed:** 2026-11-11 · **Last updated:** 2026-11-11 · **Change:** minor (reviewed upstream import and text fixes; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (three reviewed AI/EPS/Blend correctness scopes; scores unchanged) · **Target:** public documentation and owner requirements
 
 Type is Illustrator's largest single area by use (weight 13 of 105 across "Type core" and "Type advanced" in
 [target-app-parity.md](target-app-parity.md)). This checklist lists the features one by one. Status is from the
@@ -82,6 +82,7 @@ and native payload restores avoid spurious notes; bounded checks report incomple
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-11 | minor | AI paragraph runs that refer directly to a style sheet resolve through the bounded inheritance chain; spacing, alignment, hyphenation and tabs retain overrides. Invalid indices fall back to Normal/defaults. No new style catalog. [Audit](vectnor/UPSTREAM_AUDIT.md). Scores unchanged. |
 | 2026-11-11 | minor | Modern AI ATE paragraph tab stops retain inherited alignments/positions with bounded storage; right-aligned LTR area tabs keep labels left and final values right. Original frames/first baselines/leading remain; no legacy AI type claim. [Pinned audit](vectnor/UPSTREAM_AUDIT.md). Scores unchanged. |
 | 2026-11-11 | minor | Deferred follow-up: language-aware shaping, eleven licensed Indic hyphenation pattern sets using current 6/3/3 limits, AI Normal-style inheritance and mutual mask/pattern guards. English UI; no new fonts/dependencies; scores unchanged. [Audit](vectnor/UPSTREAM_AUDIT.md). |
 | 2026-11-11 | minor | Fifteen reviewed upstream scopes: inherited AI character styles, editing-data opening/decoding, bounded font/layout parsing, Unicode/colour input and canvas release position. Existing Indic text and original-frame recovery retained; scores unchanged. [Audit](vectnor/UPSTREAM_AUDIT.md). |

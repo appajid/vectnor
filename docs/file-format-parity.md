@@ -1,6 +1,6 @@
 # File format parity
 
-> **Last reviewed:** 2026-11-11 · **Last updated:** 2026-11-11 · **Change:** minor (reviewed upstream import and text fixes; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (three reviewed AI/EPS/Blend correctness scopes; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every format Illustrator opens, places, saves or exports, against Vectnor's format table (`FORMATS`,
 `OPEN_EXTS`, `PLACE_EXTS` in `crates/engine/src/cmd/fileio/mod.rs`). Illustrator's list comes from its public
@@ -147,6 +147,7 @@ and native payload restores avoid spurious notes; bounded checks report incomple
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-11 | minor | AI direct paragraph-sheet references retain formatting and inherited tabs. EPS omits zero-opacity art and appearance items; fractional transparency still requires flattening. No new writer/format claim. [Audit](vectnor/UPSTREAM_AUDIT.md). Scores unchanged. |
 | 2026-11-11 | minor | AI paths retain segment-case anchor kinds and explicit clipping paint with conservative fallback for unsupported combinations. Modern ATE tabs retain positions/alignment. SVG pixelated images retain per-instance sampling through native/SVG roundtrips. [Pinned audit](vectnor/UPSTREAM_AUDIT.md). Scores unchanged. |
 | 2026-11-11 | minor | Deferred follow-up: language-aware shaping, eleven licensed Indic hyphenation pattern sets using current 6/3/3 limits, AI Normal-style inheritance and mutual mask/pattern guards. English UI; no new fonts/dependencies; scores unchanged. [Audit](vectnor/UPSTREAM_AUDIT.md). |
 | 2026-11-11 | minor | Fifteen reviewed upstream scopes: inherited AI character styles, editing-data opening/decoding, bounded font/layout parsing, Unicode/colour input and canvas release position. Existing Indic text and original-frame recovery retained; scores unchanged. [Audit](vectnor/UPSTREAM_AUDIT.md). |

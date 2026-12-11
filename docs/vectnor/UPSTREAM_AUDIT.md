@@ -1,6 +1,48 @@
 # Upstream review
 
-> **Last reviewed:** 2026-11-11 · **Last updated:** 2026-11-11 · **Change:** minor (remaining deferred AI anchor/clip/tab and SVG sampling fixes; scores unchanged)
+> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (three reviewed AI/EPS/Blend correctness scopes; scores unchanged)
+
+## 2026-12-11 local review — M0.upstream-december-correctness
+
+Screened **249 distinct PR summaries** returned by three bounded queries (189 merged, 60 open),
+filtered to updates after the previous November 11 review. The results returned span November 28–December 11;
+this is not a complete inventory of the month. Eight candidates were triaged for this older branch.
+Three compatible implementation scopes have seven immutable source/test postimages verified by Git blob
+identity and SHA-256. [Pinned authors, revisions, source hashes and scope limits](upstream-audit-2026-12-11.json).
+
+| Merged PR | Local adaptation |
+|---|---|
+| [#11450](https://github.com/storytold/vectorcraft/pull/11450) | Direct AI paragraph-sheet references retain inherited formatting and tabs; invalid indices take Normal/defaults rather than a truncated index. No new named-style catalog. |
+| [#11584](https://github.com/storytold/vectorcraft/pull/11584) | EPS output omits zero-opacity objects/groups/layers and fill/stroke appearance items, including outlined type. Partial transparency retains its existing flattening warning. Newer legacy AI writer changes are excluded. |
+| [#11681](https://github.com/storytold/vectorcraft/pull/11681) | Replace Spine is available only for a blend and a separate selected path. Blend keys cannot act as replacement paths; execution and menu availability share the same check. The newer no-spine mode is absent. |
+
+The remaining candidates need their own compatibility work: #11663's single-path Unite UI, #11674's
+font-preview positioning, #11588's newer SVG chunk/kerning model and #11533's bounding-crop AI
+comparison. #11676's Live Paint Gap Options dialog is absent here. They are recorded as follow-ups,
+not as applied fixes or a promise of complete current-upstream parity. Open PRs and dependency/asset/UI
+translation changes were screened but not copied in this batch.
+
+No new dependencies, fonts or artwork. English UI, Indic source text and original AI frames/threads,
+branding/developer credit, Contributors/Models, `.vcnr`, version and readiness scores remain.
+The owner instruction edits in AGENTS.md/CLAUDE.md are preserved outside this change. Local only.
+
+All eight CI gates pass: **5,375 passed, zero failed, four existing ignored**, including five new
+regressions. The actual browser WASM and native app/CLI build pass. Native menu eligibility,
+Replace Spine/Undo/Redo, the available two-artboard AI file (10 text objects/two linked pairs),
+Telugu/ZWNJ edits and exact native object/thread/PNG roundtrips pass. CLI import JSON is identical
+to the prebuilt baseline for that file. The other older AI source path is unavailable this session.
+The local app is refreshed; owner instruction edits and the original supplied document are unchanged.
+
+Performance was observed before/after: the prebuilt CLI meets 8/10 budgets and the rebuilt CLI 6/10.
+The builds are not a matched toolchain comparison and the host is heavily loaded (later load 44.29
+on 12 cores); no performance improvement or causal-regression claim is made. Idle-machine measurement
+remains follow-up work. Logs are retained in the gitignored local evidence directory recorded in the snapshot.
+
+At the owner's request, the review expanded to **4,851 date-partitioned PR metadata records** and
+separately checked older foundations/deferred work. The [complete pending catalog](UPSTREAM_CANDIDATES_2026-12-11.md)
+lists **262 candidates: 236 merged, 26 open**, with priorities and prerequisite chains, including features
+not implemented here. It excludes previously recorded adapted scopes and separates metadata suitability
+from source-approved backports. No additional candidate is claimed as implemented. Local only.
 
 ## 2026-11-11 remaining deferred review — M0.deferred-import-tabs
 

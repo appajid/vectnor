@@ -294,3 +294,12 @@ is stored once. Right-aligned LTR area lines keep the label on the left and the 
 the final tab on the right. Source frame dimensions, first baselines, leading and linked-story
 recovery remain; imported frames are not grown to fit lines. Legacy AI type/tab readers are absent.
 [Review and verification](UPSTREAM_AUDIT.md). Scores unchanged.
+
+## Direct paragraph-sheet references — 2026-12-11
+
+Modern ATE paragraph runs may contain a direct numeric sheet index. It now resolves through the
+same bounded sheet-parent/Normal/default chain as a dictionary run, preserving inherited formatting
+and tabs. Local dictionary attributes still override inherited values. Fractional, negative,
+nonfinite and out-of-range indices do not select a truncated sheet. Existing original-frame and
+linked-story recovery remains. The newer upstream named-style catalog is outside this adaptation.
+[Pinned review](UPSTREAM_AUDIT.md). Scores unchanged.
