@@ -1,6 +1,6 @@
 # Local AI opening verification
 
-> Last reviewed/updated: 2026-12-11 · minor: AI text/frame fidelity and native editing-data placement; scores unchanged.
+> Last reviewed/updated: 2026-12-12 · minor: named paragraph styles and source scaling; scores unchanged.
 
 Status: 2026-10-22; local implementation and verification complete. No upload.
 
@@ -307,3 +307,7 @@ linked-story recovery remains. The newer upstream named-style catalog is outside
 ## AI text/frame priority follow-up — 2026-12-11
 
 Version-11 named text keys, text-stroke attributes and bounded manual kerning are retained. Later linked frames use their own regions and complete story words. A page word spanning two original boxes does not join those boxes; reversed order reports a mismatch. Placeholder-only AI documents can open with an explicit all-pages range and use native editing data for Place or clipboard import. Place filters the selected native artboard; clipboard preserves hidden object state. [Scope and tests](upstream-ai-indic-2026-12-11.json). Original frames are never grown to conceal overflow.
+
+## Named paragraph styles and source scaling — 2026-12-12
+
+AI paragraph sheets become a bounded reusable catalog with flattened inheritance and the original explicit name associations. Local overrides remain editable. Definition indents, paragraph spacing and tabs use the scale of retained linked type, so Clear Overrides preserves unoverridden spacing. Positive uniform area/path matrices transform the original path and first baseline; point frames retain existing affine behavior. Arbitrary rotated/sheared area/path and live-envelope dependencies remain deferred. [Scope and verification](upstream-paragraph-styles-2026-12-12.json).

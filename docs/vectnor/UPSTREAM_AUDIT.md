@@ -1,6 +1,6 @@
 # Upstream review
 
-> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (AI text/frame fidelity and Indic numeric input; scores unchanged)
+> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (named AI paragraph styles and source scaling; scores unchanged)
 
 ## 2026-12-11 local review — M0.upstream-december-correctness
 
@@ -671,3 +671,9 @@ Indic shaping follow-up in this batch: a style/kerning boundary inside a graphem
 Full CI for this batch passes all eight gates: **5,399 passed, zero failed, four existing ignored**, including 24 new regressions. Actual app/web build and native verification are recorded in the linked batch audit.
 
 Actual native app/CLI and web frontend builds pass. The supplied announcement retains ten original text objects and two linked pairs; all node data, warnings and both artboard PNGs match the prior local build exactly. Native Telugu/ZWJ/ZWNJ edit, Undo/Redo, Indic resolution input and JSON/thread/PNG save-reopen pass. The existing missing-font and two-frame overflow notices remain. The local app/CLI and NOTICE were refreshed. Performance is 9/10 budgets (400% zoom 21.54 ms versus 16 ms), under changing host load; no causal speed claim.
+
+## Named AI paragraph styles and source scaling — 2026-12-12
+
+Named paragraph definitions now appear in the existing Paragraph Styles catalog, with explicit links and local overrides preserved. Duplicate/unsafe names remain local formatting. Definitions use the majority source scale of retained text using each style, with deterministic ties. Positive uniform area/path scaling retains source geometry and baselines. [Pinned authors, ten postimages, bounds and compatibility limits](upstream-paragraph-styles-2026-12-12.json). No new external dependencies/fonts; no upload.
+
+Verification for the December 12 style batch: **5,409 passed, zero failed, four existing ignored**, including ten new regressions; all eight CI gates, actual native/CLI and web builds pass. The native Paragraph Styles panel was inspected. Apply/Clear Overrides preserves an unoverridden scaled object exactly; Redefine retains a separate local override; native menu Undo/Redo and exact catalog/node/PNG save-reopen pass. The supplied announcement keeps its geometry/effective formatting, linked pairs, both PNGs and existing warnings unchanged. Follow-up sequential perf runs pass 9/10 budgets in both builds; 400% zoom remains over budget. Local app refreshed; no upload.

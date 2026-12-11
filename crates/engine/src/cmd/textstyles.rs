@@ -164,19 +164,7 @@ pub fn char_attrs(v: &CharStyle) -> Map<String, Value> {
 /// JSON leaves out at their defaults (the Every-line Composer, no tab
 /// stops, Auto direction…) are written out, as [`char_attrs`] does for characters.
 pub fn para_attrs(v: &ParaStyle) -> Map<String, Value> {
-    let mut m = to_attrs(v);
-    for (k, x) in [
-        ("composer", json!(v.composer)),
-        ("tabs", json!(v.tabs)),
-        ("mojikumi", json!(v.mojikumi)),
-        ("direction", json!(v.direction)),
-        ("leading_model", json!(v.leading_model)),
-        ("burasagari", json!(v.burasagari)),
-        ("kinsoku", json!(v.kinsoku)),
-    ] {
-        m.insert(k.into(), x);
-    }
-    m
+    v.style_attrs()
 }
 
 /// Every attribute name `T` reads, including those its JSON leaves out at their defaults (Auto

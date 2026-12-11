@@ -146,3 +146,62 @@ pub fn ai_with_page_size(private: &[u8], page: &str, width: f64, height: f64) ->
     out.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).bytes());
     out
 }
+
+/// Synthetic named paragraph styles at different point-text scales, with optional local indents.
+/// UTF-16 names and Telugu/joiner text exercise import without depending on a vendor-written file.
+pub fn paragraph_style_data(name: &str, scales: &[f64], local_left: &[Option<f64>]) -> Vec<u8> {
+    fn literal(s: &str) -> String {
+        let bytes = [0xFE, 0xFF].into_iter().chain(s.encode_utf16().flat_map(u16::to_be_bytes));
+        format!("({})", bytes.map(|b| format!("\\{b:03o}")).collect::<String>())
+    }
+    fn ascii85(bytes: &[u8]) -> String {
+        let mut out = String::new();
+        for chunk in bytes.chunks(4) {
+            let value = chunk.iter().enumerate().fold(0u32, |v, (i, b)| v | u32::from(*b) << (24 - i * 8));
+            let (mut value, mut digits) = (value, [0u8; 5]);
+            for digit in digits.iter_mut().rev() {
+                *digit = (value % 85) as u8 + b'!';
+                value /= 85;
+            }
+            out.extend(digits.iter().take(chunk.len() + 1).map(|b| char::from(*b)));
+        }
+        out.push_str("~>");
+        out
+    }
+    let (mut frames, mut stories, mut objects) = (String::new(), String::new(), String::new());
+    for (index, scale) in scales.iter().enumerate() {
+        let (x, y) = (8200.0, 8180.0 + 20.0 * index as f64);
+        frames += &format!("<< /0 << /2 << /0 0 /2 [{scale} 0 0 {scale} {} {}] >> >> >> ", (1.0 - scale) * x, (1.0 - scale) * y);
+        let text = format!("తెలుగు క్\u{200c}ష క్\u{200d}ష {index}\r");
+        let local = local_left.get(index).copied().flatten().map_or_else(String::new, |v| format!("/2 {v}"));
+        stories += &format!(
+            "<< /0 << /0 {} /5 << /0 [<< /0 << /0 << /5 << {local} >> /6 1 >> >> /1 {n} >>] >> \
+             /6 << /0 [<< /0 << /0 << /6 << /0 0 /1 14 >> >> >> /1 {n} >>] >> >> \
+             /1 << /0 [<< /0 {index} >>] /2 [<< /99 /F /0 << /0 [{x} {y}] >> >>] >> >> ",
+            literal(&text),
+            n = text.chars().count()
+        );
+        objects += &format!("/AI11Text :\n0 /FreeUndo ,\n0 /FrameIndex ,\n{index} /StoryIndex ,\n;\n");
+    }
+    let mut document = format!(
+        "/0 << /1 << /0 [<< /0 << /0 << /0 (SourceSans3-Regular) >> >> >>] >> \
+         /6 << /0 [<< /0 << /0 (Normal) /5 << /4 3 /9 false >> >> >> \
+         << /0 << /0 {} /5 << /2 8 /30 << /0 [<< /0 10 /1 2 >>] >> >> /6 0 >> >>] >> \
+         /8 << /0 [{frames}] >> >> /1 << /1 [{stories}] /2 << /0 0 /1 14 >> >>",
+        literal(name)
+    );
+    while ascii85(document.as_bytes()).len() % 60 == 1 {
+        document.push('\n');
+    }
+    let encoded = ascii85(document.as_bytes());
+    let encoded = encoded.as_bytes().chunks(60).map(|s| format!("%{}", String::from_utf8_lossy(s))).collect::<Vec<_>>().join("\n");
+    editing_data(
+        100.0,
+        100.0,
+        &format!(
+            "%AI3_TemplateBox: 50 50 50 50\n{}%AI11_BeginTextDocument\n/AI11TextDocument : /ASCII85Decode ,\n{encoded}\n%AI11_EndTextDocument\n",
+            layer("Type", &objects)
+        ),
+    )
+    .into_bytes()
+}

@@ -1,6 +1,6 @@
 # Type parity
 
-> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (AI text/frame fidelity and Indic numeric input; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (named AI paragraph styles and source scaling; scores unchanged) · **Target:** public documentation and owner requirements
 
 Type is Illustrator's largest single area by use (weight 13 of 105 across "Type core" and "Type advanced" in
 [target-app-parity.md](target-app-parity.md)). This checklist lists the features one by one. Status is from the
@@ -102,3 +102,7 @@ and native payload restores avoid spurious notes; bounded checks report incomple
 AI named-key text, stroked type and manual kerning have focused regressions, including original box ownership, later linked frames and horizontal scale. Unicode source text, combining marks and ZWJ/ZWNJ are retained across kerning/style runs. Indic digits also work in numeric fields. Broader caret/IME and named-style-catalog work remains open; scores/hours unchanged. [Evidence](vectnor/upstream-ai-indic-2026-12-11.json).
 
 Indic shaping follow-up in this batch: a style/kerning boundary inside a grapheme now takes effect at the next grapheme, retaining the complete syllable/combining sequence in one fallback span. Source runs remain intact for editing. Glyph IDs and source-byte clusters are regression checked.
+
+## Imported paragraph styles — 2026-12-12
+
+Named AI paragraph definitions, explicit links and local overrides are retained and use source-scaled spacing/tabs. Apply/Clear Overrides and Redefine use the same supported attribute map as import. Uniform area/path frame scaling preserves geometry and first baselines. Live parent-style graphs and newer paragraph-option models remain absent; scores/hours unchanged. [Evidence](vectnor/upstream-paragraph-styles-2026-12-12.json).

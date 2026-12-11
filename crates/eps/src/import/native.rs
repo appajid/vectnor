@@ -934,6 +934,9 @@ fn build_structure(
     if stories.iter().flatten().any(|s| s.tabs_left_out()) {
         notes.push(super::ate::TABS_LEFT_OUT.into());
     }
+    if stories.iter().flatten().any(|s| s.names_left_out()) {
+        notes.push("paragraph style names exceed the import storage budget; paragraph formatting was retained locally".into());
+    }
     let mut empty = 0;
     let mut layers = std::mem::take(&mut doc.layers);
     let mut made = vec![];
@@ -962,6 +965,36 @@ fn build_structure(
             notes.extend(compare(&frame, &mut view, &doc)?);
         }
         None => unmark(&mut doc.layers, true, &mut vec![]),
+    }
+    if let Some(texts) = &texts {
+        // Count only native text nodes still kept after page comparison/pruning.
+        let kept = made.iter().filter_map(|(story, frame, id)| {
+            let NodeKind::Text(t) = &doc.node(*id)?.kind else { return None };
+            Some((read.get(story)?.as_ref()?.own_scale(*frame)?, &**t))
+        });
+        let scales = super::ate::linked_own_scales(kept);
+        let scales = match scales {
+            Some(scales) => scales,
+            None => {
+                fn unbind(nodes: &mut [Arc<Node>]) {
+                    for node in nodes {
+                        let node = Arc::make_mut(node);
+                        if let NodeKind::Text(text) = &mut node.kind {
+                            for para in text.para_styles_mut() {
+                                para.style_name = None;
+                            }
+                        }
+                        if let Some(children) = node.children_mut() {
+                            unbind(children);
+                        }
+                    }
+                }
+                unbind(&mut doc.layers);
+                notes.push("named paragraph style scale links exceed the import budget; paragraph formatting was retained locally".into());
+                Default::default()
+            }
+        };
+        doc.para_styles = texts.paragraph_style_defs(super::ate::art_scale(to_doc), &scales);
     }
     Ok((doc, notes))
 }

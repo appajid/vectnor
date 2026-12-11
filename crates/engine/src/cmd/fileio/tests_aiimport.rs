@@ -424,3 +424,47 @@ fn ai_placement_fallback_does_not_hide_real_pdf_page_errors_or_change_unsaved_ar
     assert!(e.contains("only PDF pages"), "{e}");
     assert_eq!(s.doc().unwrap().doc, before);
 }
+
+#[test]
+fn imported_paragraph_styles_apply_redefine_undo_and_roundtrip_at_source_scale() {
+    let mut s = Session::new();
+    let doc = vectnor_eps::ai_alone(&ai::paragraph_style_data("శీర్షిక", &[2.0, 2.0], &[Some(19.0), None])).unwrap().0;
+    s.add_document(doc, None);
+    let ids: Vec<_> = s.doc().unwrap().doc.layers[0].children().unwrap().iter().map(|n| n.id).collect();
+    let text = |s: &Session, i: usize| {
+        let NodeKind::Text(t) = &s.doc().unwrap().doc.node(ids[i]).unwrap().kind else { panic!("text") };
+        (**t).clone()
+    };
+    let list = s.execute("paraStyle.list", &json!({})).unwrap();
+    let def = list["styles"].as_array().unwrap().iter().find(|d| d["name"] == "శీర్షిక").unwrap();
+    assert_eq!(def["uses"], json!(2));
+    assert_eq!(def["attrs"]["left_indent"], json!(16.0));
+    assert_eq!(def["attrs"]["space_before"], json!(6.0));
+    assert_eq!(def["attrs"]["tabs"][0]["position"], json!(20.0));
+    assert_eq!(text(&s, 0).para.left_indent, 38.0);
+    assert_eq!(&text(&s, 1).para.style_attrs(), def["attrs"].as_object().unwrap());
+    let initial = text(&s, 1);
+    s.execute("paraStyle.apply", &json!({"name": "శీర్షిక", "id": ids[1], "clearOverrides": true})).unwrap();
+    assert_eq!(text(&s, 1), initial, "source-scaled definition clears without moving unoverridden type");
+    s.execute("text.setFormat", &json!({"ids": [ids[1]], "leftIndent": 24.0})).unwrap();
+    s.execute("paraStyle.redefine", &json!({"name": "శీర్షిక", "id": ids[1]})).unwrap();
+    assert_eq!(text(&s, 0).para.left_indent, 38.0, "local override survives redefining the imported style");
+    assert_eq!(text(&s, 1).para.left_indent, 24.0);
+    let before = text(&s, 1);
+    s.execute("paraStyle.apply", &json!({"name": "శీర్షిక", "id": ids[1], "clearOverrides": true})).unwrap();
+    assert_eq!(text(&s, 1), before, "clearing an unoverridden scaled style does not move text");
+    let before = text(&s, 0);
+    s.execute("paraStyle.apply", &json!({"name": "శీర్షిక", "id": ids[0], "clearOverrides": true})).unwrap();
+    assert_eq!(text(&s, 0).para.left_indent, 24.0);
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(text(&s, 0), before);
+    s.execute("edit.redo", &json!({})).unwrap();
+    let expected = s.doc().unwrap().doc.clone();
+    let saved = s.execute("document.serialize", &json!({"format": "vectnor"})).unwrap();
+    let mut reopened = Session::new();
+    reopened.execute("document.open", &json!({"name": "styles.vcnr", "dataBase64": saved["dataBase64"]})).unwrap();
+    assert_eq!(reopened.doc().unwrap().doc.para_styles, expected.para_styles);
+    for id in ids {
+        assert_eq!(reopened.doc().unwrap().doc.node(id), expected.node(id));
+    }
+}

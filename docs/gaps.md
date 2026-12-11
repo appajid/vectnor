@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (AI text/frame fidelity and Indic numeric input; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (named AI paragraph styles and source scaling; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -267,3 +267,7 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 ## 2026-12-11 AI/Indic priority evidence
 
 G9 shrank: named ATE keys, text strokes/kerning, later-frame ownership and placeholder AI Place/paste/all-pages opening now have local regressions. G4 retains Unicode/joiners across kerning runs; Indic numeric input is supported in English fields. Named paragraph catalogs and larger joined-cluster/caret work remain. Estimates and broad parity scores unchanged. [Audit](vectnor/upstream-ai-indic-2026-12-11.json).
+
+## G9/G4 named paragraph style follow-up — 2026-12-12
+
+Named AI paragraph styles and source-scaled definitions are locally implemented, including overrides, uniform area/path scale and baseline preservation. Newer paragraph options, live parent graphs, live-envelope remapping and broader ligature/cluster work remain. Estimates and scores unchanged. [Audit](vectnor/upstream-paragraph-styles-2026-12-12.json).

@@ -481,6 +481,33 @@ impl From<ParaStyleFile> for ParaStyle {
     }
 }
 
+impl ParaStyle {
+    /// All supported paragraph attributes of a reusable named style, including omitted defaults.
+    /// Auto alignment uses the command representation; a definition never refers to itself.
+    pub fn style_attrs(&self) -> serde_json::Map<String, serde_json::Value> {
+        let mut attrs = match serde_json::to_value(self) {
+            Ok(serde_json::Value::Object(attrs)) => attrs,
+            _ => serde_json::Map::new(),
+        };
+        if attrs.remove("justify_auto") == Some(serde_json::Value::Bool(true)) {
+            attrs.insert("justify".into(), serde_json::Value::String("Auto".into()));
+        }
+        attrs.remove("style_name");
+        for (key, value) in [
+            ("composer", serde_json::json!(self.composer)),
+            ("tabs", serde_json::json!(self.tabs)),
+            ("mojikumi", serde_json::json!(self.mojikumi)),
+            ("direction", serde_json::json!(self.direction)),
+            ("leading_model", serde_json::json!(self.leading_model)),
+            ("burasagari", serde_json::json!(self.burasagari)),
+            ("kinsoku", serde_json::json!(self.kinsoku)),
+        ] {
+            attrs.insert(key.into(), value);
+        }
+        attrs
+    }
+}
+
 /// A paragraph's base direction ([`ParaStyle::direction`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

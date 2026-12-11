@@ -1,6 +1,6 @@
 # Vectnor upstream provenance
 
-> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (AI text/frame fidelity and Indic numeric input; scores unchanged)
+> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (named AI paragraph styles and source scaling; scores unchanged)
 
 Vectnor derives from [storytold/vectorcraft](https://github.com/storytold/vectorcraft), under MIT OR Apache-2.0. Original copyright and third-party notices remain in LICENSE-MIT, LICENSE-APACHE, NOTICE and ASSETS.md. Upstream names here identify source provenance.
 
@@ -133,3 +133,7 @@ asset provenance, verification and remaining deferred infrastructure. Version/sc
 ## AI/Indic priority implementation — 2026-12-11
 
 Eight scopes from the recommendation catalog are now adapted locally. The [audit](docs/vectnor/upstream-ai-indic-2026-12-11.json) records authors, pinned revisions, 22 verified postimages, compatibility limits and the next dependencies. The catalog retains all 262 recommendations with 254 pending. No upload.
+
+## Named paragraph styles/source scaling — 2026-12-12
+
+PRs #10327 and #11082 are adapted locally with ten verified immutable postimages. The catalog stores flattened named paragraph definitions and preserves associations/local overrides. Definition lengths follow retained linked text's source scale; uniform area/path scaling preserves geometry and first baselines. Newer live-envelope and Large Canvas readers remain outside this port. [Source/verification audit](docs/vectnor/upstream-paragraph-styles-2026-12-12.json). No upload.

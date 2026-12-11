@@ -1,17 +1,17 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 254,
+  "pending_count": 252,
   "priority_counts": {
-    "P1": 101,
+    "P1": 99,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 229,
+    "merged": 227,
     "open": 25
   },
-  "candidate_status": "Remaining candidates are metadata-based suitability; eight scopes have source-verified local adaptations.",
+  "candidate_status": "Remaining candidates are metadata-based suitability; ten catalog scopes have source-verified local adaptations.",
   "already_adapted_this_round": [
     11450,
     11584,
@@ -28,17 +28,6 @@
       ],
       "why": "Improve original text ownership, later linked frames and native editing-data handling.",
       "needs": "Preserve the local original-frame/linked-story recovery and native-first route; keep PDF artwork optional."
-    },
-    {
-      "area": "AI import and editable AI export",
-      "priority": "P1",
-      "label": "Named paragraph styles and source scale",
-      "numbers": [
-        10327,
-        11082
-      ],
-      "why": "Keep named styles and their intended scale rather than only resolved formatting.",
-      "needs": "Build a style-catalog adapter on the existing paragraph-sheet reader."
     },
     {
       "area": "AI import and editable AI export",
@@ -216,14 +205,6 @@
       ],
       "why": "Keep complex-script appearance, stroke/transparency and available embedded fonts.",
       "needs": "Use owned/local documents and synthetic glyph tests; preserve editable text when trustworthy."
-    },
-    {
-      "area": "Indic text, typography and font workflows",
-      "priority": "P1",
-      "label": "Unicode numeric input",
-      "numbers": [],
-      "why": "Accept Devanagari, Gujarati and other Unicode digits in numeric/unit fields.",
-      "needs": "Port document/input parsing independently of interface translations; carries #10596."
     },
     {
       "area": "Indic text, typography and font workflows",
@@ -869,7 +850,7 @@
       "chain": "Named paragraph styles and source scale",
       "benefit": "Keep named styles and their intended scale rather than only resolved formatting.",
       "prerequisites": "Build a style-catalog adapter on the existing paragraph-sheet reader.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: Named paragraph sheets become a bounded document catalog with flattened inherited attributes, stable Normal identity and explicit paragraph associations. Local overrides remain on the text. Invalid/duplicate/oversized names and unsafe catalog tabs remain unbound. The model and engine share the supported paragraph-definition representation."
     },
     {
       "number": 11082,
@@ -883,7 +864,7 @@
       "chain": "Named paragraph styles and source scale",
       "benefit": "Keep named styles and their intended scale rather than only resolved formatting.",
       "prerequisites": "Build a style-catalog adapter on the existing paragraph-sheet reader.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: Catalog definitions use the own scale of retained linked native text. Each object votes once per style; majority wins, ties prefer the scale nearest 1 then the smaller value. Discarded/page-replaced objects and empty linked frames do not vote. Supported point matrices and positive uniform area/path scale+translation share node/catalog scaling; style lengths and tabs include document art scale exactly once."
     },
     {
       "number": 11262,
@@ -4443,6 +4424,15 @@
         10962
       ],
       "audit": "upstream-ai-indic-2026-12-11.json"
+    },
+    {
+      "task": "M0.ai-paragraph-style-scale",
+      "numbers": [
+        10327,
+        11082
+      ],
+      "audit": "upstream-paragraph-styles-2026-12-12.json"
     }
-  ]
+  ],
+  "last_implementation_date": "2026-12-12"
 }

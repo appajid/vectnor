@@ -1,6 +1,6 @@
 # File format parity
 
-> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (AI text/frame fidelity and Indic numeric input; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (named AI paragraph styles and source scaling; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every format Illustrator opens, places, saves or exports, against Vectnor's format table (`FORMATS`,
 `OPEN_EXTS`, `PLACE_EXTS` in `crates/engine/src/cmd/fileio/mod.rs`). Illustrator's list comes from its public
@@ -170,3 +170,7 @@ and native payload restores avoid spurious notes; bounded checks report incomple
 ## Local AI text/frame follow-up — 2026-12-11
 
 Eight reviewed PR scopes add version-11 named ATE keys, linked-frame/page-word checks, separate original boxes, text-stroke attributes, manual kerning and placeholder AI Place/paste/all-pages opening. Native editing data remains the primary source when complete. Original frame geometry and overflow are retained. [Scope and verification](vectnor/upstream-ai-indic-2026-12-11.json). Scores/hours unchanged.
+
+## AI named paragraph styles and source scaling — 2026-12-12
+
+AI text sheets populate the Paragraph Styles catalog with flattened inheritance, preserving explicit associations and local overrides. Definition spacing and tabs match retained linked text's own scale; uniform area/path scaling preserves source frame geometry and baselines. Original frames/threads and native-first recovery remain required. [Scope, limitations and verification](vectnor/upstream-paragraph-styles-2026-12-12.json). Scores/hours unchanged.
