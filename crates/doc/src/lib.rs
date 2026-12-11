@@ -11,6 +11,7 @@ pub mod blend;
 pub mod clipnest;
 pub mod cmyk;
 pub mod corners;
+pub mod digits;
 pub mod graph;
 pub mod hit;
 pub mod inks;
@@ -257,7 +258,8 @@ fn parse_measure(s: &str, default: Unit) -> Option<f64> {
     if s.len() > 4096 {
         return None;
     }
-    parse_measure_at(s, default, 0)
+    let s = digits::ascii_digits(s)?;
+    parse_measure_at(&s, default, 0)
 }
 
 fn parse_measure_at(s: &str, default: Unit, depth: usize) -> Option<f64> {
@@ -340,6 +342,7 @@ fn number_unit(s: &str) -> Option<(f64, Option<Unit>)> {
 /// A unitless field value (percent, degrees, counts) with the same `+ - * /` arithmetic as
 /// [`Unit::parse`] (`45*2`, `100/3`); text other than digits, `.` and operators reads as nothing.
 pub fn parse_number(s: &str) -> Option<f64> {
+    let s = digits::ascii_digits(s)?;
     if !s.chars().all(|c| c.is_ascii_digit() || " .+-*/".contains(c)) {
         return None;
     }

@@ -1,6 +1,6 @@
 # Type parity
 
-> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (three reviewed AI/EPS/Blend correctness scopes; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (AI text/frame fidelity and Indic numeric input; scores unchanged) · **Target:** public documentation and owner requirements
 
 Type is Illustrator's largest single area by use (weight 13 of 105 across "Type core" and "Type advanced" in
 [target-app-parity.md](target-app-parity.md)). This checklist lists the features one by one. Status is from the
@@ -96,3 +96,9 @@ and native payload restores avoid spurious notes; bounded checks report incomple
 | 2026-10-13 | minor | Reviewed upstream correctness pass: twenty updated adaptations and two alignment dependencies; English interface/Indic text retained; scores unchanged. See the [audit](vectnor/UPSTREAM_AUDIT.md). |
 | 2026-10-12 | scope | English-only interface by owner request; Indic document text retained with nine-script shaping and edit/undo/redo/native round-trip checks. Historical readiness estimates unchanged pending reassessment. |
 | 2026-10-10 | major | First checklist, split out of the parity table's Type core and Type advanced rows |
+
+## Local AI/Indic follow-up — 2026-12-11
+
+AI named-key text, stroked type and manual kerning have focused regressions, including original box ownership, later linked frames and horizontal scale. Unicode source text, combining marks and ZWJ/ZWNJ are retained across kerning/style runs. Indic digits also work in numeric fields. Broader caret/IME and named-style-catalog work remains open; scores/hours unchanged. [Evidence](vectnor/upstream-ai-indic-2026-12-11.json).
+
+Indic shaping follow-up in this batch: a style/kerning boundary inside a grapheme now takes effect at the next grapheme, retaining the complete syllable/combining sequence in one fallback span. Source runs remain intact for editing. Glyph IDs and source-byte clusters are regression checked.

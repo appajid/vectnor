@@ -299,3 +299,19 @@ fn the_document_remembers_its_export_settings() {
     assert!(!plain.contains("export_settings") && !plain.contains("exportSettings"), "not written when empty");
     assert!(vectnor_format::load(plain.as_bytes()).unwrap().export_settings.is_empty());
 }
+
+#[test]
+fn screen_sizes_accept_indic_digits_without_changing_units() {
+    for (text, size) in [
+        ("౨x", ScreenSize::Scale(2.0)),
+        ("१२.५w", ScreenSize::Width(12.5)),
+        ("১০০h", ScreenSize::Height(100.0)),
+        ("೩೦೦ppi", ScreenSize::Ppi(300.0)),
+        ("१e२x", ScreenSize::Scale(100.0)),
+    ] {
+        assert_eq!(ScreenSize::parse(text), Some(size), "{text}");
+    }
+    for bad in ["१2x", "१e2x", "१.2ppi", "²x", "१,५x", "०x", "-१w", "NaN", "inf"] {
+        assert_eq!(ScreenSize::parse(bad), None, "{bad}");
+    }
+}

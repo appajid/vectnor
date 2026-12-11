@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (multi-artboard and linked AI text recovery; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (AI text/frame fidelity and Indic numeric input; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -263,3 +263,7 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 | 2026-10-10 | minor | G9 evidence counted from the tracker (28 `.ai`/EPS issues, 20 fixed); impact narrowed to handing files back |
 | 2026-10-10 | minor | Alpha blockers checked against the core-workflow gate: none |
 | 2026-10-10 | major | Moved from the ROADMAP's "Where we're lacking"; kept ids G1–G8, added G9–G19 (file formats, stability, bugs, preferences, 30.x additions, pen hardware, performance, localization, ecosystem, AI, accessibility) and re-ranked |
+
+## 2026-12-11 AI/Indic priority evidence
+
+G9 shrank: named ATE keys, text strokes/kerning, later-frame ownership and placeholder AI Place/paste/all-pages opening now have local regressions. G4 retains Unicode/joiners across kerning runs; Indic numeric input is supported in English fields. Named paragraph catalogs and larger joined-cluster/caret work remain. Estimates and broad parity scores unchanged. [Audit](vectnor/upstream-ai-indic-2026-12-11.json).

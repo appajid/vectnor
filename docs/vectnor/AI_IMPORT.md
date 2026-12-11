@@ -1,6 +1,6 @@
 # Local AI opening verification
 
-> Last reviewed/updated: 2026-11-11 · minor: inherited character styles and direct editing-data opening; scores unchanged.
+> Last reviewed/updated: 2026-12-11 · minor: AI text/frame fidelity and native editing-data placement; scores unchanged.
 
 Status: 2026-10-22; local implementation and verification complete. No upload.
 
@@ -9,7 +9,7 @@ page. A complete result (no omitted-art or omitted-text warnings) is used direct
 fixes false rejection when the optional PDF page includes margins absent from the native
 artboard, and avoids depending on the PDF drawing to recreate editable objects.
 
-Explicit page selection, non-default crop, outlined text, disabled layers or disabled editing
+Explicit page selection (except all pages of a placeholder-only file), non-default crop, outlined text, disabled layers or disabled editing
 data preserve the PDF route. Incomplete editing data retains page-assisted recovery and its
 warnings. The original AI source remains protected against silent overwrite even after a
 complete import, because Vectnor cannot write its original editing data back. Saving a new
@@ -303,3 +303,7 @@ and tabs. Local dictionary attributes still override inherited values. Fractiona
 nonfinite and out-of-range indices do not select a truncated sheet. Existing original-frame and
 linked-story recovery remains. The newer upstream named-style catalog is outside this adaptation.
 [Pinned review](UPSTREAM_AUDIT.md). Scores unchanged.
+
+## AI text/frame priority follow-up — 2026-12-11
+
+Version-11 named text keys, text-stroke attributes and bounded manual kerning are retained. Later linked frames use their own regions and complete story words. A page word spanning two original boxes does not join those boxes; reversed order reports a mismatch. Placeholder-only AI documents can open with an explicit all-pages range and use native editing data for Place or clipboard import. Place filters the selected native artboard; clipboard preserves hidden object state. [Scope and tests](upstream-ai-indic-2026-12-11.json). Original frames are never grown to conceal overflow.

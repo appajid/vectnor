@@ -1,6 +1,6 @@
 # File format parity
 
-> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (three reviewed AI/EPS/Blend correctness scopes; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (AI text/frame fidelity and Indic numeric input; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every format Illustrator opens, places, saves or exports, against Vectnor's format table (`FORMATS`,
 `OPEN_EXTS`, `PLACE_EXTS` in `crates/engine/src/cmd/fileio/mod.rs`). Illustrator's list comes from its public
@@ -166,3 +166,7 @@ and native payload restores avoid spurious notes; bounded checks report incomple
 | 2026-10-11 | minor | `.ai` in PostScript form opens through its layers, also without its prolog (#1027) |
 | 2026-10-11 | minor | `.ai` editing data: global process colours and pattern fills read, so they no longer drop sublayers (#1025) |
 | 2026-10-10 | major | First checklist; moved the `.ai` editing-data scope from the ROADMAP's "Out of scope" here; added the user-reported `.ai` failures |
+
+## Local AI text/frame follow-up — 2026-12-11
+
+Eight reviewed PR scopes add version-11 named ATE keys, linked-frame/page-word checks, separate original boxes, text-stroke attributes, manual kerning and placeholder AI Place/paste/all-pages opening. Native editing data remains the primary source when complete. Original frame geometry and overflow are retained. [Scope and verification](vectnor/upstream-ai-indic-2026-12-11.json). Scores/hours unchanged.

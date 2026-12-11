@@ -1,17 +1,17 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 262,
+  "pending_count": 254,
   "priority_counts": {
-    "P1": 109,
+    "P1": 101,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "open": 26,
-    "merged": 236
+    "merged": 229,
+    "open": 25
   },
-  "candidate_status": "metadata-based suitability; patch applicability not yet verified",
+  "candidate_status": "Remaining candidates are metadata-based suitability; eight scopes have source-verified local adaptations.",
   "already_adapted_this_round": [
     11450,
     11584,
@@ -23,11 +23,6 @@
       "priority": "P1",
       "label": "Original text frames and non-PDF AI",
       "numbers": [
-        10152,
-        10206,
-        7735,
-        2182,
-        2948,
         8262,
         8379
       ],
@@ -51,8 +46,6 @@
       "label": "AI character and paragraph fidelity",
       "numbers": [
         11262,
-        6500,
-        6928,
         7226,
         11272
       ],
@@ -228,9 +221,7 @@
       "area": "Indic text, typography and font workflows",
       "priority": "P1",
       "label": "Unicode numeric input",
-      "numbers": [
-        10962
-      ],
+      "numbers": [],
       "why": "Accept Devanagari, Gujarati and other Unicode digits in numeric/unit fields.",
       "needs": "Port document/input parsing independently of interface translations; carries #10596."
     },
@@ -780,7 +771,7 @@
       "chain": "Original text frames and non-PDF AI",
       "benefit": "Improve original text ownership, later linked frames and native editing-data handling.",
       "prerequisites": "Preserve the local original-frame/linked-story recovery and native-first route; keep PDF artwork optional.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: Later linked frames use their own region and the complete story for page-word checks; original frame paths and first baselines are retained. Adapted from an open upstream proposal, not an upstream merge."
     },
     {
       "number": 10206,
@@ -794,7 +785,7 @@
       "chain": "Original text frames and non-PDF AI",
       "benefit": "Improve original text ownership, later linked frames and native editing-data handling.",
       "prerequisites": "Preserve the local original-frame/linked-story recovery and native-first route; keep PDF artwork optional.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: Bounded word attribution recognizes the last word of one original text object followed by the first of a second along its baseline. Original nodes remain separate; reversed order reports a loss warning. Adapted to the older planner as a diagnostic when all shown slots are readable."
     },
     {
       "number": 7735,
@@ -808,7 +799,7 @@
       "chain": "Original text frames and non-PDF AI",
       "benefit": "Improve original text ownership, later linked frames and native editing-data handling.",
       "prerequisites": "Preserve the local original-frame/linked-story recovery and native-first route; keep PDF artwork optional.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: Contextual normalization of version-11 named ATE keys, mixed numeric/named dictionaries, named run references and layout strikes. Numeric keys win. Newer font-version selection and paragraph-direction models are not introduced."
     },
     {
       "number": 2182,
@@ -822,7 +813,7 @@
       "chain": "Original text frames and non-PDF AI",
       "benefit": "Improve original text ownership, later linked frames and native editing-data handling.",
       "prerequisites": "Preserve the local original-frame/linked-story recovery and native-first route; keep PDF artwork optional.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: Place and clipboard PDF flavor fall back to native AI editing data when the PDF is only a placeholder. Place reads the selected native artboard and all visible layers; clipboard retains the complete document including hidden state. Ordinary PDF errors remain errors."
     },
     {
       "number": 2948,
@@ -836,7 +827,7 @@
       "chain": "Original text frames and non-PDF AI",
       "benefit": "Improve original text ownership, later linked frames and native editing-data handling.",
       "prerequisites": "Preserve the local original-frame/linked-story recovery and native-first route; keep PDF artwork optional.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: An explicit range selecting all placeholder PDF pages permits native editing-data opening. Invalid ranges and real PDF subset semantics remain unchanged."
     },
     {
       "number": 8262,
@@ -920,7 +911,7 @@
       "chain": "AI character and paragraph fidelity",
       "benefit": "Keep script positioning, stroked type, manual kerning, language and overprint.",
       "prerequisites": "Adapt the ATE and legacy-type models separately; preserve source Unicode.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: ATE character styles retain text-stroke cap, join and bounded miter limit through normal style inheritance; unstroked runs keep default stroke settings."
     },
     {
       "number": 6928,
@@ -934,7 +925,7 @@
       "chain": "AI character and paragraph fidelity",
       "benefit": "Keep script positioning, stroked type, manual kerning, language and overprint.",
       "prerequisites": "Adapt the ATE and legacy-type models separately; preserve source Unicode.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: Bounded manual-kerning runs split character style runs without altering Unicode text or original object/frame ownership. Invalid lengths stop reading, invalid values use automatic kerning. A local shaping correction applies horizontal scale to manual kerning."
     },
     {
       "number": 7226,
@@ -1774,7 +1765,7 @@
       "chain": "Unicode numeric input",
       "benefit": "Accept Devanagari, Gujarati and other Unicode digits in numeric/unit fields.",
       "prerequisites": "Port document/input parsing independently of interface translations; carries #10596.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: Adaptation to the older document parser without a dependency upgrade: Unicode 16 decimal digits in measurement arithmetic, unitless fields, export screen sizes and raster resolution. Mixed digit sets inside a number are rejected; existing unit syntax, finite checks and input/depth bounds remain. No UI translations or locale decimal-separator changes."
     },
     {
       "number": 7385,
@@ -4435,6 +4426,23 @@
       "benefit": "Expose existing editing/export/resource actions directly on panel rows and tiles.",
       "prerequisites": "Adapt each older panel and use commands; no community/promotional controls.",
       "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+    }
+  ],
+  "catalog_total": 262,
+  "implemented_batches": [
+    {
+      "task": "M0.ai-indic-priority",
+      "numbers": [
+        10152,
+        10206,
+        7735,
+        2182,
+        2948,
+        6500,
+        6928,
+        10962
+      ],
+      "audit": "upstream-ai-indic-2026-12-11.json"
     }
   ]
 }

@@ -430,6 +430,58 @@ fn covered(object: &[Arc<Node>], content: &[Content]) -> bool {
     inside >= 0.5 * r.area().max(1e-9)
 }
 
+/// Check page words against the original text objects, without joining those objects. Later
+/// frames use their complete story's words, since only the first node owns the story string.
+/// A page word can span the last word of one object and the first of the next along its baseline.
+/// This diagnostic is bounded and runs only when every shown slot has editable native text.
+fn check_page_words(stories: &[Option<Arc<Story>>], content: &[Content], shown: &[Vec<Arc<Node>>]) -> Option<usize> {
+    let spelling = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+    let words = |s: &str| s.split_whitespace().map(spelling).filter(|w| !w.is_empty()).collect::<Vec<_>>();
+    let pieces = shown.iter().map(Vec::len).sum::<usize>();
+    let mut budget = MAX_PAIRS.checked_sub(content.len().checked_mul(pieces)?)?;
+    let mut bytes = MAX_TEXT;
+    let mut holders = Vec::new();
+    for (k, c) in content.iter().enumerate() {
+        let Content::Made(node, Some(region), ..) = c else { continue };
+        let NodeKind::Text(t) = &node.kind else { continue };
+        let story = stories.get(k)?.as_ref()?;
+        bytes = bytes.checked_sub(story.text().len())?;
+        let [a, b, ..] = t.xf.as_coeffs();
+        holders.push((*region, (a, b), spelling(story.text()), words(story.text())));
+    }
+    let mut unmatched = 0;
+    for object in shown {
+        let rects: Vec<Rect> = object.iter().filter_map(|n| n.visual_bounds()).collect();
+        let by: Vec<_> = holders.iter().filter(|(r, ..)| rects.iter().any(|p| r.intersect(*p).area() >= 0.5 * p.area().max(1e-9))).collect();
+        let spelling_work = by.iter().try_fold(0usize, |total, h| total.checked_add(h.2.len()))?;
+        let mut left = Vec::new();
+        for n in object {
+            if let NodeKind::Text(t) = &n.kind {
+                let text = t.plain_text();
+                bytes = bytes.checked_sub(text.len())?;
+                let page_words = words(&text);
+                budget = budget.checked_sub(page_words.len().checked_mul(spelling_work)?)?;
+                left.extend(page_words.into_iter().filter(|w| !by.iter().any(|h| h.2.contains(w))));
+            }
+        }
+        budget = budget.checked_sub(left.len().checked_mul(by.len())?.checked_mul(by.len().checked_add(1)?)?)?;
+        left.retain(|word| {
+            !by.iter().any(|(r, (a, b), _, first)| {
+                let Some(head) = first.last().filter(|h| word.len() > h.len() && word.starts_with(h.as_str())) else { return false };
+                let tail = word.get(head.len()..).unwrap_or_default();
+                by.iter().any(|(next, _, _, second)| {
+                    let (at, next) = (r.center(), next.center());
+                    (next.x - at.x) * a + (next.y - at.y) * b > 0.0 && second.first().is_some_and(|w| w == tail)
+                })
+            })
+        });
+        if by.is_empty() || !left.is_empty() {
+            unmatched += 1;
+        }
+    }
+    Some(unmatched)
+}
+
 /// The box round `parts`.
 fn extent(parts: &[Arc<Node>]) -> Option<Rect> {
     parts.iter().filter_map(|n| n.visual_bounds()).reduce(|a, b| a.union(b))
@@ -477,7 +529,7 @@ fn plan(
         for (k, info) in infos.iter().enumerate() {
             let Some(Some(story)) = stories.get(k) else { continue };
             let Some(node) = story.node(NodeId(0), info.frame, t, to_doc) else { continue };
-            let region = story.region(t, to_doc);
+            let region = story.region(info.frame, t, to_doc);
             if let Some(c) = content.get_mut(k) {
                 *c = Content::Made(Box::new(node), region.filter(|_| info.shown), false, vec![]);
             }
@@ -490,6 +542,13 @@ fn plan(
     let trusted = owner.iter().any(Option::is_some) || shown.is_empty() || shown.iter().any(|o| in_region(o));
     if !trusted {
         content.iter_mut().for_each(|c| *c = Content::Empty);
+    }
+    if trusted && !shown.is_empty() && infos.iter().enumerate().all(|(k, i)| !i.shown || matches!(content.get(k), Some(Content::Made(..)))) {
+        match check_page_words(stories, &content, shown) {
+            Some(0) => {}
+            Some(_) => warn.push("some of the page's type has no text object in the layers; the original editable text objects were retained".into()),
+            None => warn.push("the page's type could not be checked against the editable text within the import budget".into()),
+        }
     }
     let mut spare: Vec<Vec<Arc<Node>>> = vec![];
     for (j, object) in shown.iter().enumerate() {

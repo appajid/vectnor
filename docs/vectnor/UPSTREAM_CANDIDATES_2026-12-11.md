@@ -1,14 +1,14 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 pending PR candidates**: **236 merged upstream** and **26 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Eight scopes have since been adapted locally, leaving **254 pending**: **229 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
-The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the three fixes already adapted in this round. The remaining entries need a source/dependency/behavior check before implementation.
+The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
 English UI, Indic document text, original AI text frames/linked stories, `.vcnr`, developer identity and Contributors/Models remain requirements. Interface translation catalogs, community controls, vendor assets, paid/hosted AI services and closed-unmerged proposals are excluded. Do not auto-grow original AI text frames merely to hide overflow.
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **109**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **101**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -20,6 +20,12 @@ Pending priorities: P1 **109**, P2 **127**, P3 **26**. Source patches stay local
 
 Full source/test audit: [UPSTREAM_AUDIT.md](UPSTREAM_AUDIT.md) and [pinned snapshot](upstream-audit-2026-12-11.json).
 
+## AI text/frame and Indic batch — implemented locally
+
+Eight reviewed scopes: [#10152](https://github.com/storytold/vectorcraft/pull/10152), [#10206](https://github.com/storytold/vectorcraft/pull/10206), [#7735](https://github.com/storytold/vectorcraft/pull/7735), [#2182](https://github.com/storytold/vectorcraft/pull/2182), [#2948](https://github.com/storytold/vectorcraft/pull/2948), [#6500](https://github.com/storytold/vectorcraft/pull/6500), [#6928](https://github.com/storytold/vectorcraft/pull/6928), [#10962](https://github.com/storytold/vectorcraft/pull/10962).
+
+[Compatibility details, source hashes and verification](upstream-ai-indic-2026-12-11.json). The pending list below excludes them. #10152 is an open proposal adapted independently. #8262/#8379 still need the newer import/cache foundation. Next: named paragraph styles (#10327/#11082), followed by joined-cluster/caret work (#5225/#6084).
+
 ## Complete pending list
 
 ### AI import and editable AI export
@@ -30,11 +36,6 @@ Prerequisites: Preserve the local original-frame/linked-story recovery and nativ
 
 | PR | Upstream state | Title |
 |---|---|---|
-| [#10152](https://github.com/storytold/vectorcraft/pull/10152) | Open proposal | .ai import: threaded area type takes the page's type in its later frames | <!-- brand-ok: upstream PR title -->
-| [#10206](https://github.com/storytold/vectorcraft/pull/10206) | Merged | .ai import: a word the page draws from two text objects in a row is their type | <!-- brand-ok: upstream PR title -->
-| [#7735](https://github.com/storytold/vectorcraft/pull/7735) | Merged | .ai import: files saved for version 11 take their type from the text document | <!-- brand-ok: upstream PR title -->
-| [#2182](https://github.com/storytold/vectorcraft/pull/2182) | Merged | PDF/.ai import: a .ai saved without PDF compatibility is placed and pasted from its editing data | <!-- brand-ok: upstream PR title -->
-| [#2948](https://github.com/storytold/vectorcraft/pull/2948) | Merged | PDF/.ai import: a .ai saved without PDF compatibility opens when pages names every page | <!-- brand-ok: upstream PR title -->
 | [#8262](https://github.com/storytold/vectorcraft/pull/8262) | Merged | .ai import: a file opened without its PDF part reads its text document once | <!-- brand-ok: upstream PR title -->
 | [#8379](https://github.com/storytold/vectorcraft/pull/8379) | Merged | PDF/.ai import: the text document reader moves its stories out instead of copying them | <!-- brand-ok: upstream PR title -->
 
@@ -54,8 +55,6 @@ Prerequisites: Adapt the ATE and legacy-type models separately; preserve source 
 | PR | Upstream state | Title |
 |---|---|---|
 | [#11262](https://github.com/storytold/vectorcraft/pull/11262) | Merged | .ai import and save: superscript and subscript come back at the document's proportions | <!-- brand-ok: upstream PR title -->
-| [#6500](https://github.com/storytold/vectorcraft/pull/6500) | Merged | .ai import: stroked type keeps its cap, join and miter limit | <!-- brand-ok: upstream PR title -->
-| [#6928](https://github.com/storytold/vectorcraft/pull/6928) | Merged | .ai import: type keeps the manual kerning of its text document | <!-- brand-ok: upstream PR title -->
 | [#7226](https://github.com/storytold/vectorcraft/pull/7226) | Merged | PDF/.ai import: legacy type keeps manual kerning, discretionary hyphens and language | <!-- brand-ok: upstream PR title -->
 | [#11272](https://github.com/storytold/vectorcraft/pull/11272) | Merged | .ai save and import: type keeps Overprint Stroke | <!-- brand-ok: upstream PR title -->
 
@@ -208,7 +207,6 @@ Prerequisites: Port document/input parsing independently of interface translatio
 
 | PR | Upstream state | Title |
 |---|---|---|
-| [#10962](https://github.com/storytold/vectorcraft/pull/10962) | Merged | Locale: numeric and unit fields read Unicode digits (carries #10596) | <!-- brand-ok: upstream PR title -->
 
 **P1 — Story-wide text formatting.** Apply formatting, previews and selection across linked frames without losing empty paragraphs.
 
@@ -485,7 +483,8 @@ Prerequisites: Some target APIs are absent; add validation with the feature, not
 | [#6677](https://github.com/storytold/vectorcraft/pull/6677) | Merged | Text: bounded font fallback file searches, COLR layer outlines, frame baseline search and glyph outline size | <!-- brand-ok: upstream PR title -->
 | [#7402](https://github.com/storytold/vectorcraft/pull/7402) | Merged | MCP: path, type, panel, library, style and ruler indices refuse a wrong-type value | <!-- brand-ok: upstream PR title -->
 | [#11445](https://github.com/storytold/vectorcraft/pull/11445) | Open proposal | path.create: read `d` with a bounded reader, arcs as bounded cubics | <!-- brand-ok: upstream PR title -->
-| [#5035](https://github.com/storytold/vectorcraft/pull/5035) | Merged | Undo: the history keeps steps within a quarter of installed memory on every desktop OS | <!-- brand-ok: upstream PR title -->
+| [#5035](https://github.com/storytold/vectorcraft/pull/5035) | Merged | Undo: the history keeps steps within a quarter of installed memory on every desktop OS
+ | <!-- brand-ok: upstream PR title -->
 | [#4952](https://github.com/storytold/vectorcraft/pull/4952) | Merged | Replace non-finite type values in DocSetup::keep_in_range | <!-- brand-ok: upstream PR title -->
 | [#6240](https://github.com/storytold/vectorcraft/pull/6240) | Merged | Reject a plus sign in type.insert unicode hex digits | <!-- brand-ok: upstream PR title -->
 

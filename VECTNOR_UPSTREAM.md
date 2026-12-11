@@ -1,6 +1,6 @@
 # Vectnor upstream provenance
 
-> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (three reviewed AI/EPS/Blend correctness scopes; scores unchanged)
+> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (AI text/frame fidelity and Indic numeric input; scores unchanged)
 
 Vectnor derives from [storytold/vectorcraft](https://github.com/storytold/vectorcraft), under MIT OR Apache-2.0. Original copyright and third-party notices remain in LICENSE-MIT, LICENSE-APACHE, NOTICE and ASSETS.md. Upstream names here identify source provenance.
 
@@ -129,3 +129,7 @@ asset provenance, verification and remaining deferred infrastructure. Version/sc
 | 2026-10-21 | minor | Thirty-two reviewed local upstream adaptations: Indic caret/joiners, style resets, selection, bounded mesh/EMF processing, CSV/SVG and raster-scale export correctness. Scores unchanged; no upload. [Audit](docs/vectnor/UPSTREAM_AUDIT.md). |
 | 2026-10-17 | minor | Eighteen reviewed upstream adaptations for save/export safety, bounded processing, automation framing and editing; scores unchanged. [Audit](docs/vectnor/UPSTREAM_AUDIT.md). No upload. |
 | 2026-10-13 | minor | Reviewed upstream adaptations and compatibility/verification notes; no upload. |
+
+## AI/Indic priority implementation — 2026-12-11
+
+Eight scopes from the recommendation catalog are now adapted locally. The [audit](docs/vectnor/upstream-ai-indic-2026-12-11.json) records authors, pinned revisions, 22 verified postimages, compatibility limits and the next dependencies. The catalog retains all 262 recommendations with 254 pending. No upload.

@@ -103,3 +103,23 @@ fn field_arithmetic_is_bounded_and_preserves_operator_precedence() {
     assert_eq!(Unit::Points.parse("क+1"), None);
     assert_eq!(Unit::Points.parse("10/2*5 px"), Some(Unit::Pixels.to_pt(25.0)));
 }
+
+#[test]
+fn indic_decimal_digits_keep_measurements_and_arithmetic() {
+    // Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam.
+    for zero in ['०', '০', '੦', '૦', '୦', '௦', '౦', '೦', '൦'] {
+        let native = |s: &str| -> String {
+            s.chars().map(|c| if c.is_ascii_digit() { char::from_u32(zero as u32 + c as u32 - '0' as u32).unwrap() } else { c }).collect()
+        };
+        for (input, expected) in [("12.5pt", 12.5), ("2p6", 30.0), ("10+5", 15.0), ("3in*2", 432.0), ("-2p6", -30.0)] {
+            assert_eq!(Unit::Points.parse(&native(input)), Some(expected), "{zero} {input}");
+        }
+        assert_eq!(super::parse_number(&native("+12.5*2")), Some(25.0));
+    }
+    assert_eq!(Unit::Points.parse("१२+౩"), Some(15.0));
+    for invalid in ["१2", "1२", "१.2", "१२,५", "①", "²", "½", "१/०", "१..२", "NaN", "inf"] {
+        assert_eq!(Unit::Points.parse(invalid), None, "{invalid}");
+        assert_eq!(super::parse_number(invalid), None, "{invalid}");
+    }
+    assert_eq!(Unit::Points.parse(&"१+".repeat(100)), None);
+}

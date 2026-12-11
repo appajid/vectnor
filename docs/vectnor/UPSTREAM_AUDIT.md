@@ -1,6 +1,6 @@
 # Upstream review
 
-> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (three reviewed AI/EPS/Blend correctness scopes; scores unchanged)
+> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (AI text/frame fidelity and Indic numeric input; scores unchanged)
 
 ## 2026-12-11 local review — M0.upstream-december-correctness
 
@@ -661,3 +661,13 @@ Full CI logs: `/tmp/vectnor-upstream-ci-verified.log`. Native proof: `/tmp/vectn
 |---|---|---|
 | 2026-10-13 | minor | Captured the delta after d4f8181, pinned source blobs and recorded twenty updated adaptations plus two older alignment dependencies; local only. |
 | 2026-10-12 | minor | Initial nine merged backports and Pagenor structure comparison. |
+
+## 2026-12-11 AI frame/text and Indic priority batch
+
+Eight locally adapted scopes: #10152, #10206, #7735, #2182, #2948, #6500, #6928 and #10962. Original AI boxes, paths, first baselines and linked stories remain separate/editable. Named ATE data, text strokes and manual kerning are retained; native editing data can serve placeholder AI opening, Place and clipboard import. Indic decimal digits work through existing English numeric fields. A focused regression also corrects horizontal scaling of manual kerning. [Pinned provenance and exact scope limits](upstream-ai-indic-2026-12-11.json). No dependency/font additions; no upload. Named paragraph styles and larger joined-cluster/caret chains remain next.
+
+Indic shaping follow-up in this batch: a style/kerning boundary inside a grapheme now takes effect at the next grapheme, retaining the complete syllable/combining sequence in one fallback span. Source runs remain intact for editing. Glyph IDs and source-byte clusters are regression checked.
+
+Full CI for this batch passes all eight gates: **5,399 passed, zero failed, four existing ignored**, including 24 new regressions. Actual app/web build and native verification are recorded in the linked batch audit.
+
+Actual native app/CLI and web frontend builds pass. The supplied announcement retains ten original text objects and two linked pairs; all node data, warnings and both artboard PNGs match the prior local build exactly. Native Telugu/ZWJ/ZWNJ edit, Undo/Redo, Indic resolution input and JSON/thread/PNG save-reopen pass. The existing missing-font and two-frame overflow notices remain. The local app/CLI and NOTICE were refreshed. Performance is 9/10 budgets (400% zoom 21.54 ms versus 16 ms), under changing host load; no causal speed claim.

@@ -157,7 +157,7 @@ fn load(p: &Value, cmd: &str, board: Option<Rect>) -> Result<Loaded> {
         opts.dxf.fit_to = (b.width(), b.height());
     }
     // PostScript .ai files are read like EPS.
-    let pdf = matches!(format.id, "pdf" | "ai" | "ait") && !vectnor_pdf::is_postscript(&src.bytes);
+    let mut pdf = matches!(format.id, "pdf" | "ai" | "ait") && !vectnor_pdf::is_postscript(&src.bytes);
     if !pdf && !matches!(opts.crop, CropTo::Crop | CropTo::Bounding) {
         return Err(bad(
             cmd,
@@ -191,7 +191,16 @@ fn load(p: &Value, cmd: &str, board: Option<Rect>) -> Result<Loaded> {
         // bounds, below).
         "pdf" | "ai" | "ait" if pdf => {
             let o = fileio::LoadOptions { crop: if crop { opts.crop } else { CropTo::Crop }, ..opts };
-            fileio::page_document(&src.bytes, page - 1, &o).map_err(|e| bad(cmd, format!("{name}: {e}")))?
+            let (doc, warnings, editing_data) =
+                fileio::page_or_editing_data(src.name, &src.bytes, o.password.as_deref(), fileio::page_document(&src.bytes, page - 1, &o))
+                    .map_err(|e| bad(cmd, format!("{name}: {e}")))?;
+            if editing_data {
+                if !matches!(o.crop, CropTo::Crop | CropTo::Bounding) {
+                    return Err(bad(cmd, "only PDF pages have art, trim, bleed and media boxes; use crop or bounding"));
+                }
+                pdf = false;
+            }
+            (doc, warnings)
         }
         _ => {
             // Of the open options, only a DXF drawing's apply (the colour mode stays the file's).
@@ -226,14 +235,18 @@ fn load(p: &Value, cmd: &str, board: Option<Rect>) -> Result<Loaded> {
         let pages = if pdf { layers.get(index..=index).unwrap_or_default() } else { &layers[..] };
         (on_artboard(pages, board), crop.then_some(board))
     };
-    let natural = clip.or_else(|| nodes.iter().fold(None, |acc, n| vectnor_geom::union_opt(acc, n.visual_bounds())));
+    let natural = clip.or_else(|| nodes.iter().fold(None, |acc, n| vectnor_geom::union_opt(acc, vectnor_render::encode::drawn_bounds(n))));
     let natural = natural.filter(|r| r.width() > 0.0 || r.height() > 0.0).ok_or_else(|| bad(cmd, format!("`{name}` has no art to place")))?;
     Ok(Loaded { name, format, art: Art::Vector { src: Box::new(doc), nodes, clip }, natural, warnings, link: None, board })
 }
 
 /// The placeable art of `layers` that lies on `board`.
 fn on_artboard(layers: &[Arc<Node>], board: Rect) -> Vec<Node> {
-    let on_board = |c: &&Arc<Node>| c.visual_bounds().is_some_and(|b| b.intersect(board).area() > 0.0 || board.contains(b.origin()));
+    let on_board = |c: &&Arc<Node>| {
+        vectnor_render::encode::drawn_bounds(c)
+            .or_else(|| c.visual_bounds())
+            .is_some_and(|b| b.intersect(board).area() > 0.0 || board.contains(b.origin()))
+    };
     art_of(layers.iter().filter(|l| placeable(l)).flat_map(|l| l.children().into_iter().flatten()).filter(on_board))
 }
 

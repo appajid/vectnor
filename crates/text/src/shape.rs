@@ -261,6 +261,12 @@ pub(crate) fn shape_range(
     }
     let level_at = |i: usize| levels.get(i - range.start).copied().unwrap_or_else(Level::ltr);
     let output_start = out.len();
+    // A style or kerning run can end inside an Indic syllable or a combining sequence. Shape
+    // that grapheme with the style at its start; a mid-grapheme run takes effect at the next
+    // boundary. Otherwise a detached mark can choose the wrong fallback face and become .notdef.
+    // Source runs remain intact for editing and glyph attribution below.
+    let boundaries: Vec<usize> = text[range.clone()].grapheme_indices(true).map(|(i, _)| range.start + i).chain([range.end]).collect();
+    let boundary = |byte| boundaries.get(boundaries.partition_point(|b| *b < byte)).copied().unwrap_or(range.end);
 
     // Text runs also carry non-shaping attributes (fill, stroke, etc.). Coalesce adjacent equal
     // styles so an editor split does not become an accidental OpenType shaping boundary. Keep
@@ -274,8 +280,8 @@ pub(crate) fn shape_range(
     }
     let mut spans: Vec<ShapeSpan<'_>> = Vec::new();
     for (ri, (rr, st)) in runs.iter().enumerate() {
-        let a = rr.start.max(range.start);
-        let b = rr.end.min(range.end);
+        let a = boundary(rr.start.max(range.start));
+        let b = boundary(rr.end.min(range.end));
         if a >= b || text.get(a..b).is_none() {
             continue;
         }
@@ -488,7 +494,7 @@ fn shape_segment(text: &str, context: &Range<usize>, seg: &Segment, feats: &OtFe
     let hs = st.h_scale / 100.0;
     let vs = st.v_scale / 100.0;
     let tracking = st.tracking / 1000.0 * size;
-    let manual_kern = st.kerning.map(|v| v / 1000.0 * size).unwrap_or(0.0);
+    let manual_kern = st.kerning.map(|v| v / 1000.0 * size * hs).unwrap_or(0.0);
     let ascent = face.ascent * km * vs;
     let descent = face.descent * km * vs;
     let leading = st.effective_leading();

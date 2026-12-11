@@ -168,6 +168,47 @@ fn from_editing_data_alone(bytes: &[u8], opts: &LoadOptions) -> Option<Result<(D
     )
 }
 
+/// Is `e` the error of a file whose pages are only a placeholder
+/// ([`vectnor_pdf::PdfError::PlaceholderOnly`])?
+pub(crate) fn is_placeholder(e: &EngineError) -> bool {
+    e.to_string() == vectnor_pdf::PdfError::PlaceholderOnly.to_string()
+}
+
+/// Do `opts` read every page of the PDF `bytes`: no `pages`, or a range that names each one?
+fn every_page(bytes: &[u8], opts: &LoadOptions) -> bool {
+    let Some(range) = &opts.pages else { return true };
+    vectnor_pdf::info(bytes, opts.password.as_deref()).is_ok_and(|i| parse_range(range, i.pages.len()).is_ok_and(|p| p.len() == i.pages.len()))
+}
+
+/// A page read from a PDF or `.ai` (`read`, as [`super::page_document`] reads it) → (document,
+/// notes, false); for a `.ai` saved without PDF compatibility (its page only a placeholder), the
+/// file `name` read as `document.open` reads it with `password`, from its editing copy alone →
+/// (document, notes, true).
+pub(crate) fn page_or_editing_data(
+    name: &str,
+    bytes: &[u8],
+    password: Option<&str>,
+    read: Result<(Document, Vec<String>)>,
+) -> Result<(Document, Vec<String>, bool)> {
+    match read {
+        Ok((doc, notes)) => Ok((doc, notes, false)),
+        Err(e) => {
+            // Older PDF readers validate the requested page before detecting placeholders. A
+            // native AI document may have several artboards but only one placeholder PDF page.
+            // Check all PDF pages, not just the first (a real AI page can contain only text).
+            let opts = LoadOptions { password: password.map(str::to_string), layers: false, editing_data: false, ..Default::default() };
+            let placeholder = is_placeholder(&e)
+                || (vectnor_pdf::has_illustrator_data(bytes, password)
+                    && super::pdfimport::import(bytes, &opts).is_err_and(|why| is_placeholder(&why)));
+            if !placeholder {
+                return Err(e);
+            }
+            let l = load_with(name, bytes, &LoadOptions { password: opts.password, ..Default::default() })?;
+            Ok((l.doc, l.warnings, true))
+        }
+    }
+}
+
 /// Prefer the AI document itself to its optional PDF drawing. The drawing can have bleed or
 /// printer margins, omit pasteboard art, or be just a placeholder. A complete editing-data
 /// import needs none of it. If the reader reports missing art or text, retain the page-assisted
@@ -228,8 +269,9 @@ pub fn load_with(name: &str, bytes: &[u8], opts: &LoadOptions) -> Result<Loaded>
                 match super::pdfimport::import(bytes, opts) {
                     Ok((doc, warnings)) => Ok(through_editing_data(bytes, opts, doc, warnings)),
                     // Saved without its PDF part: the editing copy is all the file has.
-                    Err(e) if e.to_string() == vectnor_pdf::PdfError::PlaceholderOnly.to_string() => {
-                        from_editing_data_alone(bytes, opts).unwrap_or(Err(e))
+                    Err(e) if is_placeholder(&e) => {
+                        let whole = LoadOptions { pages: None, ..opts.clone() };
+                        from_editing_data_alone(bytes, if every_page(bytes, opts) { &whole } else { opts }).unwrap_or(Err(e))
                     }
                     Err(e) => Err(e),
                 }

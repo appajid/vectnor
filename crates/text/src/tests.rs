@@ -141,6 +141,31 @@ fn tracking_and_scale() {
 }
 
 #[test]
+fn manual_kerning_follows_horizontal_scale() {
+    for h_scale in [50.0, 100.0, 200.0] {
+        let gap = |kerning| {
+            let t = point("Wa", CharStyle { h_scale, kerning: Some(kerning), ..style(20.0) });
+            let laid = layout(db(), &t);
+            laid.glyphs[1].origin.x - laid.glyphs[0].origin.x
+        };
+        assert!((gap(0.0) - gap(-140.0) - 2.8 * h_scale / 100.0).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn mid_grapheme_styles_take_effect_at_the_next_grapheme() {
+    let first = CharStyle { kerning: Some(0.0), ..style(20.0) };
+    let next = CharStyle { font_family: "Source Serif 4".into(), kerning: Some(200.0), ..style(40.0) };
+    let mut split = point("", first.clone());
+    split.runs = vec![TextRun::new("a", first.clone()), TextRun::new("\u{301}b", next.clone())];
+    let mut whole = point("", first.clone());
+    whole.runs = vec![TextRun::new("a\u{301}", first), TextRun::new("b", next)];
+    let signature = |t: &TextObject| layout(db(), t).glyphs.iter().map(|g| (g.gid, g.byte, g.len, g.origin, g.advance)).collect::<Vec<_>>();
+    assert_eq!(signature(&split), signature(&whole));
+    assert_eq!(split.plain_text(), whole.plain_text());
+}
+
+#[test]
 fn underline_and_strikethrough_bars() {
     let mut t = point("ab", style(20.0));
     t.runs = vec![

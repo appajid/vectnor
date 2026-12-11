@@ -338,7 +338,21 @@ fn import_pdf(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => v.as_u64().filter(|n| (1..=100_000).contains(n)).ok_or_else(|| bad(C, "page must be a whole number from 1"))? as usize,
     };
     let opts = fileio::LoadOptions { password: str_param(p, "password").map(str::to_string), ..Default::default() };
-    let (mut doc, warnings) = fileio::page_document(&bytes, page - 1, &opts).map_err(|e| bad(C, e.to_string()))?;
+    let (mut doc, warnings, editing_data) =
+        fileio::page_or_editing_data("clipboard.ai", &bytes, opts.password.as_deref(), fileio::page_document(&bytes, page - 1, &opts))
+            .map_err(|e| bad(C, e.to_string()))?;
+    if editing_data && page != 1 {
+        return Err(bad(C, "this AI clipboard flavor contains the complete editing document; use page 1"));
+    }
+    if editing_data {
+        // Clipboard flattening removes top-level layers. Carry their hidden state onto the
+        // retained objects so pasting does not reveal art that was hidden in the source.
+        for layer in doc.layers.iter_mut().filter(|l| !l.visible) {
+            for object in std::sync::Arc::make_mut(layer).children_mut().into_iter().flatten() {
+                std::sync::Arc::make_mut(object).visible = false;
+            }
+        }
+    }
     doc.drop_edit_modes();
     let clip = Clipboard::from_document(&doc);
     if clip.is_empty() {

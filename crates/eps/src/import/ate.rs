@@ -18,18 +18,24 @@
 //! the app, which is 16383 points a side; the canvas's centre, 8191.5, is the centre of the file's
 //! `%AI3_TemplateBox`. See [`Story::place`].
 
+mod names;
+
 use std::collections::BTreeMap;
 
 use kurbo::{BezPath, CubicBez, ParamCurve, ParamCurveArclen};
 use vectnor_color::{Color, Paint};
 use vectnor_doc::{
-    CharPosition, CharStyle, FirstBaseline, Justify, Node, NodeId, NodeKind, ParaStyle, ScriptMetrics, TabAlign, TabStop, TextKind, TextObject,
-    TextRun,
+    CharPosition, CharStyle, FirstBaseline, Justify, LineCap, LineJoin, Node, NodeId, NodeKind, ParaStyle, ScriptMetrics, TabAlign, TabStop,
+    TextKind, TextObject, TextRun,
 };
 use vectnor_geom::{Affine, PathData, Point, Rect};
 
 /// Longest story read (bytes).
 const MAX_STORY: usize = 1 << 20;
+/// Most manual kerning runs read per story. Later characters keep automatic kerning.
+const MAX_KERN_RUNS: usize = 1 << 16;
+/// Font names are copied into each imported style run, including manual-kerning splits.
+const MAX_FONT_NAME: usize = 1024;
 /// Biggest text document read (bytes, decoded).
 const MAX_BYTES: usize = 64 << 20;
 /// Deepest nesting read.
@@ -292,6 +298,8 @@ pub(super) struct Story {
     paras: Vec<(usize, Para)>,
     /// `(characters, style)` in order.
     runs: Vec<(usize, Style)>,
+    /// Character counts and manual kerning in thousandths of an em.
+    kerns: Vec<(usize, Option<f64>)>,
     tabs_left_out: std::sync::atomic::AtomicBool,
 }
 
@@ -309,6 +317,9 @@ struct Style {
     fill: Option<Color>,
     stroke: Option<Color>,
     stroke_width: f64,
+    stroke_cap: LineCap,
+    stroke_join: LineJoin,
+    stroke_miter_limit: f64,
     /// Key 12, the case: 1 Small Caps, 2 All Caps.
     caps: u8,
 }
@@ -352,14 +363,22 @@ impl Texts {
         if bytes.len() > MAX_BYTES {
             return None;
         }
-        let doc = read(&bytes)?;
+        let doc = names::numbered(read(&bytes)?);
         let fonts = doc
             .get("0")?
             .get("1")?
             .get("0")?
             .list()
             .iter()
-            .map(|f| f.get("0").and_then(|f| f.get("0")).and_then(|f| f.get("0")).and_then(Val::str).unwrap_or_default().to_string())
+            .map(|f| {
+                f.get("0")
+                    .and_then(|f| f.get("0"))
+                    .and_then(|f| f.get("0"))
+                    .and_then(Val::str)
+                    .filter(|name| name.len() <= MAX_FONT_NAME)
+                    .unwrap_or_default()
+                    .to_string()
+            })
             .collect();
         let main = doc.get("1")?;
         let sheets = |key: &str| -> Vec<Val> {
@@ -521,7 +540,8 @@ impl Texts {
         if runs.is_empty() {
             runs.push((text.chars().count(), self.style(None)));
         }
-        Some(Story { text, anchor, lines, frame_starts, frames, paras, runs, tabs_left_out: left_out.into() })
+        let kerns = manual_kerning(s.get("0")?.get("8"));
+        Some(Story { text, anchor, lines, frame_starts, frames, paras, runs, kerns, tabs_left_out: left_out.into() })
     }
 
     /// Run overrides, based-on paragraph sheets, Normal Paragraph Style, then document defaults.
@@ -605,6 +625,17 @@ impl Texts {
             fill: if on("56") { Some(pick("53").and_then(paint).unwrap_or(Color::BLACK)) } else { None },
             stroke: if matches!(pick("57"), Some(Val::Bool(true))) { pick("54").and_then(paint) } else { None },
             stroke_width: num("63").filter(|v| *v >= 0.0 && *v < 1e4).unwrap_or(1.0),
+            stroke_cap: match num("61") {
+                Some(1.0) => LineCap::Round,
+                Some(2.0) => LineCap::Square,
+                _ => LineCap::Butt,
+            },
+            stroke_join: match num("62") {
+                Some(1.0) => LineJoin::Round,
+                Some(2.0) => LineJoin::Bevel,
+                _ => LineJoin::Miter,
+            },
+            stroke_miter_limit: num("64").filter(|v| *v >= 1.0).unwrap_or(10.0).min(500.0),
             caps: num("12").filter(|v| *v == 1.0 || *v == 2.0).map_or(0, |v| v as u8),
         }
     }
@@ -700,6 +731,10 @@ fn length_fraction(segments: &[[f64; 8]], t: f64) -> f64 {
 }
 
 impl Story {
+    pub(super) fn text(&self) -> &str {
+        &self.text
+    }
+
     pub(crate) fn tabs_left_out(&self) -> bool {
         self.tabs_left_out.load(std::sync::atomic::Ordering::Relaxed)
     }
@@ -741,10 +776,10 @@ impl Story {
 
     /// Roughly where the story's type lies on the document: its frame's box, or round its lines
     /// for point type (what the page draws of it lies there).
-    pub(super) fn region(&self, template: (f64, f64), to_doc: Affine) -> Option<Rect> {
+    pub(super) fn region(&self, frame: usize, template: (f64, f64), to_doc: Affine) -> Option<Rect> {
         let size = self.runs.iter().map(|(_, s)| s.size).fold(0.0, f64::max);
         let bounds = |segments: &[[f64; 8]]| path_of(segments, template, to_doc).bounds();
-        let r = match self.frames.first()? {
+        let r = match self.frames.get(frame)? {
             FrameKind::Area { segments, .. } => bounds(segments)?,
             FrameKind::OnPath { segments, .. } => bounds(segments)?.inflate(size * 1.5, size * 1.5),
             FrameKind::Point(_) => {
@@ -804,19 +839,16 @@ impl Story {
         };
         let chars: Vec<char> = text.chars().collect();
         let mut runs = vec![];
+        let mut kerns = Kerns::new(&self.kerns);
         let mut from = 0usize;
         for (n, st) in &self.runs {
             let to = from.saturating_add(*n).min(chars.len());
-            let piece: String = chars.get(from..to).unwrap_or_default().iter().collect();
+            kerns.split(&chars, from, to, &char_style(st, scale, leading), &mut runs);
             from = to;
-            if piece.is_empty() {
-                continue;
-            }
-            runs.push(TextRun::new(piece, char_style(st, scale, leading)));
         }
         if from < chars.len() {
             let last = self.runs.last().map(|r| &r.1)?;
-            runs.push(TextRun::new(chars.get(from..).unwrap_or_default().iter().collect::<String>(), char_style(last, scale, leading)));
+            kerns.split(&chars, from, chars.len(), &char_style(last, scale, leading), &mut runs);
         }
         let first = self.runs.first().map(|r| char_style(&r.1, scale, leading))?;
         let mut t = TextObject::point(Point::ZERO, "", first);
@@ -890,6 +922,64 @@ impl Story {
     }
 }
 
+/// The manual kerning of a story (`list`: key 8 of its text): each run's characters and value
+/// (thousandths of an em), `None` for a run without one (the automatic kerning) or with a value
+/// that can't be read. Neighbouring runs of one value are one run. Empty without the key, and past
+/// [`MAX_KERN_RUNS`] runs the characters keep the automatic kerning.
+fn manual_kerning(list: Option<&Val>) -> Vec<(usize, Option<f64>)> {
+    let mut kerns: Vec<(usize, Option<f64>)> = vec![];
+    for run in list.and_then(|k| k.get("0")).map(Val::list).unwrap_or_default().iter().take(MAX_KERN_RUNS) {
+        let Some(n) = run.get("1").and_then(Val::num).filter(|n| *n >= 0.0 && n.fract() == 0.0) else { break };
+        let value = run.get("0").and_then(|v| v.get("0")).and_then(Val::num).filter(|v| v.abs() < 1e5);
+        match kerns.last_mut() {
+            Some((count, last)) if *last == value => *count = count.saturating_add(n as usize),
+            _ => kerns.push((n as usize, value)),
+        }
+    }
+    if kerns.iter().all(|(_, v)| v.is_none()) {
+        kerns.clear();
+    }
+    kerns
+}
+
+/// A walk along a story's manual kerning runs ([`Story::kerns`]), as its style runs are made into
+/// text runs.
+struct Kerns<'a> {
+    runs: &'a [(usize, Option<f64>)],
+    /// The run at the walk and the character it starts at.
+    at: usize,
+    start: usize,
+}
+
+impl<'a> Kerns<'a> {
+    fn new(runs: &'a [(usize, Option<f64>)]) -> Self {
+        Self { runs, at: 0, start: 0 }
+    }
+
+    /// Push the characters `from..to` of `chars` (`from` no earlier than any before) onto `out`,
+    /// in style `style`, as a text run for each manual kerning they have.
+    fn split(&mut self, chars: &[char], from: usize, to: usize, style: &CharStyle, out: &mut Vec<TextRun>) {
+        let mut at = from;
+        while at < to {
+            while let Some((n, _)) = self.runs.get(self.at)
+                && self.start.saturating_add(*n) <= at
+            {
+                self.start = self.start.saturating_add(*n);
+                self.at += 1;
+            }
+            let (end, kerning) = match self.runs.get(self.at) {
+                Some((n, kerning)) => (self.start.saturating_add(*n).min(to), *kerning),
+                None => (to, None),
+            };
+            let piece: String = chars.get(at..end).unwrap_or_default().iter().collect();
+            if !piece.is_empty() {
+                out.push(TextRun::new(piece, CharStyle { kerning, ..style.clone() }));
+            }
+            at = end;
+        }
+    }
+}
+
 fn para_style(p: &Para, scale: f64) -> ParaStyle {
     para_style_with_tabs(p, scale, true)
 }
@@ -932,6 +1022,9 @@ fn char_style(s: &Style, scale: f64, leading: Option<f64>) -> CharStyle {
         fill: s.fill.map_or(Paint::None, Paint::solid),
         stroke: s.stroke.map_or(Paint::None, Paint::solid),
         stroke_width: if s.stroke.is_some() { s.stroke_width * scale } else { 0.0 },
+        stroke_cap: if s.stroke.is_some() { s.stroke_cap } else { LineCap::Butt },
+        stroke_join: if s.stroke.is_some() { s.stroke_join } else { LineJoin::Miter },
+        stroke_miter_limit: if s.stroke.is_some() { s.stroke_miter_limit } else { 10.0 },
         all_caps: s.caps == 2,
         // At the default Small Caps size of Document Setup: the file's own isn't read.
         small_caps: (s.caps == 1).then(|| vectnor_doc::DocSetup::default().small_caps_size),
@@ -1002,6 +1095,7 @@ mod tests {
             frames: vec![frame],
             paras: vec![],
             runs: vec![(text.chars().count(), reader.style(None))],
+            kerns: vec![],
             tabs_left_out: false.into(),
         };
         let node = st.node(NodeId(1), 0, (0.0, 0.0), Affine::IDENTITY).unwrap();
@@ -1188,6 +1282,7 @@ mod tests {
             frames: vec![],
             paras: vec![(text.chars().count(), p)],
             runs: vec![],
+            kerns: vec![],
             tabs_left_out: true.into(),
         };
         let styles = st.paragraph_styles(&text, 1.0);
@@ -1211,6 +1306,7 @@ mod tests {
             frames: vec![],
             paras: vec![(2, p), (text.chars().count() - 2, q)],
             runs: vec![],
+            kerns: vec![],
             tabs_left_out: false.into(),
         };
         let styles = st.paragraph_styles(&text, 1.0);
@@ -1241,5 +1337,92 @@ mod tests {
         let fractional_parent = read(b"/6 1.5 /5 << /4 9 >>").unwrap();
         let p = t.para(Some(&fractional_parent));
         assert_eq!((p.left_indent, p.space_before), (3.0, 9.0));
+    }
+    #[test]
+    fn a_story_keeps_its_manual_kerning() {
+        // "Wave" at 20 points and a Horizontal Scale of 50%, then " tea" at 10 points.
+        let styles: &[u8] = b"/6 << /0 [ << /0 << /0 << /6 << /1 20.0 /6 0.5 >> >> >> /1 4 >> << /0 << /0 << /6 << /1 10.0 >> >> >> /1 5 >> ] >>";
+        let texts = |kerns: &[u8]| Texts {
+            stories: vec![read(&[b"/0 << /0 (Wave tea\r) ", styles, b" ", kerns, b" >> /1 << /0 [ << /0 0 >> ] >>"].concat()).unwrap()],
+            fonts: vec![],
+            defaults: Val::Dict(BTreeMap::new()),
+            para_defaults: Val::Dict(BTreeMap::new()),
+            char_sheets: vec![],
+            para_sheets: vec![],
+            frames: vec![read(b"/0 << /0 [ 0 0 ] /2 << /0 0 >> >>").unwrap()],
+        };
+        let text = |kerns: &[u8]| -> TextObject {
+            let node = texts(kerns).story(0).unwrap().node(NodeId(1), 0, (0.0, 0.0), Affine::IDENTITY).unwrap();
+            let NodeKind::Text(t) = node.kind else { panic!("type") };
+            *t
+        };
+        let runs = |kerns: &[u8]| -> Vec<(String, f64, Option<f64>)> {
+            text(kerns).runs.iter().map(|r| (r.text.clone(), r.style.size, r.style.kerning)).collect()
+        };
+        let run = |text: &str, size: f64, kerning: Option<f64>| (text.to_string(), size, kerning);
+        // "W" -140, "av" none, "e t" 80 across the style runs, "e" a value that can't be read, "a" none.
+        let kerned: &[u8] = b"/8 << /0 [ << /0 << /0 -140 >> /1 1 >> << /0 << >> /1 2 >> << /0 << /0 80 >> /1 3 >> \
+            << /0 << /0 (x) >> /1 1 >> << /0 << >> /1 2 >> ] >>";
+        assert_eq!(
+            runs(kerned),
+            [run("W", 20.0, Some(-140.0)), run("av", 20.0, None), run("e", 20.0, Some(80.0)), run(" t", 10.0, Some(80.0)), run("ea", 10.0, None)]
+        );
+        // Without the key, or with no value in it, the style runs stay as they are.
+        let plain = [run("Wave", 20.0, None), run(" tea", 10.0, None)];
+        assert_eq!(runs(b""), plain);
+        assert_eq!(runs(b"/8 << /0 [ << /0 << >> /1 9 >> ] >>"), plain);
+        // Values out of range keep the automatic kerning, and a length that can't be read ends the runs.
+        let out_of_range: &[u8] = b"/8 << /0 [ << /0 << /0 1e9 >> /1 1 >> << /0 << /0 NaN >> /1 1 >> << /0 << /0 60 >> /1 1 >> ] >>";
+        assert_eq!(runs(out_of_range)[..2], [run("Wa", 20.0, None), run("v", 20.0, Some(60.0))]);
+        for bad in [b"-1".as_slice(), b"1.5", b"(1)", b"NaN"] {
+            let k = [b"/8 << /0 [ << /0 << /0 60 >> /1 1 >> << /0 << /0 60 >> /1 ".as_slice(), bad, b" >> << /0 << /0 60 >> /1 2 >> ] >>"].concat();
+            assert_eq!(runs(&k), [run("W", 20.0, Some(60.0)), run("ave", 20.0, None), run(" tea", 10.0, None)], "{}", String::from_utf8_lossy(bad));
+        }
+        // Laid out, the space after "W" is 140 thousandths of the em tighter than with a value of
+        // 0, of the em as the run's Horizontal Scale (50%) draws it.
+        let db = vectnor_text::FontDb::global();
+        let gap = |t: &TextObject| {
+            let laid = vectnor_text::layout(db, t);
+            laid.glyphs[1].origin.x - laid.glyphs[0].origin.x
+        };
+        let (with, zero) = (gap(&text(kerned)), gap(&text(b"/8 << /0 [ << /0 << /0 0 >> /1 1 >> ] >>")));
+        assert!((zero - with - 0.14 * 20.0 * 0.5).abs() < 1e-6, "{with} {zero}");
+    }
+
+    #[test]
+    fn manual_kerning_reads_at_most_its_limit_of_runs() {
+        let dict = |entries: Vec<(&str, Val)>| Val::Dict(entries.into_iter().map(|(k, v)| (k.to_string(), v)).collect());
+        // One character each, the values alternating, so no two neighbouring runs are one.
+        let run = |i: usize| dict(vec![("0", dict(vec![("0", Val::Num(if i.is_multiple_of(2) { 10.0 } else { 20.0 }))])), ("1", Val::Num(1.0))]);
+        let list = dict(vec![("0", Val::List((0..MAX_KERN_RUNS + 2).map(run).collect()))]);
+        let kerns = manual_kerning(Some(&list));
+        assert_eq!(kerns.len(), MAX_KERN_RUNS);
+        assert_eq!(kerns.iter().map(|(n, _)| n).sum::<usize>(), MAX_KERN_RUNS);
+        assert_eq!(kerns.last(), Some(&(1, Some(20.0))));
+    }
+    #[test]
+    fn manual_kerning_preserves_indic_joiners_and_supplementary_characters() {
+        let source = "క్షి క్\u{200d}ష క్\u{200c}ష 😀";
+        let chars: Vec<char> = source.chars().collect();
+        // Kerning and style boundaries deliberately cross combining sequences. The source is
+        // preserved byte-for-byte; shaping still receives the original run context.
+        let kerns = [(1, Some(-40.0)), (2, None), (usize::MAX, Some(20.0))];
+        let mut walk = Kerns::new(&kerns);
+        let mut runs = Vec::new();
+        walk.split(&chars, 0, 2, &CharStyle::default(), &mut runs);
+        walk.split(&chars, 2, chars.len(), &CharStyle { size: 20.0, ..Default::default() }, &mut runs);
+        assert_eq!(runs.iter().map(|r| r.text.as_str()).collect::<String>(), source);
+        assert_eq!(runs.iter().map(|r| r.text.chars().count()).sum::<usize>(), chars.len());
+        assert_eq!(runs.last().unwrap().style.kerning, Some(20.0));
+        let mut text = TextObject::point(Point::ZERO, "", CharStyle::default());
+        text.runs = runs;
+        let laid = vectnor_text::layout(vectnor_text::FontDb::global(), &text);
+        assert!(laid.glyphs.iter().all(|g| g.origin.x.is_finite() && g.origin.y.is_finite()));
+        for run in &mut text.runs {
+            run.style.kerning = None;
+        }
+        let plain = vectnor_text::layout(vectnor_text::FontDb::global(), &text);
+        let clusters = |l: &vectnor_text::TextLayout| l.glyphs.iter().map(|g| (g.gid, g.byte, g.len)).collect::<Vec<_>>();
+        assert_eq!(clusters(&laid), clusters(&plain), "manual spacing must preserve Indic glyph substitutions and source clusters");
     }
 }
