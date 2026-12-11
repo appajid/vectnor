@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-12",
+  "task": "M0.world-ready-composer",
+  "scope": "Vectnor; sibling implementations are verified independently",
+  "composer": "worldReady",
+  "compatibility_alias": "worldReadyParagraph",
+  "changes": [
+    "whole editing grapheme mapping for Indic font subclusters",
+    "tracking and justification at safe syllable boundaries",
+    "mixed-font paragraph composition with real-ink safe automatic leading",
+    "English Paragraph-menu control; commands, undo and native persistence"
+  ],
+  "verification": {
+    "ci": "all eight gates passed",
+    "tests_passed": 5467,
+    "tests_ignored": 4,
+    "native": {
+      "status": "passed",
+      "scripts": 11,
+      "source_and_joiners_preserved": true,
+      "separate_frames": true,
+      "undo_redo": "exact nodes",
+      "native_roundtrip": "exact nodes and PNG SHA-256",
+      "native_composer_menu_clicks": true
+    },
+    "owned_ai": {
+      "status": "passed",
+      "node_geometry_and_effective_formatting_unchanged": true,
+      "linked_pairs_unchanged": true,
+      "both_artboards_pixel_identical": true,
+      "warnings_unchanged": true,
+      "catalog_before": 1,
+      "catalog_after": 1,
+      "source_sha256": "3e01d6b49c2e42291bc979d0e0812534ff6465c839584942745a7791f96b44e4"
+    },
+    "evidence": "plan/verification-2026-12-12-world-ready"
+  },
+  "limitations": [
+    "not proprietary-composer algorithm parity",
+    "no new bundled fonts",
+    "no new kashida insertion"
+  ],
+  "catalog_262": {
+    "implemented": 13,
+    "pending": 249,
+    "note": "This owner-requested composer foundation is additional local work; no unrelated PR is marked adopted."
+  },
+  "uploaded": false,
+  "local_bundle_sha256": {
+    "vectnor": "00411b49ca7c0b15826fc7e59246332295f184ff3554af07e13be723404faa75",
+    "vectnor-cli": "06c3e4f10b214a0442cef38b6186b2de6fb57dd36c561e1d86cbb89cc8e5e7fb"
+  }
+}

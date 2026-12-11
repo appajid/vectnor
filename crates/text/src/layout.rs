@@ -1468,6 +1468,54 @@ fn candidates(text: &str, g: &[SGlyph], hyphenate: bool, kinsoku: Kinsoku) -> Ve
     v
 }
 
+/// Extra letter spacing must never split a shaped/Unicode syllable or a cursive join.
+fn safe_justification_gap(a: &SGlyph, b: &SGlyph) -> bool {
+    use unicode_script::{Script, UnicodeScript};
+    let cursive = |ch: char| matches!(ch.script(), Script::Arabic | Script::Syriac | Script::Mandaic | Script::Nko);
+    a.byte != b.byte && !b.continues_tcy() && !cursive(a.ch) && !cursive(b.ch)
+}
+
+/// Shared metrics for a multilingual paragraph: tall fallback-font marks and rotated glyphs
+/// contribute to automatic leading. Explicit leading remains an intentional user setting.
+fn world_ready_metrics(cx: &Ctx<'_>, glyphs: &[SGlyph]) -> Option<Metrics> {
+    let mut result: Option<Metrics> = None;
+    let mut automatic = false;
+    for g in glyphs {
+        let mut m = Metrics::of(g);
+        automatic |= cx.style_at(g.byte).leading.is_none();
+        if g.inline.is_none() {
+            let outline = cx.db.outline(&g.face, g.gid);
+            if !outline.elements().is_empty() {
+                let local =
+                    Affine::rotate(-g.rotation.to_radians()) * Affine::translate((g.dx, g.dy - g.bshift)) * Affine::scale_non_uniform(g.sx, g.sy);
+                let bounds = local.transform_rect_bbox(outline.bounding_box());
+                if bounds.is_finite() {
+                    m.asc = m.asc.max(-bounds.y0);
+                    m.desc = m.desc.max(bounds.y1);
+                    if cx.style_at(g.byte).leading.is_none() {
+                        m.lead = m.lead.max(m.asc + m.desc);
+                    }
+                }
+            }
+        }
+        result = Some(match result {
+            None => m,
+            Some(prev) => Metrics {
+                asc: prev.asc.max(m.asc),
+                desc: prev.desc.max(m.desc),
+                lead: prev.lead.max(m.lead),
+                cap: prev.cap.max(m.cap),
+                xh: prev.xh.max(m.xh),
+                top: prev.top.max(m.top),
+            },
+        });
+    }
+    if automatic && let Some(m) = &mut result {
+        m.lead = m.lead.max(m.asc + m.desc);
+    }
+    result
+}
+
 /// Paragraphs longer than this (glyphs) are always broken line by line.
 const MAX_COMPOSE_GLYPHS: usize = 200_000;
 
@@ -1479,11 +1527,12 @@ fn compose_para(cx: &Ctx<'_>, sg: &[SGlyph], para: &ParaStyle, pen: &Pen<'_>, rt
     // A paragraph whose commas or full stops may hang is composed line by line (as the Japanese
     // single-line composer does).
     let may_hang = para.burasagari != Burasagari::None && sg.iter().any(hangs);
-    if composer != Composer::EveryLine || pen.regions.is_none() || sg.len() < 2 || sg.len() > MAX_COMPOSE_GLYPHS || may_hang {
+    if composer == Composer::SingleLine || pen.regions.is_none() || sg.len() < 2 || sg.len() > MAX_COMPOSE_GLYPHS || may_hang {
         return None;
     }
-    let m = Metrics::of(&sg[0]);
-    if sg.iter().any(|g| Metrics::of(g) != m) {
+    let world_ready = composer == Composer::WorldReadyParagraph;
+    let m = if world_ready { world_ready_metrics(cx, sg)? } else { Metrics::of(&sg[0]) };
+    if !world_ready && sg.iter().any(|g| Metrics::of(g) != m) {
         return None;
     }
     // Line widths are independent of the breaks when every line has the same metrics.
@@ -1561,12 +1610,14 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], t: &TextObject, regions: Optio
         if pi > 0 {
             pen.pending += para.space_before;
         }
+        let world_ready = cx.opts.composer.unwrap_or(para.composer) == Composer::WorldReadyParagraph;
+        let paragraph_metrics = world_ready.then(|| world_ready_metrics(cx, &sg)).flatten();
         let n = sg.len();
         let composed = compose_para(cx, &sg, para, &pen, rtl);
         let mut li_para = 0;
         let mut i = 0;
         loop {
-            let est = if i < n { Metrics::of(&sg[i]) } else { pm };
+            let est = paragraph_metrics.unwrap_or_else(|| if i < n { Metrics::of(&sg[i]) } else { pm });
             let first_line = li_para == 0;
             let ind_l = para.left_indent + if first_line { para.first_line_indent } else { 0.0 };
             // Mojikumi: an opening bracket starting a line is set flush with the line's start (the
@@ -1595,7 +1646,7 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], t: &TextObject, regions: Optio
                     _ if i < n => break_line(cx.text, &sg, i, width, para.hyphenate, para.burasagari, para.kinsoku),
                     _ => (n, false),
                 };
-                let m = Metrics::max(&sg[i..end]).unwrap_or(pm);
+                let m = paragraph_metrics.unwrap_or_else(|| Metrics::max(&sg[i..end]).unwrap_or(pm));
                 baseline += if same_baseline || (pen.regions.is_none() && first_in_region) {
                     0.0
                 } else if pen.model == LeadingModel::EmBoxTop {
@@ -1668,10 +1719,9 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], t: &TextObject, regions: Optio
             // gaps next to a CJK character, not inside a Latin word or a tate-chu-yoko block.
             let cjk_gap = |j: usize| {
                 j + 1 < body
-                    && sg
-                        .get(j)
-                        .zip(sg.get(j + 1))
-                        .is_some_and(|(a, b)| !a.is_space() && !b.is_space() && !b.continues_tcy() && a.ch != '\t' && (is_cjk(a.ch) || is_cjk(b.ch)))
+                    && sg.get(j).zip(sg.get(j + 1)).is_some_and(|(a, b)| {
+                        !a.is_space() && !b.is_space() && !b.continues_tcy() && a.byte != b.byte && a.ch != '\t' && (is_cjk(a.ch) || is_cjk(b.ch))
+                    })
             };
             let cjk_gaps = (i..body).filter(|&j| cjk_gap(j)).count();
             if justify && (width - w).abs() > EPS {
@@ -1684,7 +1734,9 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], t: &TextObject, regions: Optio
                     per_space =
                         ((width - w) / spaces as f64).max(-sg[i..body].iter().filter(|g| g.is_space()).map(|g| g.adv).fold(f64::MAX, f64::min));
                 } else if para.justify == Justify::JustifyAll && width > w {
-                    let gaps = sg.get(i + 1..body).map_or(0, |s| s.iter().filter(|g| !g.continues_tcy()).count());
+                    let gaps = (i..body)
+                        .filter(|&j| sg.get(j).zip(sg.get(j + 1)).is_some_and(|(a, b)| j + 1 < body && safe_justification_gap(a, b)))
+                        .count();
                     if gaps > 0 {
                         per_gap = (width - w) / gaps as f64;
                     }
@@ -1748,7 +1800,7 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], t: &TextObject, regions: Optio
                         if cjk_gap(j) {
                             adv += per_cjk;
                         }
-                    } else if j + 1 < body && sg.get(j + 1).is_some_and(|next| !next.continues_tcy()) {
+                    } else if j + 1 < body && sg.get(j + 1).is_some_and(|next| safe_justification_gap(g, next)) {
                         // Between glyphs, never inside a tate-chu-yoko block (one cell).
                         adv += per_gap;
                     }

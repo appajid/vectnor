@@ -211,9 +211,11 @@ pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
     }
     ui.separator();
     let composer = style.as_ref().map(|(_, p)| p.composer);
-    for (c, label, id) in
-        [(Composer::SingleLine, tl!("Single-line Composer"), "singleLine"), (Composer::EveryLine, tl!("Every-line Composer"), "everyLine")]
-    {
+    for (c, label, id) in [
+        (Composer::SingleLine, tl!("Single-line Composer"), "singleLine"),
+        (Composer::EveryLine, tl!("Every-line Composer"), "everyLine"),
+        (Composer::WorldReadyParagraph, "World-Ready Paragraph Composer", "worldReadyParagraph"),
+    ] {
         if menu_item(ui, label, has, composer == Some(c)) {
             format(app, json!({ "composer": id }));
         }

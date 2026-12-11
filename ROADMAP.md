@@ -18,6 +18,8 @@ gate: all six core workflows (path drawing and editing, paint and style, type, l
 production, file exchange) work end to end on macOS with save and reopen, and only the last is partial, without
 blocking it ([Alpha gate](docs/roadmap.md#alpha-gate)).
 
+Local development 2026-12-12: [World-Ready paragraph composition](docs/vectnor/world-ready-composer.md) adds mixed-font paragraph layout and Indic syllable protection. Verified locally; parity estimates above are unchanged.
+
 ## Headline numbers
 
 | | Value | Kind |

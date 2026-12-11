@@ -331,6 +331,10 @@ pub enum Composer {
     /// spacing, ragged lines an even rag.
     #[default]
     EveryLine,
+    /// Whole-paragraph composition for mixed scripts and fonts: shared safe line metrics,
+    /// contextual shaping, bidirectional order and spacing only at editing-syllable boundaries.
+    #[serde(rename = "worldReady", alias = "worldReadyParagraph")]
+    WorldReadyParagraph,
 }
 
 impl Composer {
@@ -353,7 +357,7 @@ pub struct ParaStyle {
     pub space_before: f64,
     pub space_after: f64,
     pub hyphenate: bool,
-    /// Line breaking: Single-line or Every-line Composer.
+    /// Line breaking: Single-line, Every-line or World-Ready Paragraph Composer.
     pub composer: Composer,
     /// Tab stops (Tabs panel), sorted by position.
     pub tabs: Vec<TabStop>,

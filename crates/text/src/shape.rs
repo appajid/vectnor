@@ -358,6 +358,19 @@ pub(crate) fn shape_range(
             glyph.run = source_run_at(runs, &source_runs, glyph.byte).unwrap_or(source_runs.start);
         }
     }
+    // Font clusters can subdivide a Unicode editing grapheme (for example an Indic half form
+    // followed by its base consonant). Keep every glyph and its placement, but map all parts to
+    // the complete grapheme so wrapping, hit testing and selection cannot cut the syllable.
+    for glyph in out.get_mut(output_start..).unwrap_or_default() {
+        if glyph.byte < range.start || glyph.byte >= range.end {
+            continue;
+        }
+        let first = boundaries.partition_point(|b| *b <= glyph.byte).saturating_sub(1);
+        let start = boundaries.get(first).copied().unwrap_or(glyph.byte);
+        let end = boundary(glyph.byte.saturating_add(glyph.len));
+        glyph.byte = start;
+        glyph.len = end.saturating_sub(start);
+    }
     // Right-to-left segments come out of the shaper in visual order: back to logical order for
     // line breaking (the lines are put in visual order once broken).
     if levels.iter().any(|l| l.is_rtl())
@@ -592,6 +605,8 @@ fn shape_segment(
     let upper = st.all_caps || small;
     let first_char = |byte: usize| text[byte..].chars().next().unwrap_or(' ');
 
+    let boundaries: Vec<usize> = text_seg.grapheme_indices(true).map(|(i, _)| range.start + i).chain(std::iter::once(range.end)).collect();
+    let boundary = |byte| boundaries.get(boundaries.partition_point(|b| *b < byte)).copied().unwrap_or(range.end);
     let mut raw: Vec<(u32, u32, i32, i32, i32)> = Vec::with_capacity(text_seg.len()); // gid, cluster, xadv, xoff, yoff
     let shaped = face.hb().map(|hb| {
         let shaper = face.shaper.shaper(&hb).instance(face.instance.as_ref()).build();
@@ -626,8 +641,6 @@ fn shape_segment(
             buf.set_post_context(post);
         }
         let mut resolved: Vec<Feature> = feats.resolve(st);
-        let boundaries: Vec<usize> = text_seg.grapheme_indices(true).map(|(i, _)| range.start + i).chain(std::iter::once(range.end)).collect();
-        let boundary = |byte| boundaries.get(boundaries.partition_point(|b| *b < byte)).copied().unwrap_or(range.end);
         for (rr, own) in runs.get(source_runs.clone()).unwrap_or_default() {
             let (a, b) = (boundary(rr.start.max(range.start)), boundary(rr.end.min(range.end)));
             if a < b && own.features != st.features {
@@ -676,7 +689,9 @@ fn shape_segment(
         let mut adv = (xa as f64 + face.advance(gid) - face.advance(source_gid)) * k * hs;
         if ch == SOFT_HYPHEN {
             adv = 0.0;
-        } else if last_in_cluster {
+        } else if last_in_cluster && boundaries.binary_search(&end).is_ok() {
+            // Spacing belongs after the complete editing grapheme, never between an Indic
+            // half form and its base, even if the font emitted distinct source clusters.
             adv += tracking + manual_kern;
         }
         out.push(SGlyph {

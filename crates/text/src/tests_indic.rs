@@ -51,3 +51,33 @@ fn indic_shaping_keeps_marks_clusters_and_equal_style_run_splits() {
         }
     }
 }
+
+#[test]
+fn indic_graphemes_keep_raw_subclusters_together_for_spacing_and_wrap() {
+    use crate::test_fonts::{HALF_FORM_FAMILY, half_form_font};
+    use vectnor_geom::{Rect, shapes};
+    let db = FontDb::with_font_dirs(vec![]);
+    db.add_font(half_form_font(true).unwrap());
+    let st = CharStyle { font_family: HALF_FORM_FAMILY.into(), size: 32.0, h_scale: 200.0, ..Default::default() };
+    let plain = "क्षक्ष";
+    let t = TextObject::point(Point::ZERO, plain, st);
+    let normal = layout(&db, &t);
+    assert!(normal.glyphs.len() >= 4, "half forms and base consonants remain distinct glyphs");
+    assert!(
+        normal.glyphs.iter().all(|g| g.byte % 9 == 0 && g.len == 9),
+        "each glyph maps to its complete editing syllable: {:?}",
+        normal.glyphs.iter().map(|g| (g.byte, g.len)).collect::<Vec<_>>()
+    );
+    let mut spaced = t.clone();
+    spaced.runs[0].style.tracking = 100.0;
+    let tracked = layout(&db, &spaced);
+    let width = |l: &TextLayout| l.glyphs.iter().map(|g| g.advance).sum::<f64>();
+    assert!((width(&tracked) - width(&normal) - 6.4).abs() < 1e-6, "tracking is added once per syllable, not between half and base forms");
+    let mut wrapped = t.clone();
+    wrapped.kind = vectnor_doc::TextKind::Area { frame: shapes::rectangle(Rect::new(0.0, 0.0, normal.lines[0].ascent + 1.0, 500.0)) };
+    let l = layout(&db, &wrapped);
+    assert_eq!(l.lines.iter().map(|l| (l.start, l.end)).collect::<Vec<_>>(), vec![(0, 9), (9, 18)], "a narrow frame must never split the conjunct");
+    for line in &l.lines {
+        assert!(l.glyphs[line.glyph_start..line.glyph_end].iter().all(|g| g.byte == line.start));
+    }
+}
