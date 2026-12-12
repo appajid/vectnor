@@ -75,7 +75,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Character",
             [],
             None,
-            "{ids?|id?, font?, style?, size?: pt, leading?: pt|\"auto\", tracking?: 1/1000 em, justify?: \"auto\" (the start of each paragraph's direction)|\"left\"|\"center\"|\"right\"|\"justifyAll\", fill?: colour, language?: name|BCP47 tag (document-text shaping language, such as Telugu or te; English: USA resets), features?: [\"dlig\", \"-liga\", …] OpenType, start?: byte, end?: byte} (with a range: the character attributes style that range and justify the paragraphs it touches; without: all the text)",
+            "{ids?|id?, font?, style?, size?: pt, leading?: pt|\"auto\", tracking?: 1/1000 em, justify?: \"auto\" (the start of each paragraph's direction)|\"left\"|\"center\"|\"right\"|\"justifyAll\", fill?: colour, tateChuYoko?: bool, standardVerticalRoman?: bool, tcyUpDown?: pt (positive up), tcyLeftRight?: pt (positive right; manual block offsets ±1296 pt), language?: name|BCP47 tag (document-text shaping language, such as Telugu or te; English: USA resets), features?: [\"dlig\", \"-liga\", …] OpenType, start?: byte, end?: byte} (with a range: the character attributes style that range and justify the paragraphs it touches; without: all the text)",
             has_doc,
             set_style
         ),
@@ -399,6 +399,7 @@ fn set_style(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let features = super::textedit::features_param(p, C)?;
     let language = super::textedit::language_param(p, C)?;
+    let vertical = super::textedit::CharChange::vertical_controls(p, C)?;
     if font.is_none()
         && style.is_none()
         && size.is_none()
@@ -408,6 +409,7 @@ fn set_style(s: &mut Session, p: &Value) -> Result<Value> {
         && fill.is_none()
         && features.is_none()
         && language.is_none()
+        && vertical.is_empty()
     {
         return Err(bad(C, "nothing to change"));
     }
@@ -451,6 +453,7 @@ fn set_style(s: &mut Session, p: &Value) -> Result<Value> {
                 if let Some(v) = &language {
                     st.language.clone_from(v);
                 }
+                vertical.apply(st);
             });
             if let Some(before) = before {
                 super::textedit::protect_missing_glyphs(&before, &mut t.runs);

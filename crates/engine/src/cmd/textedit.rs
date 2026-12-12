@@ -27,7 +27,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Character",
             [],
             None,
-            "{id? (default: the one selected type object), start?: byte, end?: byte (default: all text), font?, style?, size?: pt, leading?: pt|\"auto\", tracking?, kerning?: 1/1000 em|\"auto\", baselineShift?: pt, hScale?: %, vScale?: %, rotation?: deg, fill?: colour|\"none\", stroke?: colour|\"none\", strokeWidth?: pt, strokeOptions?: {weight?, cap?, join?, miterLimit?, dash?, dashOffset?, alignDashes?} (as stroke.set: the character stroke), underline?, strikethrough?, allCaps?: bool, smallCaps?: bool, position?: \"normal\"|\"superscript\"|\"subscript\" (sizes from Document Setup), language?: name|BCP47 tag (document-text shaping language, such as Telugu or te; English: USA resets), features?: [\"dlig\", \"-liga\", \"salt=2\", …], featureChanges?: [tags] (change these features, keep the others), glyphAlternate?: null (clear a glyph choice), charAlign?: \"romanBaseline\"|\"emBoxTop\"|\"emBoxCenter\"|\"emBoxBottom\"|\"icfTop\"|\"icfBottom\"} style a character range (runs are split at the range ends) → {id, runs}",
+            "{id? (default: the one selected type object), start?: byte, end?: byte (default: all text), font?, style?, size?: pt, leading?: pt|\"auto\", tracking?, kerning?: 1/1000 em|\"auto\", baselineShift?: pt, hScale?: %, vScale?: %, rotation?: deg, fill?: colour|\"none\", stroke?: colour|\"none\", strokeWidth?: pt, strokeOptions?: {weight?, cap?, join?, miterLimit?, dash?, dashOffset?, alignDashes?} (as stroke.set: the character stroke), underline?, strikethrough?, allCaps?: bool, smallCaps?: bool, tateChuYoko?: bool (manual horizontal block within vertical point/area type), standardVerticalRoman?: bool (upright individual half-width characters), tcyUpDown?: pt (positive up), tcyLeftRight?: pt (positive right; manual block uses its first character; offsets clamped to ±1296 pt), position?: \"normal\"|\"superscript\"|\"subscript\" (sizes from Document Setup), language?: name|BCP47 tag (document-text shaping language, such as Telugu or te; English: USA resets), features?: [\"dlig\", \"-liga\", \"salt=2\", …], featureChanges?: [tags] (change these features, keep the others), glyphAlternate?: null (clear a glyph choice), charAlign?: \"romanBaseline\"|\"emBoxTop\"|\"emBoxCenter\"|\"emBoxBottom\"|\"icfTop\"|\"icfBottom\"} style a character range (runs are split at the range ends) → {id, runs}",
             has_doc,
             set_range_style
         ),
@@ -238,6 +238,10 @@ pub(crate) struct CharChange {
     small_caps: Option<Option<f64>>,
     char_align: Option<vectnor_doc::CharAlign>,
     language: Option<Option<String>>,
+    tate_chu_yoko: Option<bool>,
+    standard_vertical_roman: Option<bool>,
+    tcy_up_down: Option<f64>,
+    tcy_left_right: Option<f64>,
 }
 
 /// `features: ["dlig", "-liga", …]` → the canonical tag list (differences from the defaults).
@@ -348,7 +352,34 @@ pub(crate) fn change_features(features: &[String], changes: &[String]) -> Vec<St
     kept
 }
 
+/// Vertical controls reject wrong types rather than silently ignoring an edit.
+fn vertical_flag(p: &Value, key: &str, cmd: &str) -> Result<Option<bool>> {
+    p.get(key).map(|v| v.as_bool().ok_or_else(|| bad(cmd, format!("{key} must be a boolean")))).transpose()
+}
+
+fn vertical_offset(p: &Value, key: &str, cmd: &str) -> Result<Option<f64>> {
+    p.get(key)
+        .map(|v| {
+            v.as_f64()
+                .filter(|v| v.is_finite())
+                .map(|v| v.clamp(-CharStyle::MAX_TCY_OFFSET, CharStyle::MAX_TCY_OFFSET))
+                .ok_or_else(|| bad(cmd, format!("{key} must be finite points")))
+        })
+        .transpose()
+}
+
 impl CharChange {
+    /// Shared by the older whole-object/create setters without changing their other attributes.
+    pub(crate) fn vertical_controls(p: &Value, cmd: &str) -> Result<Self> {
+        Ok(Self {
+            tate_chu_yoko: vertical_flag(p, "tateChuYoko", cmd)?,
+            standard_vertical_roman: vertical_flag(p, "standardVerticalRoman", cmd)?,
+            tcy_up_down: vertical_offset(p, "tcyUpDown", cmd)?,
+            tcy_left_right: vertical_offset(p, "tcyLeftRight", cmd)?,
+            ..Self::default()
+        })
+    }
+
     /// `setup` gives the superscript, subscript and small caps proportions.
     pub(crate) fn parse(p: &Value, cmd: &str, setup: &vectnor_doc::DocSetup) -> Result<Self> {
         let num = |k: &str| p.get(k).and_then(Value::as_f64);
@@ -390,6 +421,10 @@ impl CharChange {
             small_caps,
             char_align: char_align_param(p, cmd)?,
             language: language_param(p, cmd)?,
+            tate_chu_yoko: vertical_flag(p, "tateChuYoko", cmd)?,
+            standard_vertical_roman: vertical_flag(p, "standardVerticalRoman", cmd)?,
+            tcy_up_down: vertical_offset(p, "tcyUpDown", cmd)?,
+            tcy_left_right: vertical_offset(p, "tcyLeftRight", cmd)?,
         };
         if c.size.is_some_and(|v| v <= 0.0) {
             return Err(bad(cmd, "size must be positive"));
@@ -421,6 +456,10 @@ impl CharChange {
             && self.small_caps.is_none()
             && self.char_align.is_none()
             && self.language.is_none()
+            && self.tate_chu_yoko.is_none()
+            && self.standard_vertical_roman.is_none()
+            && self.tcy_up_down.is_none()
+            && self.tcy_left_right.is_none()
     }
 
     pub(crate) fn apply(&self, st: &mut CharStyle) {
@@ -497,6 +536,18 @@ impl CharChange {
         }
         if let Some(v) = self.char_align {
             st.char_align = v;
+        }
+        if let Some(v) = self.tate_chu_yoko {
+            st.tate_chu_yoko = v;
+        }
+        if let Some(v) = self.standard_vertical_roman {
+            st.standard_vertical_roman = v;
+        }
+        if let Some(v) = self.tcy_up_down {
+            st.tcy_up_down = v;
+        }
+        if let Some(v) = self.tcy_left_right {
+            st.tcy_left_right = v;
         }
         if let Some(v) = &self.language {
             st.language.clone_from(v);

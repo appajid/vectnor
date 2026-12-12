@@ -98,6 +98,18 @@ pub struct CharStyle {
     /// their line line up with it.
     #[serde(default, rename = "charAlign", skip_serializing_if = "crate::skip::is_default")]
     pub char_align: CharAlign,
+    /// Mark a horizontal block across one em of a vertical column. Horizontal text is unchanged.
+    #[serde(default, rename = "tateChuYoko", skip_serializing_if = "crate::skip::is_default")]
+    pub tate_chu_yoko: bool,
+    /// Manual Tate-chu-yoko block offset in points: positive moves up. Its first character wins.
+    #[serde(default, rename = "tcyUpDown", skip_serializing_if = "crate::skip::is_default")]
+    pub tcy_up_down: f64,
+    /// Manual Tate-chu-yoko block offset in points: positive moves right.
+    #[serde(default, rename = "tcyLeftRight", skip_serializing_if = "crate::skip::is_default")]
+    pub tcy_left_right: f64,
+    /// Stand half-width characters upright individually in vertical point/area text.
+    #[serde(default, rename = "standardVerticalRoman", skip_serializing_if = "crate::skip::is_default")]
+    pub standard_vertical_roman: bool,
     /// BCP 47 shaping language; none preserves the existing English default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
@@ -234,6 +246,10 @@ impl Default for CharStyle {
             stroke_dash: None,
             position: CharPosition::Normal,
             char_align: CharAlign::RomanBaseline,
+            tate_chu_yoko: false,
+            tcy_up_down: 0.0,
+            tcy_left_right: 0.0,
+            standard_vertical_roman: false,
             language: None,
             glyph_alternate: None,
             small_caps: None,
@@ -242,6 +258,14 @@ impl Default for CharStyle {
 }
 
 impl CharStyle {
+    /// Same point limit as the baseline-shift controls. Bound file/style values at use as well
+    /// as command input; non-finite offsets cannot enter a glyph transform.
+    pub const MAX_TCY_OFFSET: f64 = 1296.0;
+
+    pub fn tcy_offsets(&self) -> (f64, f64) {
+        let bounded = |v: f64| if v.is_finite() { v.clamp(-Self::MAX_TCY_OFFSET, Self::MAX_TCY_OFFSET) } else { 0.0 };
+        (bounded(self.tcy_up_down), bounded(self.tcy_left_right))
+    }
     pub fn effective_leading(&self) -> f64 {
         self.leading.unwrap_or(self.size * 1.2)
     }
@@ -1409,5 +1433,37 @@ mod tests {
         assert_eq!(serde_json::from_str::<ParaStyle>(&json).unwrap(), p);
         // Files from before the flag keep their alignment.
         assert_eq!(serde_json::from_str::<ParaStyle>(r#"{"justify":"Center"}"#).unwrap().justify, Justify::Center);
+    }
+}
+
+#[cfg(test)]
+mod vertical_controls_tests {
+    use super::*;
+
+    #[test]
+    fn old_character_styles_default_vertical_controls_without_serialization_changes() {
+        let mut v = serde_json::to_value(CharStyle::default()).unwrap();
+        for key in ["tateChuYoko", "standardVerticalRoman", "tcyUpDown", "tcyLeftRight"] {
+            assert!(v.get(key).is_none());
+        }
+        let old: CharStyle = serde_json::from_value(v.clone()).unwrap();
+        assert!(!old.tate_chu_yoko && !old.standard_vertical_roman);
+        assert_eq!(old.tcy_offsets(), (0.0, 0.0));
+        v["tateChuYoko"] = serde_json::json!(true);
+        v["standardVerticalRoman"] = serde_json::json!(true);
+        v["tcyUpDown"] = serde_json::json!(4.0);
+        v["tcyLeftRight"] = serde_json::json!(-7.0);
+        let new: CharStyle = serde_json::from_value(v.clone()).unwrap();
+        assert_eq!(serde_json::to_value(new).unwrap(), v);
+    }
+
+    #[test]
+    fn vertical_offsets_from_programmatic_and_file_styles_are_bounded_at_use() {
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let st = CharStyle { tcy_up_down: value, tcy_left_right: value, ..Default::default() };
+            assert_eq!(st.tcy_offsets(), (0.0, 0.0));
+        }
+        let st = CharStyle { tcy_up_down: 1e99, tcy_left_right: -1e99, ..Default::default() };
+        assert_eq!(st.tcy_offsets(), (1296.0, -1296.0));
     }
 }

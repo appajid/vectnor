@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Eighteen catalog scopes have since been adapted locally, leaving **244 pending**: **219 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Nineteen catalog scopes have since been adapted locally, leaving **243 pending**: **218 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **91**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **90**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -34,7 +34,7 @@ Eight reviewed scopes: [#10152](https://github.com/storytold/vectorcraft/pull/10
 
 [#5225](https://github.com/storytold/vectorcraft/pull/5225), [#6084](https://github.com/storytold/vectorcraft/pull/6084) and [#6565](https://github.com/storytold/vectorcraft/pull/6565) are adapted locally with their feature-value, glyph-query and persistence prerequisites. All eight CI gates pass: 5,463 tests, zero failures, four existing ignored tests. Native/web builds and exact owned-AI artboard/node/thread comparisons pass. [Pinned source, scope and verification](upstream-joined-text-2026-12-12.json).
 
-Appaji Ambarisha requested implementation of the full 262-item shortlist, including missing prerequisites, on December 12. At that point thirteen catalog scopes were implemented and 249 remained pending. Work remains local. Indic support is the latest priority; #6480 and the import/cache foundations remain pending.
+Appaji Ambarisha requested implementation of the full 262-item shortlist, including missing prerequisites, on December 12. At that point thirteen catalog scopes were implemented and 249 remained pending. Work remains local. The import/cache and vertical-control batches followed below.
 
 ## Indic PDF glyph fidelity — 2026-12-12
 
@@ -46,7 +46,11 @@ Appaji Ambarisha requested implementation of the full 262-item shortlist, includ
 
 ## AI import caching and text ownership — 2026-12-12
 
-[#8262](https://github.com/storytold/vectorcraft/pull/8262) and [#8379](https://github.com/storytold/vectorcraft/pull/8379) are adapted locally. One import owns its decoded editing data and cached text, including failed reads, across native attempts and page-assisted original-frame recovery. Stories, defaults and frames move out of the parsed tree. All eight CI gates pass (5519 tests, 4 existing ignored). [Scope and compatibility](ai-import-text-cache.md), [pinned audit](upstream-ai-import-cache-2026-12-12.json). Eighteen catalog scopes are implemented; 244 remain pending. No upload.
+[#8262](https://github.com/storytold/vectorcraft/pull/8262) and [#8379](https://github.com/storytold/vectorcraft/pull/8379) are adapted locally. One import owns its decoded editing data and cached text, including failed reads, across native attempts and page-assisted original-frame recovery. Stories, defaults and frames move out of the parsed tree. All eight CI gates pass (5519 tests, 4 existing ignored). [Scope and compatibility](ai-import-text-cache.md), [pinned audit](upstream-ai-import-cache-2026-12-12.json). That batch brought the implemented count to eighteen, with 244 pending at that point. No upload.
+
+## Vertical text controls and horizontal ligatures — 2026-12-13
+
+[#6480](https://github.com/storytold/vectorcraft/pull/6480) is adapted locally with manual Tate-chu-yoko blocks and offsets, upright Roman point/area text, cluster placement, command validation, named-style resets and native persistence. Horizontal ligatures ignore vertical-only settings; line breakers retain manual blocks. [Scope and limits](vertical-text-controls.md), [pinned audit](upstream-vertical-controls-2026-12-13.json). All eight CI gates pass (5535 tests, 4 existing ignored), native/web builds, native UI/roundtrip and exact supplied-AI comparisons pass. Nineteen catalog scopes are implemented; 243 remain pending. No upload.
 
 ## Complete pending list
 
@@ -172,13 +176,6 @@ Prerequisites: Depends on the writer, swatch/font-instance support and bounded r
 
 ### Indic text, typography and font workflows
 
-**P1 — Caret and joined-word fidelity.** Keep caret mapping and glyph alternates consistent with ligatures and joined text.
-
-Prerequisites: Reconcile with local grapheme/joiner safeguards; measure existing coverage before porting.
-
-| PR | Upstream state | Title |
-|---|---|---|
-| [#6480](https://github.com/storytold/vectorcraft/pull/6480) | Merged | Type: vertical-only settings keep horizontal ligatures whole | <!-- brand-ok: upstream PR title -->
 
 **P2 — Shared shaping and plan caches.** Improve consistent shaping, cluster boundaries, caret maps and reuse of outlines/plans.
 

@@ -19,6 +19,45 @@ fn db_with(font: Option<Vec<u8>>) -> FontDb {
     db
 }
 
+#[test]
+fn vertical_controls_keep_horizontal_ligatures_and_source_runs() {
+    let db = db_with(vertical_ligature_caret_font(280));
+    let marks: [fn(&mut CharStyle); 4] =
+        [|s| s.standard_vertical_roman = true, |s| s.tcy_up_down = 10.0, |s| s.tcy_left_right = 10.0, |s| s.tate_chu_yoko = true];
+    for (i, mark) in marks.into_iter().enumerate() {
+        for vertical in [false, true] {
+            let mut t = point("fi", VERTICAL_LIGATURE_CARET_FAMILY);
+            t.vertical = vertical;
+            let plain = t.runs[0].style.clone();
+            let mut marked = plain.clone();
+            mark(&mut marked);
+            t.runs = vec![vectnor_doc::TextRun::new("f", marked), vectnor_doc::TextRun::new("i", plain)];
+            let original = t.runs.clone();
+            let l = layout(&db, &t);
+            assert_eq!(l.glyphs.iter().any(|g| g.len == 2), !vertical, "control {i}, vertical {vertical}: {:?}", l.glyphs);
+            assert_eq!(t.runs, original);
+            if !vertical {
+                assert_eq!(l.glyphs[0].carets.len(), 1);
+            }
+        }
+    }
+}
+
+#[test]
+fn standard_vertical_roman_ligatures_use_the_fonts_vertical_caret() {
+    let db = db_with(vertical_ligature_caret_font(280));
+    let mut t = point("fi", VERTICAL_LIGATURE_CARET_FAMILY);
+    t.vertical = true;
+    t.runs[0].style.standard_vertical_roman = true;
+    let l = layout(&db, &t);
+    let g = &l.glyphs[0];
+    assert_eq!(g.len, 2);
+    let &[(1, f)] = g.carets.as_slice() else { panic!("one font caret: {:?}", g.carets) };
+    assert!((f - 0.6).abs() < 1e-9, "{f}");
+    let y = |b| caret_position(&l, b).0.y;
+    assert!(((y(1) - y(0)) - g.width * f).abs() < 1e-6);
+}
+
 fn point(text: &str, family: &str) -> TextObject {
     TextObject::point(Point::ZERO, text, CharStyle { font_family: family.into(), size: 100.0, ..CharStyle::default() })
 }

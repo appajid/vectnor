@@ -2,7 +2,7 @@
 
 **Stage: alpha** · next: beta, ~13 points (ready for real work ~62% → ~75%, and reliable `.ai` exchange) and ~170–270 h away
 
-> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (AI text caching and ownership; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (vertical text controls and #6480; scores unchanged) · **Target:** public documentation and owner requirements
 
 Vectnor is a clean-room, open-source, pure-Rust reimplementation of the Adobe Illustrator workflow. It runs
 on macOS, Windows, Linux, FreeBSD and the web (WASM), and agents can drive all of it over MCP, the CLI and a JSON
@@ -116,6 +116,7 @@ Ranked; detail in [docs/roadmap.md](docs/roadmap.md) and [docs/gaps.md](docs/gap
 
 | Date | What landed |
 |---|---|
+| 2026-12-13 | #6480 plus vertical character controls, manual blocks and upright cluster layout; scores unchanged. |
 | 2026-12-12 | #8262/#8379 reuse AI text reads and move parsed text parts; behavior and scores unchanged. |
 | 2026-10-22 | Supplied two-artboard AI recovers 10 original text objects from 143 fragments, including two linked-frame pairs. Local only; scores unchanged. |
 | 2026-10-22 | Recover original AI text frames when unsupported artwork needs fallback: separate frames stay separate; multiline and styled spans stay inside their original frame. Scores unchanged; local only. |
@@ -190,3 +191,8 @@ Locally adapted upstream #4569: embedded glyph programs preserve editable import
 ## AI text caching and ownership — 2026-12-12
 
 Locally adapted #8262/#8379: an import-scoped editing-data context reuses decoded bytes and text across native attempts and page/frame recovery, including failed reads. Stories, defaults and frames move out of the parsed tree. Document semantics, warnings, original frames, named styles and embedded-font handling remain unchanged. Scores and hour estimates are unchanged. [Scope](docs/vectnor/ai-import-text-cache.md).
+
+
+## Vertical text controls — 2026-12-13
+
+Locally adapted #6480 with its prerequisites: default-omitted vertical character controls, manual Tate-chu-yoko blocks and offsets, upright Roman alignment, combining-cluster placement and English Character menu actions through existing text commands. Horizontal ligatures retain vertical-only settings without splitting. Native persistence and named-style resets include the controls. Existing path-type, ruby and proportional-metrics limits remain separate. Scores and hour estimates are unchanged. [Scope and verification](docs/vectnor/vertical-text-controls.md).

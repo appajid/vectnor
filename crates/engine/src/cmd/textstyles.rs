@@ -154,6 +154,10 @@ pub fn char_attrs(v: &CharStyle) -> Map<String, Value> {
         ("position", json!(v.position)),
         ("small_caps", json!(v.small_caps)),
         ("charAlign", json!(v.char_align)),
+        ("tateChuYoko", json!(v.tate_chu_yoko)),
+        ("standardVerticalRoman", json!(v.standard_vertical_roman)),
+        ("tcyUpDown", json!(v.tcy_up_down)),
+        ("tcyLeftRight", json!(v.tcy_left_right)),
         ("language", json!(v.language)),
     ] {
         m.insert(k.into(), x);
@@ -350,6 +354,7 @@ fn attrs_param(p: &Value, kind: Kind, verb: &str) -> Result<Option<Map<String, V
                     if let Some(language) = &st.language {
                         st.language = vectnor_doc::setup::char_language(language).map_err(|e| bad(&c, e))?.map(str::to_string);
                     }
+                    (st.tcy_up_down, st.tcy_left_right) = st.tcy_offsets();
                     char_attrs(&st)
                 }
                 Kind::Para => para_attrs(&with_attrs(&ParaStyle::default(), m, &c)?),
@@ -898,5 +903,44 @@ mod tests {
         s.execute("charStyle.new", &json!({"name": "Body", "attrs": {"size": 24}})).unwrap();
         let err = s.execute("charStyle.setAttrs", &json!({"name": "Body", "to": "Body", "attrs": {"glyphAlternate": choice}})).unwrap_err();
         assert!(err.to_string().contains("glyphAlternate"), "{err}");
+    }
+}
+
+#[cfg(test)]
+mod vertical_control_tests {
+    use super::*;
+
+    #[test]
+    fn captured_vertical_defaults_redefine_users_and_style_offsets_are_bounded() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width":400,"height":300})).unwrap();
+        let source = s
+            .execute(
+                "text.create",
+                &json!({"x":20,"y":50,"text":"AB","tateChuYoko":true,"standardVerticalRoman":true,"tcyUpDown":4,"tcyLeftRight":7}),
+            )
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
+        let other = s.execute("text.create", &json!({"x":100,"y":50,"text":"CD"})).unwrap()["id"].as_u64().unwrap();
+        s.execute("charStyle.new", &json!({"id":source,"name":"Vertical"})).unwrap();
+        s.execute("charStyle.apply", &json!({"ids":[source,other],"name":"Vertical"})).unwrap();
+        s.execute("text.setFormat", &json!({"id":source,"tateChuYoko":false,"standardVerticalRoman":false,"tcyUpDown":0,"tcyLeftRight":0})).unwrap();
+        s.execute("charStyle.redefine", &json!({"id":source,"name":"Vertical"})).unwrap();
+        let doc = &s.doc().unwrap().doc;
+        let attrs = &doc.char_styles[0].attrs;
+        for key in ["tateChuYoko", "standardVerticalRoman"] {
+            assert_eq!(attrs.get(key), Some(&json!(false)));
+        }
+        for key in ["tcyUpDown", "tcyLeftRight"] {
+            assert_eq!(attrs.get(key), Some(&json!(0.0)));
+        }
+        let NodeKind::Text(t) = &doc.node(NodeId(other)).unwrap().kind else { panic!("text") };
+        assert!(!t.first_style().tate_chu_yoko && !t.first_style().standard_vertical_roman);
+        assert_eq!(t.first_style().tcy_offsets(), (0.0, 0.0));
+        s.execute("charStyle.setAttrs", &json!({"name":"Vertical","attrs":{"tcyUpDown":1e99,"tcyLeftRight":-1e99}})).unwrap();
+        let attrs = &s.doc().unwrap().doc.char_styles[0].attrs;
+        assert_eq!(attrs["tcyUpDown"], json!(1296.0));
+        assert_eq!(attrs["tcyLeftRight"], json!(-1296.0));
     }
 }

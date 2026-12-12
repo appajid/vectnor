@@ -50,6 +50,7 @@ pub(crate) struct SGlyph {
     pub ch: char,
     /// Vertical type: part of a tate-chu-yoko block (set across the column, upright).
     pub tcy: Option<Tcy>,
+    pub vertical_roman: bool,
     /// Japanese composition: the space taken off before the glyph (an opening bracket after
     /// another, see [`crate::layout`]); the glyph is drawn that much earlier on the line.
     pub lead: f64,
@@ -83,6 +84,10 @@ pub(crate) struct Tcy {
     pub width: f64,
     /// Horizontal scale that fits the block into one em (1 when it fits as it is).
     pub squeeze: f64,
+    /// First character's cell size and offsets in points.
+    pub em: f64,
+    pub up: f64,
+    pub right: f64,
 }
 
 impl SGlyph {
@@ -293,7 +298,7 @@ pub(crate) fn shape_range(
             && let Some(previous) = spans.last_mut()
             && previous.art.is_none()
             && previous.bytes.end == a
-            && shapes_alike(previous.st, st)
+            && shapes_alike(previous.st, st, feats.vertical)
         {
             previous.bytes.end = b;
             previous.source_runs.end = ri + 1;
@@ -382,7 +387,7 @@ pub(crate) fn shape_range(
 
 /// Feature changes apply to byte ranges of one shaping buffer. Other drawing attributes
 /// still split spans; exhaustiveness makes new model fields an explicit decision.
-fn shapes_alike(a: &CharStyle, b: &CharStyle) -> bool {
+fn shapes_alike(a: &CharStyle, b: &CharStyle, vertical: bool) -> bool {
     let CharStyle {
         font_family,
         font_style,
@@ -412,6 +417,10 @@ fn shapes_alike(a: &CharStyle, b: &CharStyle) -> bool {
         position,
         small_caps,
         char_align,
+        tate_chu_yoko,
+        tcy_up_down,
+        tcy_left_right,
+        standard_vertical_roman,
         language,
         features: _,
         glyph_alternate: _,
@@ -447,6 +456,13 @@ fn shapes_alike(a: &CharStyle, b: &CharStyle) -> bool {
         && small_caps == &b.small_caps
         && char_align == &b.char_align
         && language == &b.language
+        // #6480: these attributes do not draw differently in horizontal text, so they must
+        // not introduce a shaping boundary through a ligature or an Indic syllable.
+        && (!vertical
+            || (tate_chu_yoko == &b.tate_chu_yoko
+                && tcy_up_down == &b.tcy_up_down
+                && tcy_left_right == &b.tcy_left_right
+                && standard_vertical_roman == &b.standard_vertical_roman))
 }
 
 /// Index in the original run list containing `byte`, limited to one coalesced shaping span.
@@ -539,6 +555,7 @@ fn inline_glyph(face: &Arc<FontFace>, st: &CharStyle, art: &InlineArt, run: usiz
         xh,
         ch: text.get(range.clone()).and_then(|s| s.chars().next()).unwrap_or(INLINE_CHAR),
         tcy: None,
+        vertical_roman: false,
         lead: 0.0,
         // U+FFFC is a bidi neutral (ON): its level, resolved from its neighbours, places it in
         // RTL text like any other glyph once the line is reordered.
@@ -717,6 +734,7 @@ fn shape_segment(
             xh,
             ch,
             tcy: None,
+            vertical_roman: st.standard_vertical_roman,
             lead: 0.0,
             level: *level,
             inline: None,

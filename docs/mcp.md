@@ -3109,3 +3109,21 @@ unmatched IDs drop the connection and report uncertain completion; edits are nev
 The next explicit call reconnects. A no-ID refusal from the app reports its reason and that nothing ran.
 Command batches retain the existing per-step undo behavior; an over-limit retained reply means that step
 was attempted, so inspect state before retrying. [Review and limits](vectnor/UPSTREAM_AUDIT.md).
+
+
+## Vertical character controls
+
+`text.setFormat`, `text.setStyle` and `text.setRangeStyle` accept `tateChuYoko` and
+`standardVerticalRoman` booleans, and `tcyUpDown` / `tcyLeftRight` point offsets (±1296).
+`text.create` and type created in a path accept the same initial attributes. For example:
+
+```json
+{"name":"run_command","arguments":{"command":"text.setRangeStyle","params":{"id":3,"start":0,"end":4,"tateChuYoko":true,"tcyUpDown":4,"tcyLeftRight":7}}}
+```
+
+In vertical point/area type this forms a horizontal block using the first character's cell size
+and offsets. Positive values move up or right; automatic digit blocks ignore offsets. Roman
+alignment stands half-width characters upright individually. Horizontal text keeps these values
+without changing ligatures. Native files and named character styles retain them. The legacy
+vertical path renderer keeps its previous layout and stores the controls for point/area use.
+[Scope and verification](vectnor/vertical-text-controls.md).

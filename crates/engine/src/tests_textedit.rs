@@ -28,6 +28,63 @@ fn obj(s: &Session, id: NodeId) -> TextObject {
     }
 }
 
+#[test]
+fn vertical_controls_split_ranges_undo_and_native_roundtrip() {
+    let mut s = session();
+    let id = text(&mut s, "AB fi క్\u{200d}ష");
+    let original = obj(&s, id);
+    s.execute(
+        "text.setRangeStyle",
+        &json!({"id":id.0,"start":0,"end":2,"tateChuYoko":true,"standardVerticalRoman":true,"tcyUpDown":4,"tcyLeftRight":-7}),
+    )
+    .unwrap();
+    let changed = obj(&s, id);
+    assert_eq!(changed.plain_text(), original.plain_text());
+    assert_eq!(changed.runs.len(), 2);
+    let st = &changed.runs[0].style;
+    assert!(st.tate_chu_yoko && st.standard_vertical_roman);
+    assert_eq!((st.tcy_up_down, st.tcy_left_right), (4.0, -7.0));
+    assert!(!changed.runs[1].style.tate_chu_yoko);
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(obj(&s, id).runs, original.runs);
+    s.execute("edit.redo", &json!({})).unwrap();
+    s.execute("type.orientation.vertical", &json!({"id":id.0})).unwrap();
+    let changed = obj(&s, id);
+    let bytes = vectnor_format::save_file(&s.doc().unwrap().doc);
+    let reopened = vectnor_format::load(&bytes).unwrap();
+    let NodeKind::Text(back) = &reopened.node(id).unwrap().kind else { panic!("text") };
+    assert_eq!(back.runs, changed.runs);
+    assert!(back.vertical);
+    let db = vectnor_text::FontDb::global();
+    let before = vectnor_text::layout(db, &changed);
+    let after = vectnor_text::layout(db, back);
+    assert_eq!(before.bounds, after.bounds);
+    assert_eq!(before.glyphs.iter().map(|g| g.xf).collect::<Vec<_>>(), after.glyphs.iter().map(|g| g.xf).collect::<Vec<_>>());
+}
+
+#[test]
+fn vertical_control_commands_reject_wrong_types_and_bound_offsets() {
+    let mut s = session();
+    let id = text(&mut s, "AB");
+    let before = obj(&s, id);
+    for key in ["tateChuYoko", "standardVerticalRoman", "tcyUpDown", "tcyLeftRight"] {
+        for value in [json!(null), json!("wrong"), json!([])] {
+            let mut p = json!({"id":id.0});
+            p[key] = value;
+            assert!(s.execute("text.setFormat", &p).is_err(), "{p}");
+            assert_eq!(obj(&s, id).runs, before.runs);
+        }
+    }
+    s.execute("text.setStyle", &json!({"id":id.0,"tcyUpDown":1e99,"tcyLeftRight":-1e99,"tateChuYoko":true})).unwrap();
+    let t = obj(&s, id);
+    assert_eq!(t.first_style().tcy_offsets(), (1296.0, -1296.0));
+    assert!(t.first_style().tate_chu_yoko);
+    let created = s.execute("text.create", &json!({"x":20,"y":200,"text":"CD","standardVerticalRoman":true,"tcyUpDown":3})).unwrap();
+    let created = obj(&s, NodeId(created["id"].as_u64().unwrap()));
+    assert!(created.first_style().standard_vertical_roman);
+    assert_eq!(created.first_style().tcy_up_down, 3.0);
+}
+
 fn click(s: &mut Session, x: f64, y: f64) {
     let v = ViewInfo::default();
     for k in [PointerKind::Down, PointerKind::Up] {

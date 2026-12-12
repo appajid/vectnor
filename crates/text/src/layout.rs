@@ -89,6 +89,8 @@ struct Ctx<'a> {
     /// up as columns.
     vertical: bool,
     out: TextLayout,
+    /// Adjacent glyphs of an upright cluster share its turn (including Indic marks).
+    upright_cluster: Option<(usize, usize, Affine, f64)>,
 }
 
 impl Ctx<'_> {
@@ -103,11 +105,13 @@ impl Ctx<'_> {
         let levels = bidi.map_or(&[][..], |b| &b.levels);
         shape_range(self.db, self.text, r, &self.runs, &self.inlines, &self.opts.features, levels, &mut v);
         if self.vertical {
-            tate_chu_yoko(&mut v, |g| self.style_at(g.byte).size);
+            tate_chu_yoko(&mut v, |g| self.style_at(g.byte));
             // An upright glyph advances down the column by its vertical advance (the font's vertical
             // metrics; without them at least one em, as CJK fonts' is), centred across it: a narrow
             // mark like § must not overlap its neighbours.
-            for g in v.iter_mut().filter(|g| g.adv > 0.0 && stands_upright(g)) {
+            for i in 0..v.len() {
+                let continues = i.checked_sub(1).and_then(|p| v.get(p)).zip(v.get(i)).is_some_and(|(a, b)| a.byte == b.byte);
+                let Some(g) = v.get_mut(i).filter(|g| g.adv > 0.0 && !continues && stands_upright(g)) else { continue };
                 let extra = upright_cell(g) - g.face.advance(g.gid) * g.sx;
                 g.dx += extra * 0.5;
                 g.adv += extra;
@@ -117,6 +121,7 @@ impl Ctx<'_> {
     }
 
     fn emit(&mut self, g: &SGlyph, pre: Affine, origin: Point, angle: f64, advance: f64, line: usize) {
+        let cluster = self.upright_cluster.take();
         let src = if g.inline.is_some() { std::sync::Arc::new(BezPath::new()) } else { self.db.outline(&g.face, g.gid) };
         // A glyph whose leading space was taken off (mojikumi) is drawn that much earlier: an
         // upright one in vertical type by moving it up the column once it stands upright.
@@ -137,23 +142,27 @@ impl Ctx<'_> {
             m = Affine::rotate_about(std::f64::consts::FRAC_PI_2, origin) * m;
         } else if let (true, Some(t)) = (self.vertical, g.tcy) {
             // Tate-chu-yoko: the block set across the column, centred on its em of it.
-            let em = self.style_at(g.byte).size;
+            let em = t.em;
             let start = origin.x - t.pen;
             let centre = Point::new(start + em * 0.5, origin.y - g.face.ideographic_centre() * em);
             let across = Affine::translate((centre.x - t.width * 0.5 + t.ink - origin.x, 0.0));
             let squeeze = Affine::translate((centre.x, 0.0)) * Affine::scale_non_uniform(t.squeeze, 1.0) * Affine::translate((-centre.x, 0.0));
-            m = Affine::rotate_about(-std::f64::consts::FRAC_PI_2, centre) * squeeze * across * m;
+            m = Affine::translate((-t.up, -t.right)) * Affine::rotate_about(-std::f64::consts::FRAC_PI_2, centre) * squeeze * across * m;
         } else if self.vertical && stands_upright(g) {
-            // Turned about the centre of its cell, which the column's centre line runs through: the
-            // middle of its own cell, not of its advance (tracking and justification add space
-            // after the cell, and must not push the glyph off the centre line).
-            let em = self.style_at(g.byte).size;
-            let cell = if takes_cell(g) { upright_cell(g) } else { advance };
-            // A leading space taken off moves it up the column after the turn (moving the
-            // turning point instead would move it across the column too).
-            m = Affine::translate((-g.lead, 0.0))
-                * Affine::rotate_about(-std::f64::consts::FRAC_PI_2, Point::new(origin.x + cell * 0.5, origin.y - upright_centre(g, cell, em)))
-                * m;
+            let next = self.out.glyphs.len();
+            let after_base = self.out.glyphs.last().is_some_and(|p| p.byte == g.byte && p.line == line && p.len > 0);
+            if let Some((_, _, turn, after)) = cluster.filter(|c| c.0 == g.byte && c.1 == next && after_base && g.len > 0) {
+                m = turn * Affine::translate((after - origin.x, 0.0)) * m;
+                self.upright_cluster = Some((g.byte, next + 1, turn, after));
+            } else {
+                let em = self.style_at(g.byte).size;
+                let cell = if takes_cell(g) { upright_cell(g) } else { advance };
+                let turn = Affine::translate((-g.lead, 0.0))
+                    * Affine::rotate_about(-std::f64::consts::FRAC_PI_2, Point::new(origin.x + cell * 0.5, origin.y - upright_centre(g, cell, em)));
+                m = turn * m;
+                let across = g.face.advance(g.gid) * g.sx;
+                self.upright_cluster = (g.len > 0).then_some((g.byte, next + 1, turn, origin.x + (cell - across) * 0.5 + across));
+            }
         }
         // Control characters (tabs) and soft hyphens draw nothing (fonts map them to .notdef).
         let outline = if src.elements().is_empty() || g.is_soft_hyphen() || g.ch.is_control() {
@@ -276,6 +285,25 @@ const SHRINK_PASSES: usize = 11;
 /// Lay out a text object with explicit options (area type rows/columns, inset, first baseline,
 /// fit, composer, OpenType features).
 pub fn layout_with(db: &FontDb, t: &TextObject, opts: &LayoutOptions) -> TextLayout {
+    // The existing vertical path renderer turns glyphs across the path and has no manual
+    // block composer. Keep the saved controls, but do not collapse its advances into cells.
+    let path_controls = (t.vertical
+        && matches!(t.kind, TextKind::OnPath { .. })
+        && t.runs.iter().any(|r| {
+            let s = &r.style;
+            s.tate_chu_yoko || s.standard_vertical_roman || s.tcy_up_down != 0.0 || s.tcy_left_right != 0.0
+        }))
+    .then(|| {
+        let mut copy = t.clone();
+        for r in &mut copy.runs {
+            r.style.tate_chu_yoko = false;
+            r.style.standard_vertical_roman = false;
+            r.style.tcy_up_down = 0.0;
+            r.style.tcy_left_right = 0.0;
+        }
+        copy
+    });
+    let t = path_controls.as_ref().unwrap_or(t);
     let file_faces = db.file_faces(t);
     let mut carried;
     let t = if file_faces.is_empty() {
@@ -354,6 +382,9 @@ fn scaled(t: &TextObject, f: f64) -> TextObject {
         r.style.size *= f;
         r.style.leading = r.style.leading.map(|l| l * f);
         r.style.baseline_shift *= f;
+        let (up, right) = r.style.tcy_offsets();
+        r.style.tcy_up_down = up * f;
+        r.style.tcy_left_right = right * f;
         if let Some(a) = &mut r.inline {
             a.baseline_shift *= f;
         }
@@ -391,8 +422,18 @@ fn layout_once(db: &FontDb, t: &TextObject, opts: &LayoutOptions) -> TextLayout 
     } else {
         opts
     };
-    let mut cx =
-        Ctx { on_path: is_on_path, db, text: &text, runs, inlines, default: CharStyle::default(), opts, vertical, out: TextLayout::default() };
+    let mut cx = Ctx {
+        on_path: is_on_path,
+        db,
+        text: &text,
+        runs,
+        inlines,
+        default: CharStyle::default(),
+        opts,
+        vertical,
+        out: TextLayout::default(),
+        upright_cluster: None,
+    };
     // Vertical type: line space turned a quarter turn clockwise (lines become columns, each next
     // one to the left). Point type's anchor is on the first column's centre line. Vertical path
     // type stays on its path (each glyph turned across it in `emit`).
@@ -447,29 +488,40 @@ fn layout_once(db: &FontDb, t: &TextObject, opts: &LayoutOptions) -> TextLayout 
 /// Tate-chu-yoko: a run of two or three half-width digits (`10`月, `100`年) stands upright across
 /// the column as one block one em long, squeezed to the em when wider; longer numbers (`2026`)
 /// stay on their side.
-fn tate_chu_yoko(g: &mut [SGlyph], size: impl Fn(&SGlyph) -> f64) {
-    let digits: Vec<bool> = g.iter().map(|g| g.ch.is_ascii_digit()).collect();
-    let digit = |i: usize| digits.get(i).copied().unwrap_or(false);
+/// Manual blocks take precedence over automatic two/three-digit blocks. Paragraph and soft
+/// line boundaries and inline art cannot be swallowed into a block. First-character size and
+/// offsets apply to the whole block, even when later characters have another size or font.
+fn tate_chu_yoko<'s>(g: &mut [SGlyph], style: impl Fn(&SGlyph) -> &'s CharStyle) {
+    let eligible = |g: &SGlyph| g.inline.is_none() && !g.ch.is_control() && !matches!(g.ch, '\u{2028}' | '\u{2029}');
+    let manual: Vec<bool> = g.iter().map(|g| eligible(g) && style(g).tate_chu_yoko).collect();
+    let digits: Vec<bool> = g.iter().map(|g| eligible(g) && g.ch.is_ascii_digit()).collect();
     let mut i = 0;
     while i < g.len() {
-        if !digit(i) {
+        let marked = manual.get(i).copied().unwrap_or(false);
+        if !marked && !digits.get(i).copied().unwrap_or(false) {
             i += 1;
             continue;
         }
-        let mut end = i;
-        while digit(end) {
+        let mut end = i + 1;
+        while manual.get(end).copied().unwrap_or(false) == marked && (marked || digits.get(end).copied().unwrap_or(false)) && end < g.len() {
             end += 1;
         }
-        if (2..=3).contains(&(end - i)) {
-            let em = size(&g[i]);
-            let width: f64 = g[i..end].iter().map(|g| g.adv).sum();
-            let squeeze = if width > em && width > 0.0 { em / width } else { 1.0 };
-            let mut ink = 0.0;
-            for (k, gl) in g[i..end].iter_mut().enumerate() {
-                let adv = gl.adv;
-                gl.tcy = Some(Tcy { pen: if k == 0 { 0.0 } else { em }, ink, width, squeeze });
-                gl.adv = if k == 0 { em } else { 0.0 };
-                ink += adv;
+        if marked || (2..=3).contains(&(end - i)) {
+            let Some(first) = g.get(i) else { break };
+            let st = style(first);
+            let em = st.size;
+            let (up, right) = if marked { st.tcy_offsets() } else { (0.0, 0.0) };
+            let Some(block) = g.get_mut(i..end) else { break };
+            let width: f64 = block.iter().map(|g| g.adv).sum();
+            if em.is_finite() && em > 0.0 && width.is_finite() {
+                let squeeze = if width > em { em / width } else { 1.0 };
+                let mut ink = 0.0;
+                for (k, gl) in block.iter_mut().enumerate() {
+                    let adv = gl.adv;
+                    gl.tcy = Some(Tcy { pen: if k == 0 { 0.0 } else { em }, ink, width, squeeze, em, up, right });
+                    gl.adv = if k == 0 { em } else { 0.0 };
+                    ink += adv;
+                }
             }
         }
         i = end;
@@ -637,7 +689,7 @@ fn stands_upright(g: &SGlyph) -> bool {
         | 0xE000..=0xFAFF | 0xFE10..=0xFE1F | 0xFE30..=0xFE4F | 0xFE50..=0xFE6F | 0xFF00..=0xFFE7
         | 0x1F000..=0x1FAFF | 0x20000..=0x3FFFF);
     if !upright {
-        return false;
+        return g.vertical_roman && g.tcy.is_none() && g.inline.is_none() && !g.ch.is_whitespace() && !g.ch.is_control();
     }
     let needs_vertical_form = matches!(c,
         0x3001 | 0x3002 | 0x3008..=0x3011 | 0x3013..=0x301F | 0x3030 | 0x30A0 | 0x30FC
@@ -1150,7 +1202,7 @@ fn break_line(text: &str, g: &[SGlyph], i: usize, width: f64, hyphenate: bool, b
     while j < g.len() {
         let gl = &g[j];
         let mut cluster_end = j + 1;
-        while g.get(cluster_end).is_some_and(|next| next.byte == gl.byte) {
+        while g.get(cluster_end).is_some_and(|next| next.byte == gl.byte || next.continues_tcy()) {
             cluster_end += 1;
         }
         let cluster_width: f64 = g[j..cluster_end].iter().map(|glyph| glyph.adv).sum();
@@ -1267,6 +1319,7 @@ mod wrapping_tests {
                 xh: 4.0,
                 ch,
                 tcy: None,
+                vertical_roman: false,
                 inline: None,
                 hyphen_language: crate::hyphen::Language::English,
                 lead: 0.0,
@@ -1447,7 +1500,7 @@ fn hyphen_breaks(text: &str, g: &[SGlyph], ws: usize, we: usize) -> Vec<usize> {
         .filter_map(|ci| {
             let byte = *offs.get(ci)?;
             // Only at cluster starts (not inside a ligature).
-            (a + 1..b).find(|&k| g[k].byte == byte && g[k - 1].byte != byte)
+            (a + 1..b).find(|&k| g[k].byte == byte && g[k - 1].byte != byte && !g[k].continues_tcy())
         })
         .collect()
 }
@@ -1476,6 +1529,8 @@ fn candidates(text: &str, g: &[SGlyph], hyphenate: bool, kinsoku: Kinsoku) -> Ve
             v.push(Breakpoint { end: k, hyphen: hyphen_glyph(&g[k - 1]).adv });
         }
     }
+    // A manual block may contain spaces or hyphens; none is an interior line break.
+    v.retain(|b| !g.get(b.end).is_some_and(SGlyph::continues_tcy));
     v.sort_by_key(|b| b.end);
     v.dedup_by_key(|b| b.end);
     v

@@ -1,17 +1,17 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 244,
+  "pending_count": 243,
   "priority_counts": {
-    "P1": 91,
+    "P1": 90,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 219,
+    "merged": 218,
     "open": 25
   },
-  "candidate_status": "Remaining candidates are metadata-based suitability; eighteen catalog scopes have source-verified local adaptations.",
+  "candidate_status": "Remaining candidates are metadata-based suitability; nineteen catalog scopes have source-verified local adaptations.",
   "already_adapted_this_round": [
     11450,
     11584,
@@ -155,16 +155,6 @@
       ],
       "why": "Bound editing-data output and preserve spot links, image inks and object metadata.",
       "needs": "Depends on the writer, swatch/font-instance support and bounded resource serialization."
-    },
-    {
-      "area": "Indic text, typography and font workflows",
-      "priority": "P1",
-      "label": "Caret and joined-word fidelity",
-      "numbers": [
-        6480
-      ],
-      "why": "Keep caret mapping and glyph alternates consistent with ligatures and joined text.",
-      "needs": "Reconcile with local grapheme/joiner safeguards; measure existing coverage before porting."
     },
     {
       "area": "Indic text, typography and font workflows",
@@ -1594,7 +1584,7 @@
       "chain": "Caret and joined-word fidelity",
       "benefit": "Keep caret mapping and glyph alternates consistent with ligatures and joined text.",
       "prerequisites": "Reconcile with local grapheme/joiner safeguards; measure existing coverage before porting.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M0.vertical-text-controls; source audit upstream-vertical-controls-2026-12-13.json"
     },
     {
       "number": 7878,
@@ -4438,7 +4428,14 @@
         8379
       ],
       "audit": "upstream-ai-import-cache-2026-12-12.json"
+    },
+    {
+      "task": "M0.vertical-text-controls",
+      "numbers": [
+        6480
+      ],
+      "audit": "upstream-vertical-controls-2026-12-13.json"
     }
   ],
-  "last_implementation_date": "2026-12-12"
+  "last_implementation_date": "2026-12-13"
 }

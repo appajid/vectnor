@@ -319,7 +319,7 @@ impl OtFeatures {
                 v.push(f(&t, u32::from(s.extra_values.get(i).copied().unwrap_or(0).max(1))));
             }
         }
-        if self.vertical {
+        if self.vertical && !st.tate_chu_yoko {
             // Not `vrt2`: its glyphs are already turned on their side, and the layout turns Latin
             // and digits itself (they would lie upside down, and tate-chu-yoko break).
             v.push(f(b"vert", true));

@@ -1,0 +1,278 @@
+{
+  "date": "2026-12-13",
+  "task": "M0.vertical-text-controls",
+  "baseline": "d671bf9a9f8599dbda2bfd00d0f6a6c5b5c11d38",
+  "selected": [
+    {
+      "number": 6480,
+      "title": "Type: vertical-only settings keep horizontal ligatures whole",
+      "url": "https://github.com/storytold/vectorcraft/pull/6480",
+      "head": "3487e1ad80abad0d0662d953dd556d162926eb9b",
+      "base": "667237ab47ad9176099c46b65d0371bd8476bc42",
+      "merge": "a03250b4f532a1ec4c9e2dd4143a4ee5116f09c4",
+      "merged": true
+    }
+  ],
+  "verified_postimages": [
+    {
+      "pr": 6480,
+      "head": "3487e1ad80abad0d0662d953dd556d162926eb9b",
+      "path": "crates/text/src/shape.rs",
+      "blob": "ae44ce433d4893a49a2dc41e74e8c1901978c88c",
+      "sha256": "3fe803540066b624068ff69f036411aefbc268a8ec271c2cbcad9cbc6d7676e8"
+    },
+    {
+      "pr": 6480,
+      "head": "3487e1ad80abad0d0662d953dd556d162926eb9b",
+      "path": "crates/text/src/tests/ligature_carets.rs",
+      "blob": "a93d1a9cd17c215b59354a3b8067f8265d439005",
+      "sha256": "a76e0546dec4310c729f880ce4ffa3210c5b04843029150f108bf9444b67377a"
+    },
+    {
+      "pr": 5225,
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "path": "crates/text/src/layout/vertical.rs",
+      "blob": "8f01a5d32b9a4710a4b70062f64f13c0fe3d6a9b",
+      "sha256": "9f1d2d4509ced28081c696b890ef17573ad6c3793aecb40b0914aba2fa9312d2"
+    },
+    {
+      "pr": 5225,
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "path": "crates/text/src/layout.rs",
+      "blob": "cbdd41725ccfe56f0289e79111c138b359137dbf",
+      "sha256": "914ec28d847dd3bae2026fd07f7f1bb027183bba3ad4215c1e40479ef4c72bbc"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/doc/src/text/char_style.rs",
+      "blob": "fcaa78e494ed8f1fcebc130ec576768f543ee143",
+      "sha256": "69f12395ef8438ac02e506bec7dbab3ad526dd4d8482012158c7a6d851ef7fd3"
+    }
+  ],
+  "adaptation": [
+    "Local monolithic shaper ignores vertical control differences when coalescing horizontal spans; vertical spans retain per-character differences. Manual Tate-chu-yoko marks also preserve horizontal ligatures.",
+    "Default-omitted character attributes, finite bounded offset access, shared validation across range/format/style/create commands, named-style default capture/redefine, native persistence, English Character menu controls.",
+    "Manual blocks before automatic two/three-digit grouping; first character cell/offsets; control and inline boundaries; offsets scale with shrink-to-fit.",
+    "Upright Roman cells and combining-cluster shared turns use the compatible #5225 foundation. No newer vertical-layout module migration or new font binaries.",
+    "The local legacy vertical path renderer does not compose manual blocks. A temporary layout copy masks the new point/area controls there, retaining their saved values and the existing path appearance.",
+    "Greedy/composed and hyphenated line breaks retain manual blocks as indivisible units, including blocks with spaces or hyphens.",
+    "Native inspection found that nested offset-menu fields lost focus and passed clicks to the canvas. The Settings action now opens editable fields inside the Character panel."
+  ],
+  "behavior_sources": [
+    {
+      "url": "https://helpx.adobe.com/illustrator/desktop/design-with-text/edit-format-text/format-east-asian-characters-in-vertical-text.html", "provenance_marker": "brand-ok: public behavior reference"
+    },
+    {
+      "url": "https://helpx.adobe.com/lu_en/illustrator/using/formatting-asian-characters.html", "provenance_marker": "brand-ok: public behavior reference"
+    }
+  ],
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5535,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_regressions": 16
+    },
+    "native_smoke": {
+      "status": "passed",
+      "native_ui_actions": {
+        "standard_vertical_roman_menu": true,
+        "manual_tate_chu_yoko_menu": true,
+        "offset_fields_typed_4pt_7pt": true,
+        "menu_undo_redo_exact": true,
+        "settings_focus_preserved_inside_character_panel": true,
+        "screenshots_inspected": true
+      },
+      "horizontal_ligature_artwork_unchanged": true,
+      "indic_joiners_preserved": true,
+      "native_nodes_and_png_roundtrip_exact": true,
+      "source_text_objects": 3,
+      "preferences_saved": false,
+      "native_binary_sha256": "eebaec7dc5758d3b9cdb5c4c26a8cec181b001dba6e218d695f582acc88b276b"
+    },
+    "builds": {
+      "native_app_cli": "passed, normal features",
+      "actual_web_wasm": "passed; existing missing_links.rs dead-code warning",
+      "local_bundle": {
+        "status": "refreshed locally",
+        "profile": "local development opt-level 1, debug info disabled",
+        "binaries": [
+          {
+            "binary": "Vectnor",
+            "before": "e324e58d5ecc6e72f5be24f9c7c48543ada8be747c07a9ea5b808566e2ef4913",
+            "after": "eebaec7dc5758d3b9cdb5c4c26a8cec181b001dba6e218d695f582acc88b276b"
+          },
+          {
+            "binary": "vectnor-cli",
+            "before": "7392ca522a611bc641f0ad6ad34dfa684c1284346a3c85f0249c7e1443a49aa2",
+            "after": "9686b6a259049fbfa6839a38f51bc5b5bdc919a126b149994a166c9254edd539"
+          }
+        ]
+      }
+    },
+    "owned_ai": {
+      "comparison": "Exact document.inspect, entire document.node, threads, paragraph catalog, open result/warnings and both artboard PNGs; no canonicalization or ignored fields.",
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "original_frames_restored": 8,
+      "source_unchanged": true,
+      "artboard_pngs_identical": true
+    },
+    "performance": {
+      "before": {
+        "passing": 6,
+        "total": 10,
+        "rows": [
+          {
+            "budget": "render: fit page, 2880×1800",
+            "measured_ms": 132.84,
+            "limit_ms": 100.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "render: background refresh after a pan",
+            "measured_ms": 131.54,
+            "limit_ms": 100.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "render: 400% zoom, 2880×1800",
+            "measured_ms": 31.38,
+            "limit_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "hit test (per click)",
+            "measured_ms": 1.24,
+            "limit_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "budget": "save .vcnr",
+            "measured_ms": 121.31,
+            "limit_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "budget": "open .vcnr",
+            "measured_ms": 322.71,
+            "limit_ms": 300.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "export SVG",
+            "measured_ms": 301.09,
+            "limit_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "budget": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 65.49,
+            "limit_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "budget": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 3.79,
+            "limit_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "budget": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.58,
+            "limit_ms": 8.0,
+            "status": "ok"
+          }
+        ]
+      },
+      "after": {
+        "passing": 9,
+        "total": 10,
+        "rows": [
+          {
+            "budget": "render: fit page, 2880×1800",
+            "measured_ms": 79.19,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: background refresh after a pan",
+            "measured_ms": 77.36,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: 400% zoom, 2880×1800",
+            "measured_ms": 21.04,
+            "limit_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "hit test (per click)",
+            "measured_ms": 1.01,
+            "limit_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "budget": "save .vcnr",
+            "measured_ms": 104.93,
+            "limit_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "budget": "open .vcnr",
+            "measured_ms": 299.54,
+            "limit_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "budget": "export SVG",
+            "measured_ms": 280.8,
+            "limit_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "budget": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 57.06,
+            "limit_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "budget": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.55,
+            "limit_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "budget": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.28,
+            "limit_ms": 8.0,
+            "status": "ok"
+          }
+        ]
+      },
+      "qualification": "Development builds, same configured profile; changing host load; no causal speedup claim. Existing 400% zoom budget remains exceeded."
+    },
+    "owner_instruction_files": "pre-existing edits preserved and excluded",
+    "no_new_dependencies_assets_fonts_or_translations": true
+  },
+  "upload": "none",
+  "catalog": {
+    "implemented": 19,
+    "pending": 243,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-13-vertical-controls (gitignored)"
+}

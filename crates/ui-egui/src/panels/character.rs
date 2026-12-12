@@ -528,6 +528,17 @@ pub fn show(app: &mut VectnorApp, ui: &mut Ui) {
     ui.add_space(2.0);
     let hidden = pstate::<bool>(ui.ctx(), "ch-hide-options");
     metrics_grid(app, ui, "ch-grid", &s, w, !hidden);
+    // Keep editable fields inside the panel/popover that owns them. Nested menu fields can
+    // lose their parent popup while taking focus, passing the click through to the canvas.
+    if app.session.prefs.show_east_asian_options && pstate::<bool>(ui.ctx(), "ch-tcy-settings") {
+        ui.separator();
+        ui.strong(tl!("Tate-chu-yoko Settings"));
+        tcy_settings(app, ui);
+        if ui.button(tl!("Done")).clicked() {
+            set_pstate(ui.ctx(), "ch-tcy-settings", false);
+        }
+        ui.separator();
+    }
     if hidden {
         return;
     }
@@ -611,6 +622,22 @@ fn style_toggle(ui: &mut Ui, g: Glyph, tip: &str, on: bool, enabled: bool) -> bo
     enabled && resp.clicked()
 }
 
+fn tcy_settings(app: &mut VectnorApp, ui: &mut Ui) {
+    let unit = app.session.type_unit();
+    for (label, key, value) in
+        [(tl!("Up/Down"), "tcyUpDown", shared(app, |s| s.tcy_up_down)), (tl!("Left/Right"), "tcyLeftRight", shared(app, |s| s.tcy_left_right))]
+    {
+        ui.horizontal(|ui| {
+            ui.label(label);
+            if let Some(v) = widgets::spin_field(ui, key, value, unit, 92.0, 1.0, -CharStyle::MAX_TCY_OFFSET, &[]) {
+                format(app, json!({key: v}));
+            }
+        });
+    }
+    ui.label(tl!("Positive values move up or right."));
+    ui.label(tl!("Manual blocks in vertical point/area text."));
+}
+
 pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
     let st = text_style(app);
     let has = st.is_some();
@@ -636,6 +663,18 @@ pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
     // Character Alignment: where characters smaller than the largest on their line line up, with
     // the East Asian options.
     if app.session.prefs.show_east_asian_options {
+        for (label, key, on) in [
+            (tl!("Standard Vertical Roman Alignment"), "standardVerticalRoman", shared(app, |s| s.standard_vertical_roman)),
+            (tl!("Tate-chu-yoko"), "tateChuYoko", shared(app, |s| s.tate_chu_yoko)),
+        ] {
+            if menu_item(ui, label, has, on == Some(true)) {
+                format(app, json!({key: on != Some(true)}));
+            }
+        }
+        let settings_open = pstate(ui.ctx(), "ch-tcy-settings");
+        if menu_item(ui, tl!("Tate-chu-yoko Settings"), has, settings_open) {
+            set_pstate(ui.ctx(), "ch-tcy-settings", true);
+        }
         let align = s.as_ref().map(|s| s.char_align);
         ui.add_enabled_ui(has, |ui| {
             // Indented like the items beside it (their check column).
@@ -657,7 +696,7 @@ pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
         });
         ui.separator();
     }
-    for l in ["Standard Vertical Roman Alignment", "Tate-chu-yoko", "Fractional Widths", "System Layout", "No Break"] {
+    for l in ["Fractional Widths", "System Layout", "No Break"] {
         menu_item(ui, tl!(l), false, l == "Fractional Widths");
     }
     ui.separator();
@@ -672,7 +711,7 @@ pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
         style(app, json!({"tracking": 0, "leading": "auto"}));
         format(
             app,
-            json!({"kerning": "auto", "baselineShift": 0, "hScale": 100, "vScale": 100, "rotation": 0, "underline": false, "strikethrough": false, "allCaps": false}),
+            json!({"kerning": "auto", "baselineShift": 0, "hScale": 100, "vScale": 100, "rotation": 0, "underline": false, "strikethrough": false, "allCaps": false, "tateChuYoko": false, "standardVerticalRoman": false, "tcyUpDown": 0, "tcyLeftRight": 0}),
         );
     }
 }
@@ -721,5 +760,26 @@ mod tests {
         assert!(!shown(&mut app));
         app.session.prefs.show_east_asian_options = true;
         assert!(shown(&mut app));
+        let labels = crate::tests_labels::painted_text(&mut app, menu);
+        for label in ["Standard Vertical Roman Alignment", "Tate-chu-yoko", "Tate-chu-yoko Settings"] {
+            assert!(labels.contains(label), "{labels:?}");
+        }
+    }
+
+    #[test]
+    fn vertical_controls_keep_mixed_values_and_use_command_undo() {
+        let mut app = VectnorApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
+        let id = app.run("text.create", json!({"x":20,"y":50,"text":"AB"})).unwrap()["id"].clone();
+        app.run("select.set", json!({"ids":[id]})).unwrap();
+        app.run("text.setRangeStyle", json!({"id":id,"start":0,"end":1,"tateChuYoko":true,"tcyUpDown":4})).unwrap();
+        assert_eq!(shared(&app, |s| s.tate_chu_yoko), None);
+        assert_eq!(shared(&app, |s| s.tcy_up_down), None);
+        format(&mut app, json!({"tateChuYoko":true,"tcyUpDown":7}));
+        assert_eq!(shared(&app, |s| s.tate_chu_yoko), Some(true));
+        assert_eq!(shared(&app, |s| s.tcy_up_down), Some(7.0));
+        app.run("edit.undo", json!({})).unwrap();
+        assert_eq!(shared(&app, |s| s.tate_chu_yoko), None);
+        assert_eq!(shared(&app, |s| s.tcy_up_down), None);
     }
 }
