@@ -47,6 +47,7 @@ mod forms;
 mod images;
 mod import;
 mod import_color;
+mod import_fonts;
 mod import_image;
 mod import_lines;
 mod import_mask;
@@ -120,6 +121,11 @@ pub struct ImportOptions {
     pub password: Option<String>,
     /// What text becomes.
     pub text_as: TextAs,
+    /// Preserve unavailable embedded fonts as document-owned font resources.
+    pub embedded_fonts: bool,
+    /// Infer wrapped paragraphs from page lines. Disable when a caller will restore native
+    /// frame identities from editing data; page geometry must not merge those identities.
+    pub recover_paragraphs: bool,
     /// Optional content groups become layers (else each page is one layer, without the art
     /// that is off).
     pub layers: bool,
@@ -127,7 +133,17 @@ pub struct ImportOptions {
 
 impl Default for ImportOptions {
     fn default() -> Self {
-        Self { max_pages: None, artboard_gap: 36.0, pages: None, crop: CropTo::default(), password: None, text_as: TextAs::default(), layers: true }
+        Self {
+            max_pages: None,
+            artboard_gap: 36.0,
+            pages: None,
+            crop: CropTo::default(),
+            password: None,
+            text_as: TextAs::default(),
+            embedded_fonts: true,
+            recover_paragraphs: true,
+            layers: true,
+        }
     }
 }
 
@@ -222,6 +238,8 @@ mod tests_dashalign;
 mod tests_editing;
 #[cfg(test)]
 mod tests_encrypt;
+#[cfg(test)]
+mod tests_file_fonts;
 #[cfg(test)]
 mod tests_focal;
 #[cfg(test)]

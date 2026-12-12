@@ -115,6 +115,9 @@ fn node_refs(n: &Node, f: Visit) {
         }
         match &m.kind {
             NodeKind::Text(t) => {
+                for font in t.file_fonts.iter().flat_map(|f| &f.fonts) {
+                    f(Ref::Name(Res::Image, &font.key));
+                }
                 for r in &t.runs {
                     paint_refs(&r.style.fill, f);
                     paint_refs(&r.style.stroke, f);
@@ -433,6 +436,9 @@ impl Relink {
         }
         match &mut n.kind {
             NodeKind::Text(t) => {
+                if let Some(fonts) = &mut t.file_fonts {
+                    fonts.map_keys(|key| self.name(Res::Image, key));
+                }
                 for r in &mut t.runs {
                     self.paint(&mut r.style.fill);
                     self.paint(&mut r.style.stroke);
@@ -480,6 +486,7 @@ pub(crate) struct Imported {
     /// `{kind, from, to}` for every resource the pasted objects now know under another name: added
     /// renamed, or a copy added renamed by an earlier paste.
     pub renamed: Vec<Value>,
+    pub warnings: Vec<String>,
 }
 
 impl Imported {
@@ -493,8 +500,9 @@ impl Imported {
         }
     }
     /// Point a pasted copy at the document's resources.
-    pub(crate) fn apply(&self, n: &mut Node) {
+    pub(crate) fn apply(&mut self, n: &mut Node, d: &Document) {
         self.relink.node(n);
+        self.warnings.extend(vectnor_text::FontDb::global().bind_node_file_fonts(n, &|key| d.images.get(key)));
     }
 }
 

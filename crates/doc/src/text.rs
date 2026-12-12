@@ -27,6 +27,9 @@ pub struct CharStyle {
     pub font_family: String,
     #[serde(default = "regular")]
     pub font_style: String,
+    /// Validated runtime file-font selection, never accepted from serialized character styles.
+    #[serde(skip)]
+    pub file_font_id: Option<u32>,
     /// Which installed version of the font (its version string) when several versions of the
     /// family and style are installed and the text was set in one the family and style alone
     /// wouldn't pick (an imported file's type matched to it); None = the one they pick.
@@ -205,6 +208,7 @@ impl Default for CharStyle {
         Self {
             font_family: "Source Sans 3".into(),
             font_style: "Regular".into(),
+            file_font_id: None,
             font_version: None,
             size: 12.0,
             leading: None,
@@ -981,6 +985,9 @@ pub struct TextObject {
     /// Maps text space (origin = first baseline start for point type) to the document.
     pub xf: Affine,
     pub runs: Vec<TextRun>,
+    /// Fonts carried by the source document while its original text is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_fonts: Option<Box<crate::FileFonts>>,
     #[serde(default)]
     pub para: ParaStyle,
     /// Per-paragraph attributes (see the type's docs); empty = every paragraph uses `para`.
@@ -1019,6 +1026,7 @@ impl TextObject {
             kind: TextKind::Point,
             xf: Affine::translate(origin.to_vec2()),
             runs: vec![TextRun::new(text, style)],
+            file_fonts: None,
             para: ParaStyle::default(),
             paras: Vec::new(),
             area: AreaOptions::default(),
@@ -1033,6 +1041,16 @@ impl TextObject {
     pub fn plain_text(&self) -> String {
         self.runs.iter().map(|r| r.text.as_str()).collect()
     }
+    /// Active carried fonts, bounded and valid only while the original source text remains.
+    pub fn file_fonts_in_use(&self) -> &[crate::FileFont] {
+        match self.file_fonts.as_deref() {
+            Some(f) if f.text == crate::text_hash(self.runs.iter().map(|r| r.text.as_str())) => {
+                f.fonts.get(..f.fonts.len().min(crate::MAX_FILE_FONTS)).unwrap_or_default()
+            }
+            _ => &[],
+        }
+    }
+
     /// Number of paragraphs (`\n`-separated; empty text has one).
     pub fn paragraph_count(&self) -> usize {
         1 + self.runs.iter().map(|r| r.text.bytes().filter(|&b| b == b'\n').count()).sum::<usize>()

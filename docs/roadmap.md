@@ -1,6 +1,6 @@
 # Roadmap: milestones and what's next
 
-> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (Indic PDF glyph fidelity; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (embedded font preservation; scores unchanged) · **Target:** public documentation and owner requirements
 
 Forward-looking plan. Where Vectnor stands is in [`ROADMAP.md`](../ROADMAP.md) and
 [target-app-parity.md](target-app-parity.md); the ranked work list is [gaps.md](gaps.md). Hours are Opus 5.5
@@ -83,6 +83,7 @@ After placed documents (File › Place of a `.vcnr` file, linked), M4.14–M4.98
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-12 | minor | #4569 embedded font preservation: document-owned resources, native/clipboard lifecycle, edit/undo and export flags. Scores unchanged. |
 | 2026-12-12 | minor | Indic PDF mapped-text appearance check and zero-advance marks; retained glyphs preserve full stroke/transparency/mask state. Native AI frames remain independent; estimates unchanged. [Evidence](vectnor/pdf-indic-fidelity.md). |
 | 2026-12-11 | minor | M0.upstream-december-correctness: three reviewed upstream scopes for AI paragraph inheritance, EPS zero-opacity output and Blend command availability. Local only; scores and version unchanged. [Audit](vectnor/UPSTREAM_AUDIT.md). |
 | 2026-10-22 | minor | Supplied two-artboard AI: recover translated and linked original text frames, identity point matrices, saved first baselines and script positions; 143 fragments become 10 text objects locally. Scores unchanged. [Evidence](vectnor/AI_IMPORT.md#multi-artboard-linked-frames--2026-10-22). |
@@ -126,3 +127,8 @@ PRs #5225/#6084/#6565 are adapted locally, including required feature values, co
 ## Indic PDF glyph fidelity — 2026-12-12
 
 Locally adapted upstream #6906/#6957: horizontal zero-advance marks stay with their line; mapped Indic text remains editable when its laid-out ink agrees with the PDF, otherwise original glyph outlines retain their positions, full stroke state, opacity and individual masks. Ten primary Brahmic blocks are covered. Native AI frame/story recovery remains independent. This narrows appearance-loss cases, without closing missing-font editability or general AI/PDF exchange gaps. Scores and hour estimates are unchanged. [Scope and verification](vectnor/pdf-indic-fidelity.md).
+
+
+## Embedded font preservation — 2026-12-12
+
+Locally adapted upstream #4569: embedded glyph programs preserve editable imported text when its font is unavailable. Native save/reopen, clipboard and placement retain document-owned resources; text edits use a substitute and undo restores the original appearance. Runtime IDs stay private, source positions and embedding flags are retained, and malformed or ambiguous sources remain conservative. Native AI recovery stays independent. Scores and hour estimates are unchanged. [Scope and limits](vectnor/embedded-font-preservation.md).

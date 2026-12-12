@@ -1,17 +1,17 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 247,
+  "pending_count": 246,
   "priority_counts": {
-    "P1": 94,
+    "P1": 93,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 222,
+    "merged": 221,
     "open": 25
   },
-  "candidate_status": "Remaining candidates are metadata-based suitability; fifteen catalog scopes have source-verified local adaptations.",
+  "candidate_status": "Remaining candidates are metadata-based suitability; sixteen catalog scopes have source-verified local adaptations.",
   "already_adapted_this_round": [
     11450,
     11584,
@@ -190,16 +190,6 @@
       ],
       "why": "Improve consistent shaping, cluster boundaries, caret maps and reuse of outlines/plans.",
       "needs": "A shared-library/font-stack migration; preserve local language-aware shaping and fallback."
-    },
-    {
-      "area": "Indic text, typography and font workflows",
-      "priority": "P1",
-      "label": "Indic PDF glyph fidelity",
-      "numbers": [
-        4569
-      ],
-      "why": "Keep complex-script appearance, stroke/transparency and available embedded fonts.",
-      "needs": "Use owned/local documents and synthetic glyph tests; preserve editable text when trustworthy."
     },
     {
       "area": "Indic text, typography and font workflows",
@@ -1727,7 +1717,7 @@
       "chain": "Indic PDF glyph fidelity",
       "benefit": "Keep complex-script appearance, stroke/transparency and available embedded fonts.",
       "prerequisites": "Use owned/local documents and synthetic glyph tests; preserve editable text when trustworthy.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M0.embedded-font-preservation; source audit upstream-embedded-fonts-2026-12-12.json"
     },
     {
       "number": 10962,
@@ -4444,6 +4434,13 @@
         6957
       ],
       "audit": "upstream-pdf-indic-2026-12-12.json"
+    },
+    {
+      "task": "M0.embedded-font-preservation",
+      "numbers": [
+        4569
+      ],
+      "audit": "upstream-embedded-fonts-2026-12-12.json"
     }
   ],
   "last_implementation_date": "2026-12-12"

@@ -388,9 +388,28 @@ type Catalog = HashMap<String, CatalogFamily>;
 /// The installed faces' (family, style) by normalized PostScript name ([`norm`]).
 type PostScriptNames = HashMap<String, (String, String)>;
 
+#[derive(Default)]
+struct FileFaces {
+    by_key: HashMap<String, Vec<std::sync::Weak<FontFace>>>,
+    by_id: HashMap<u32, std::sync::Weak<FontFace>>,
+    by_blob: HashMap<usize, std::sync::Weak<FontFace>>,
+}
+pub const MAX_FILE_FACES: usize = 4096;
+mod file_fonts;
+
+impl vectnor_doc::FileFontFace for FontFace {
+    fn id(&self) -> u32 {
+        self.id
+    }
+    fn bytes(&self) -> &[u8] {
+        self.data()
+    }
+}
+
 /// Process-wide font database.
 pub struct FontDb {
     faces: RwLock<Vec<Arc<FontFace>>>,
+    file_faces: RwLock<FileFaces>,
     outlines: Mutex<HashMap<(u32, u32), Arc<BezPath>>>,
     catalog: RwLock<Catalog>,
     /// The installed faces by PostScript name (documents name fonts so: PDF, EPS, .ai).
@@ -1516,6 +1535,7 @@ impl FontDb {
         }
         Self {
             faces: RwLock::new(faces),
+            file_faces: RwLock::new(FileFaces::default()),
             outlines: Mutex::new(HashMap::new()),
             catalog: RwLock::new(Catalog::new()),
             postscript: RwLock::new(PostScriptNames::new()),
@@ -1817,6 +1837,10 @@ impl FontDb {
         }
         log::debug!("cataloged {n} system font faces");
         *self.stamp.lock().unwrap_or_else(|e| e.into_inner()) = Some(ScanStamp { paths, modified: modified_at });
+        // A removed installed face must stop winning over a document-owned font. Bundled
+        // and explicitly added fonts have no source path and remain available.
+        let installed: std::collections::HashSet<_> = catalog.values().flat_map(|f| f.faces.iter().map(|f| f.path.clone())).collect();
+        self.faces.write().unwrap_or_else(|e| e.into_inner()).retain(|face| face.path.as_ref().is_none_or(|p| installed.contains(p)));
         *self.catalog.write().unwrap_or_else(|e| e.into_inner()) = catalog;
         *self.aliases.write().unwrap_or_else(|e| e.into_inner()) = aliases;
         *self.postscript.write().unwrap_or_else(|e| e.into_inner()) = postscript;
@@ -2012,7 +2036,7 @@ impl FontDb {
 
     /// The loaded face with [`FontFace::id`] `id` (the face a laid-out glyph came from).
     pub fn face_by_id(&self, id: u32) -> Option<Arc<FontFace>> {
-        self.read_faces().iter().find(|f| f.id == id).cloned()
+        self.read_faces().iter().find(|f| f.id == id).cloned().or_else(|| self.read_file_faces().by_id.get(&id).and_then(std::sync::Weak::upgrade))
     }
 
     /// The available family `name` names, ignoring case and anything but letters and digits, as
@@ -2340,3 +2364,6 @@ mod name_limits_tests {
         assert_eq!(localized(&font, StringId::FAMILY_NAME).len(), MAX_NAME_RECORDS);
     }
 }
+
+#[cfg(test)]
+mod file_fonts_tests;

@@ -1631,7 +1631,13 @@ impl Writer<'_> {
         if chosen {
             self.warn("explicit glyph choices are outlined to preserve their appearance in SVG");
         }
-        let outlined = self.opts.outline_text || chosen || t.vertical || (inline && matches!(t.kind, TextKind::OnPath { .. }));
+        let carried = vectnor_text::FontDb::global().file_faces(t);
+        let carried_outline =
+            carried.iter().flatten().any(|f| self.tiny() || !self.opts.embed_fonts || f.embedding() == vectnor_text::embed::Embedding::Forbidden);
+        if carried_outline && !self.opts.outline_text {
+            self.warn("text using a carried font was outlined to preserve its appearance in SVG");
+        }
+        let outlined = self.opts.outline_text || carried_outline || chosen || t.vertical || (inline && matches!(t.kind, TextKind::OnPath { .. }));
         let chars = |w: &mut Self, n: &Node| if outlined { w.text_outlines(n, t) } else { w.text(n, t) };
         let painted = n.appearance.items.iter().any(|i| i.visible() && !i.paint().is_none());
         if !painted && !inline {

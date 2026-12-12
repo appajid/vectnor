@@ -12,7 +12,9 @@ pub mod clipnest;
 pub mod cmyk;
 pub mod corners;
 pub mod digits;
+mod file_fonts;
 pub mod graph;
+pub use file_fonts::{FILE_FONT_MIME, FileFont, FileFontFace, FileFonts, MAX_FILE_FONTS, text_hash};
 pub mod hit;
 pub mod inks;
 mod inline;
@@ -547,7 +549,7 @@ pub struct Symbol {
 }
 
 /// Encoded image bytes (PNG/JPEG/WebP…) shared by image objects.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 pub struct ImageBlob {
     pub mime: String,
     #[serde(skip)]
@@ -556,6 +558,33 @@ pub struct ImageBlob {
     /// linked images show this blob, and what `bytes` hold while the linked file can't be read.
     #[serde(skip)]
     pub proxy: Option<Arc<Vec<u8>>>,
+    /// Document/undo/clipboard ownership of an admitted file font; never serialized.
+    #[serde(skip)]
+    pub file_font: std::sync::Mutex<Option<Arc<dyn FileFontFace>>>,
+}
+
+impl std::fmt::Debug for ImageBlob {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ImageBlob").field("mime", &self.mime).field("bytes", &self.bytes).field("proxy", &self.proxy).finish()
+    }
+}
+
+impl Clone for ImageBlob {
+    fn clone(&self) -> Self {
+        let mut owner = self.file_font.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if owner.as_ref().is_some_and(|face| {
+            self.mime != crate::FILE_FONT_MIME || (!std::ptr::eq(face.bytes(), self.bytes.as_slice()) && face.bytes() != self.bytes.as_slice())
+        }) {
+            *owner = None;
+        }
+        Self { mime: self.mime.clone(), bytes: self.bytes.clone(), proxy: self.proxy.clone(), file_font: std::sync::Mutex::new(owner.clone()) }
+    }
+}
+
+impl PartialEq for ImageBlob {
+    fn eq(&self, other: &Self) -> bool {
+        self.mime == other.mime && self.bytes == other.bytes && self.proxy == other.proxy
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

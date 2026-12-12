@@ -134,10 +134,28 @@ pub fn missing_fonts(d: &Document) -> Vec<MissingFont> {
 /// `text.missingFonts`'s answer for the open document `st`, where searches go by `rules` (this
 /// computer's when `None`).
 pub fn missing_fonts_of(st: &DocState, rules: Option<&findfiles::Rules>) -> Value {
+    let db = FontDb::global();
+    let mut usage = std::collections::BTreeMap::<(String, String), (usize, usize)>::new();
+    let mut add = |n: &vectnor_doc::Node| {
+        if let vectnor_doc::NodeKind::Text(t) = &n.kind {
+            let faces = db.file_faces(t);
+            for (i, r) in t.runs.iter().enumerate() {
+                let counts = usage.entry((r.style.font_family.clone(), r.style.font_style.clone())).or_default();
+                counts.0 += 1;
+                counts.1 += usize::from(faces.get(i).is_some_and(Option::is_some));
+            }
+        }
+    };
+    st.doc.walk(&mut add);
+    for symbol in &st.doc.symbols {
+        symbol.art.walk(&mut add);
+    }
     let fonts: Vec<Value> = missing_fonts(&st.doc)
         .into_iter()
         .map(|m| {
+            let (runs, carried) = usage.get(&(m.family.clone(), m.style.clone())).copied().unwrap_or_default();
             json!({
+                "runs": runs, "carriedRuns": carried,
                 "family": m.family, "style": m.style, "status": m.status.as_str(),
                 "resolved": m.resolved.map(|(family, style)| json!({ "family": family, "style": style })),
             })

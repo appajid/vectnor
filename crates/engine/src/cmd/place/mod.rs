@@ -133,7 +133,7 @@ pub(crate) fn pt_per_px(ppi: Option<(f64, f64)>) -> (f64, f64) {
 
 /// The file `p` names, read into placeable art; a DXF drawing's Fit to Artboard fills `board`
 /// (unless the params name their own box).
-fn load(p: &Value, cmd: &str, board: Option<Rect>) -> Result<Loaded> {
+fn load(p: &Value, cmd: &str, board: Option<Rect>, embedded_fonts: bool) -> Result<Loaded> {
     let src = fileio::source(p, cmd)?;
     let name = fileio::file_name(src.name);
     // An Affinity file is recognised by its signature, whatever its name says.
@@ -151,6 +151,9 @@ fn load(p: &Value, cmd: &str, board: Option<Rect>) -> Result<Loaded> {
         Some(v) => v.as_u64().filter(|n| (1..=100_000).contains(n)).ok_or_else(|| bad(cmd, "page must be a whole number from 1"))? as usize,
     };
     let mut opts = fileio::LoadOptions::from_params(cmd, p)?;
+    if p.get("embeddedFonts").is_none_or(Value::is_null) {
+        opts.embedded_fonts = embedded_fonts;
+    }
     if let Some(b) = board
         && p.get("dxf").and_then(|d| d.get("fitTo")).is_none()
     {
@@ -380,7 +383,7 @@ fn place(s: &mut Session, p: &Value) -> Result<Value> {
         (true, _) => return Err(bad(PLACE, "replace: select the one object to replace")),
     };
     let target = board_at(&st.doc, at);
-    let mut loaded = load(p, PLACE, target)?;
+    let mut loaded = load(p, PLACE, target, s.prefs.use_embedded_fonts)?;
     let old_node = old.and_then(|id| st.doc.node(id));
     // Type reflows rather than scales: its frame takes the size it is placed at.
     let is_text = matches!(loaded.art, Art::Text(_));
@@ -493,7 +496,7 @@ fn queue(s: &mut Session, p: &Value) -> Result<Value> {
                 q[k] = v.clone();
             }
         }
-        match load(&q, QUEUE, None) {
+        match load(&q, QUEUE, None, s.prefs.use_embedded_fonts) {
             Ok(l) => {
                 let (w, h) = (l.natural.width(), l.natural.height());
                 let mut f = json!({ "name": l.name, "format": l.format.id, "width": w, "height": h });
@@ -550,8 +553,8 @@ fn thumbnail_png(l: Loaded, px: f64) -> Result<String> {
     Ok(vectnor_format::base64_encode(&png))
 }
 
-fn info(_: &mut Session, p: &Value) -> Result<Value> {
-    let mut l = load(p, "file.place.info", None)?;
+fn info(s: &mut Session, p: &Value) -> Result<Value> {
+    let mut l = load(p, "file.place.info", None, s.prefs.use_embedded_fonts)?;
     let natural = l.natural;
     let mut out = json!({
         "name": l.name,

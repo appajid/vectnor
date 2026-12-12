@@ -1,6 +1,6 @@
 # Type parity
 
-> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (ligature carets and joined alternates; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (embedded font preservation; scores unchanged) · **Target:** public documentation and owner requirements
 
 Type is Illustrator's largest single area by use (weight 13 of 105 across "Type core" and "Type advanced" in
 [target-app-parity.md](target-app-parity.md)). This checklist lists the features one by one. Status is from the
@@ -26,6 +26,7 @@ against Illustrator's public documentation; **estimated** unless noted.
 | Character and Paragraph panels, styles with overrides | done | Capture includes supported default-valued attributes; empty text keeps its insertion style. Auto leading is explicit, redefinition propagates resets while keeping local overrides, with UI/history/native serialization tests. Mixed-value display for differing paragraphs remains missing. |
 | OpenType panel, Glyphs panel, alternates | done | Contextual feature values, unencoded glyphs and font-bound choices; Highlight Alternate Glyphs preference unused (#394) |
 | Font menu: samples, live preview, filters, favourites; font matching by any name; Find Font | done | #339 |
+| Embedded fonts for unavailable faces | implemented, bounded | #4569: carried glyphs retain editable imported text through native reopen and clipboard; edits take a substitute, undo restores original. [Limits](vectnor/embedded-font-preservation.md). |
 | Variable fonts | partial | named instances as styles; axis sliders missing |
 | Colour fonts (OpenType SVG / COLR) | partial | |
 | Every-line and Single-line composers | done | tuned by eye, never compared side by side |
@@ -82,6 +83,7 @@ and native payload restores avoid spurious notes; bounded checks report incomple
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-12 | minor | #4569 embedded font preservation: document-owned resources, native/clipboard lifecycle, edit/undo and export flags. Scores unchanged. |
 | 2026-12-12 | minor | Ligature stops, joined feature ranges, glyph-choice persistence and contextual/unencoded Glyphs UI. [Audit](vectnor/upstream-joined-text-2026-12-12.json). Scores unchanged. |
 | 2026-12-11 | minor | AI paragraph runs that refer directly to a style sheet resolve through the bounded inheritance chain; spacing, alignment, hyphenation and tabs retain overrides. Invalid indices fall back to Normal/defaults. No new style catalog. [Audit](vectnor/UPSTREAM_AUDIT.md). Scores unchanged. |
 | 2026-11-11 | minor | Modern AI ATE paragraph tab stops retain inherited alignments/positions with bounded storage; right-aligned LTR area tabs keep labels left and final values right. Original frames/first baselines/leading remain; no legacy AI type claim. [Pinned audit](vectnor/UPSTREAM_AUDIT.md). Scores unchanged. |
@@ -111,3 +113,8 @@ Named AI paragraph definitions, explicit links and local overrides are retained 
 ## Ligature carets and joined alternates — 2026-12-12
 
 Font-provided or equal-grapheme inner caret stops now drive clicking, arrow movement and partial selection, including RTL, vertical and path text. Feature-only style spans shape together with byte-range OpenType values such as `salt=2`; contextual alternatives and explicit glyph choices retain Unicode. The Glyphs panel includes contextual selection and unencoded glyphs. Geometry/paint boundaries and existing Indic fallback safeguards remain. Newer styled-harakat, manual vertical Roman alignment and composite-font systems remain separate work. Stage, scores and hours remain unchanged. [Source audit and verification](vectnor/upstream-joined-text-2026-12-12.json).
+
+
+## Embedded font preservation — 2026-12-12
+
+Locally adapted upstream #4569: embedded glyph programs preserve editable imported text when its font is unavailable. Native save/reopen, clipboard and placement retain document-owned resources; text edits use a substitute and undo restores the original appearance. Runtime IDs stay private, source positions and embedding flags are retained, and malformed or ambiguous sources remain conservative. Native AI recovery stays independent. Scores and hour estimates are unchanged. [Scope and limits](vectnor/embedded-font-preservation.md).

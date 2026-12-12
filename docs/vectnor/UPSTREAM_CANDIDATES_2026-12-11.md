@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Fifteen catalog scopes have since been adapted locally, leaving **247 pending**: **222 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Sixteen catalog scopes have since been adapted locally, leaving **246 pending**: **221 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **94**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **93**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -34,11 +34,15 @@ Eight reviewed scopes: [#10152](https://github.com/storytold/vectorcraft/pull/10
 
 [#5225](https://github.com/storytold/vectorcraft/pull/5225), [#6084](https://github.com/storytold/vectorcraft/pull/6084) and [#6565](https://github.com/storytold/vectorcraft/pull/6565) are adapted locally with their feature-value, glyph-query and persistence prerequisites. All eight CI gates pass: 5,463 tests, zero failures, four existing ignored tests. Native/web builds and exact owned-AI artboard/node/thread comparisons pass. [Pinned source, scope and verification](upstream-joined-text-2026-12-12.json).
 
-Appaji Ambarisha requested implementation of the full 262-item shortlist, including missing prerequisites, on December 12. Thirteen catalog scopes are implemented; 249 remain pending. Work remains local. Indic support is the latest priority; #6480 and the import/cache foundations remain pending.
+Appaji Ambarisha requested implementation of the full 262-item shortlist, including missing prerequisites, on December 12. At that point thirteen catalog scopes were implemented and 249 remained pending. Work remains local. Indic support is the latest priority; #6480 and the import/cache foundations remain pending.
 
 ## Indic PDF glyph fidelity — 2026-12-12
 
-[#6906](https://github.com/storytold/vectorcraft/pull/6906) and [#6957](https://github.com/storytold/vectorcraft/pull/6957) are adapted locally: horizontal zero-advance marks stay with their line, and source glyph outlines preserve appearance when mapped Indic text would differ. Stroke, alpha, blending and mask grouping are preserved conservatively. Thirteen regressions and all eight CI gates pass (5480 tests, 4 existing ignored). Native AI frame/story recovery remains independent. [Pinned audit](upstream-pdf-indic-2026-12-12.json), [scope and limits](pdf-indic-fidelity.md). Fifteen catalog scopes are implemented; 247 remain pending. #4569 stays pending for document-carried font programs and editing support.
+[#6906](https://github.com/storytold/vectorcraft/pull/6906) and [#6957](https://github.com/storytold/vectorcraft/pull/6957) are adapted locally: horizontal zero-advance marks stay with their line, and source glyph outlines preserve appearance when mapped Indic text would differ. Stroke, alpha, blending and mask grouping are preserved conservatively. Thirteen regressions and all eight CI gates pass (5480 tests, 4 existing ignored). Native AI frame/story recovery remains independent. [Pinned audit](upstream-pdf-indic-2026-12-12.json), [scope and limits](pdf-indic-fidelity.md). That batch brought the implemented count to fifteen, with 247 pending at that point. Embedded fonts followed below.
+
+## Embedded font preservation — 2026-12-12
+
+[#4569](https://github.com/storytold/vectorcraft/pull/4569) is adapted locally with document-owned glyph programs, source spacing, native/clipboard/placement resources, edit/undo behavior, embedding flags and missing-font reporting. All eight CI gates pass (5509 tests, 4 existing ignored). [Scope and limits](embedded-font-preservation.md), [pinned audit](upstream-embedded-fonts-2026-12-12.json). Sixteen catalog scopes are implemented; 246 remain pending. Work stays local.
 
 ## Complete pending list
 
@@ -193,15 +197,6 @@ Prerequisites: A shared-library/font-stack migration; preserve local language-aw
 | [#7904](https://github.com/storytold/vectorcraft/pull/7904) | Merged | Use shared ligature caret mapping | <!-- brand-ok: upstream PR title -->
 | [#7910](https://github.com/storytold/vectorcraft/pull/7910) | Open proposal | Use shared shaping plan cache | <!-- brand-ok: upstream PR title -->
 | [#7877](https://github.com/storytold/vectorcraft/pull/7877) | Merged | Share cached glyph outline drawing | <!-- brand-ok: upstream PR title -->
-
-**P1 — Indic PDF glyph fidelity.** Keep complex-script appearance, stroke/transparency and available embedded fonts.
-
-Prerequisites: Use owned/local documents and synthetic glyph tests; preserve editable text when trustworthy.
-
-| PR | Upstream state | Title |
-|---|---|---|
-| [#4569](https://github.com/storytold/vectorcraft/pull/4569) | Merged | Fix #4568: PDF import keeps embedded fonts for text whose family isn't installed | <!-- brand-ok: upstream PR title -->
-
 
 **P1 — Story-wide text formatting.** Apply formatting, previews and selection across linked frames without losing empty paragraphs.
 

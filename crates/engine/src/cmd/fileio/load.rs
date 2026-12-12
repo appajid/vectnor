@@ -125,8 +125,9 @@ fn restore_or_import(
 /// A native file's document and details, the colour profiles it carries installed where missing
 /// (with a warning for each that can't be used).
 pub(crate) fn native_file(bytes: &[u8]) -> Result<(Document, vectnor_format::FileInfo, Vec<String>)> {
-    let f = vectnor_format::load_file(bytes).map_err(err)?;
-    let warnings = super::native::install_profiles(f.profiles);
+    let mut f = vectnor_format::load_file(bytes).map_err(err)?;
+    let mut warnings = super::native::install_profiles(f.profiles);
+    warnings.extend(vectnor_text::FontDb::global().bind_document_file_fonts(&mut f.doc));
     Ok((f.doc, f.info, warnings))
 }
 
@@ -293,6 +294,7 @@ pub fn load_with(name: &str, bytes: &[u8], opts: &LoadOptions) -> Result<Loaded>
         _ if format.raster => (raster_doc(&title, bytes)?, vec![], false),
         _ => return Err(err(format!("{} files can't be opened yet", format.label))),
     };
+    warnings.extend(vectnor_text::FontDb::global().bind_document_file_fonts(&mut doc));
     // Threaded type read from a file flows through its frames.
     if !doc.text_threads.is_empty() && !restored {
         crate::cmd::threads::reflow(&Document::new(1.0, 1.0), &mut doc);
@@ -397,7 +399,10 @@ pub fn open_bytes(s: &mut Session, name: &str, bytes: &[u8], path: Option<String
 
 /// [`open_bytes`] with the `document.open` options in `p` ([`LoadOptions::from_params`]).
 pub fn open_bytes_with(s: &mut Session, name: &str, bytes: &[u8], path: Option<String>, p: &Value) -> Result<Value> {
-    let opts = LoadOptions::from_params("document.open", p)?;
+    let mut opts = LoadOptions::from_params("document.open", p)?;
+    if p.get("embeddedFonts").is_none_or(Value::is_null) {
+        opts.embedded_fonts = s.prefs.use_embedded_fonts;
+    }
     open_loaded(s, load_with(name, bytes, &opts)?, path, &opts, false)
 }
 

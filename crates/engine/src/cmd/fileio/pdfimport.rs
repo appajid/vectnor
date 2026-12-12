@@ -27,6 +27,7 @@ pub struct LoadOptions {
     pub grays: Grays,
     /// What a PDF's text becomes.
     pub text_as: TextAs,
+    pub embedded_fonts: bool,
     /// A PDF's optional content groups become layers (else one layer per page, without the art
     /// that is off).
     pub layers: bool,
@@ -47,6 +48,7 @@ impl Default for LoadOptions {
             color_mode: None,
             grays: Grays::default(),
             text_as: TextAs::default(),
+            embedded_fonts: true,
             layers: true,
             dxf: Default::default(),
             editing_data: true,
@@ -57,7 +59,7 @@ impl Default for LoadOptions {
 impl LoadOptions {
     /// From command params: `pages` (`"2-3, 5"`, a page number or `"all"`), `page` (one page, when
     /// `pages` isn't given), `cropTo` (or `crop`), `password`, `colorMode` (`rgb` | `cmyk`) with `grays`,
-    /// `textAs` (`text` | `outlines`), `layers` (true | false), `editingData` (true | false) and `dxf`
+    /// `textAs` (`text` | `outlines`), `embeddedFonts` (true | false), `layers` (true | false), `editingData` (true | false) and `dxf`
     /// (the DXF import options).
     pub fn from_params(cmd: &str, p: &Value) -> Result<Self> {
         let pages = match p.get("pages").filter(|v| !v.is_null()).or_else(|| p.get("page").filter(|v| !v.is_null())) {
@@ -85,8 +87,12 @@ impl LoadOptions {
             None => true,
             Some(v) => v.as_bool().ok_or_else(|| bad(cmd, "editingData must be true or false"))?,
         };
+        let embedded_fonts = match p.get("embeddedFonts").filter(|v| !v.is_null()) {
+            None => true,
+            Some(v) => v.as_bool().ok_or_else(|| bad(cmd, "embeddedFonts must be true or false"))?,
+        };
         let dxf = super::dxfimport::options(cmd, p.get("dxf"))?;
-        Ok(Self { pages, crop, password, color_mode, grays, text_as, layers, dxf, editing_data })
+        Ok(Self { pages, crop, password, color_mode, grays, text_as, embedded_fonts, layers, dxf, editing_data })
     }
 
     /// Does the document read only part of the file, or read it differently (a page range, another
@@ -110,6 +116,13 @@ impl LoadOptions {
             crop: self.crop,
             password: self.password.clone(),
             text_as: self.text_as,
+            embedded_fonts: self.embedded_fonts,
+            // Native frame ownership outranks PDF line/paragraph heuristics. Keep the page
+            // pieces separate until through_editing_data restores original AI frames.
+            recover_paragraphs: !(self.editing_data
+                && self.layers
+                && self.pages.is_none()
+                && vectnor_pdf::has_illustrator_data(bytes, self.password.as_deref())),
             layers: self.layers,
             ..Default::default()
         })
@@ -180,4 +193,25 @@ pub(super) fn pdf_info(_: &mut Session, p: &Value) -> Result<Value> {
         out["thumbnail"] = json!(vectnor_format::base64_encode(&png));
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_frame_recovery_defers_pdf_paragraph_inference_only_when_applicable() {
+        let bytes = vectnor_testkit::ai::ai(&vectnor_testkit::ai::sample_data(), "0 g 0 0 2 2 re f");
+        let opts = LoadOptions::default();
+        assert!(!opts.import_options(&bytes).unwrap().recover_paragraphs);
+        for opts in [
+            LoadOptions { editing_data: false, ..Default::default() },
+            LoadOptions { layers: false, ..Default::default() },
+            LoadOptions { pages: Some("1".into()), ..Default::default() },
+        ] {
+            assert!(opts.import_options(&bytes).unwrap().recover_paragraphs);
+        }
+        let plain = vectnor_testkit::pdf::pdf(&[vectnor_testkit::pdf::PdfPage::new(200.0, 100.0, "")], None);
+        assert!(LoadOptions::default().import_options(&plain).unwrap().recover_paragraphs);
+    }
 }
