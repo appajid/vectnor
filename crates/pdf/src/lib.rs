@@ -50,6 +50,7 @@ mod import_color;
 mod import_image;
 mod import_lines;
 mod import_mask;
+mod import_reshaped;
 mod import_scan;
 mod import_shading;
 mod import_text;
@@ -69,7 +70,7 @@ mod syntax;
 pub use editing::{EDITING_FILE, Editing, editing, editing_with};
 pub use encrypt::Encryption;
 pub use export::{export, export_with_report, page_areas};
-pub use import::{OFF_ARTBOARD_NOTE, import, import_with_report};
+pub use import::{OFF_ARTBOARD_NOTE, RESHAPED_TEXT_NOTE, import, import_with_report, is_glyph_outlines, is_outlines_note};
 pub use pages::{PageInfo, PdfInfo, has_illustrator_data, illustrator_data, info, is_postscript};
 pub use post::{THUMBNAIL_SIZE, Thumbnail};
 pub use presets::*;
@@ -255,6 +256,8 @@ mod tests_print;
 mod tests_printadvanced;
 #[cfg(test)]
 mod tests_realtext;
+#[cfg(test)]
+mod tests_reshaped;
 #[cfg(test)]
 mod tests_settings;
 #[cfg(test)]

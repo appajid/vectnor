@@ -266,6 +266,12 @@ impl TextLine {
         true
     }
 
+    /// Horizontal type gathered from glyph mappings. The native AI text-document route is
+    /// separate and retains its authored reading order and frames.
+    pub fn mapped(&self) -> bool {
+        self.upright.is_none() && !self.column
+    }
+
     /// Has the baseline turned (more than about 3° from the first glyph to the last)?
     fn curved(&self) -> bool {
         self.last_dir.dot(self.at.dir) < 0.9986

@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (ligature carets and joined alternates; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (Indic PDF glyph fidelity; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -243,6 +243,7 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-12 | minor | Indic PDF mapped-text appearance check and zero-advance marks; retained glyphs preserve full stroke/transparency/mask state. Native AI frames remain independent; estimates unchanged. [Evidence](vectnor/pdf-indic-fidelity.md). |
 | 2026-12-11 | minor | Three bounded upstream correctness adaptations improve direct AI paragraph-sheet inheritance, zero-opacity EPS output and Replace Spine availability. No complete gap closure or score/effort reassessment. [Pinned review](vectnor/UPSTREAM_AUDIT.md). |
 | 2026-10-22 | minor | Supplied two-artboard AI: recover translated and linked original text frames, identity point matrices, saved first baselines and script positions; 143 fragments become 10 text objects locally. Scores unchanged. [Evidence](vectnor/AI_IMPORT.md#multi-artboard-linked-frames--2026-10-22). |
 | 2026-10-22 | minor | Recover original AI text frames during artwork fallback: multiline and mixed-style text stays together; ambiguous ownership stays unchanged. Scores unchanged. [Evidence](vectnor/AI_IMPORT.md#original-text-frames--2026-10-22). |
@@ -275,3 +276,8 @@ Named AI paragraph styles and source-scaled definitions are locally implemented,
 ## G4 caret/alternate follow-up — 2026-12-12
 
 Adapted scopes #5225/#6084/#6565 add internal ligature stops, feature-range joined shaping, contextual glyph choice and no-op reporting. This shrinks the caret/OpenType gap; it does not close broader Indic/IME, composite-font, styled-mark, ruby or vertical-control work. Stage, scores and hours remain unchanged. [Source audit and verification](vectnor/upstream-joined-text-2026-12-12.json).
+
+
+## Indic PDF glyph fidelity — 2026-12-12
+
+Locally adapted upstream #6906/#6957: horizontal zero-advance marks stay with their line; mapped Indic text remains editable when its laid-out ink agrees with the PDF, otherwise original glyph outlines retain their positions, full stroke state, opacity and individual masks. Ten primary Brahmic blocks are covered. Native AI frame/story recovery remains independent. This narrows appearance-loss cases, without closing missing-font editability or general AI/PDF exchange gaps. Scores and hour estimates are unchanged. [Scope and verification](vectnor/pdf-indic-fidelity.md).

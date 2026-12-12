@@ -1,6 +1,6 @@
 # Parity with Adobe Illustrator
 
-> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (ligature carets and joined alternates; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (Indic PDF glyph fidelity; scores unchanged) · **Target:** public documentation and owner requirements
 
 The authoritative parity assessment. [`ROADMAP.md`](../ROADMAP.md) summarizes it; [`gaps.md`](gaps.md) is
 the work list made from it. Deep areas have their own checklists: [UI and interaction](ui-parity.md),
@@ -83,7 +83,7 @@ dominate; 3D, graphs and automation are specialist). They sum to 105. Feature de
 | Layers, artboards, document setup | 5 | 78% | 30.0's artboard locking and colours and managing artboards from the canvas, Layers panel row context menus and Collect for Export | 5–8 | estimated (lowered from 82%: target moved) |
 | View & navigation | 3 | 70% | saved-view input validates before mutation; multiple windows and Arrange, Snap to Glyph remain | 9–14 | estimated |
 | Guides, grids, smart guides, snapping, rulers | 3 | 80% | new-guide Alt/Option orientation switching done; 30.0's tangent and perpendicular snapping and its snapping panel, "intersect" smart guides, global/video rulers, distance readouts while drawing | 4–7 | estimated (lowered from 85%: target moved) |
-| File formats | 6 | 75% | Named AI paragraph sheets and source-scaled definitions; version-11 named AI text and placeholder AI Place/paste/all-pages opening; later-frame/page-word checks preserve separate originals; multi-artboard and linked original text-frame recovery during AI artwork fallback; direct AI editing-data opening avoids margin-dependent PDF fallback; EPS CRLF/finite-number and fractional CSS export fixes, plus reviewed CSV/SVG/DXF/EMF correctness; remaining: `.ai` files open with a flattened or wrong layer structure in real cases (#951, #868), guides lost (#779), no writing of Illustrator's editing data, FreeHand/CorelDRAW/DWG/HEIC/JPEG 2000 import, 3D export; see [file-format-parity.md](file-format-parity.md) | 10–20 | estimated (lowered from 85%: open issues) |
+| File formats | 6 | 75% | Indic PDF glyph outlines retain placement and stroke/mask compositing when reshaped text differs; Named AI paragraph sheets and source-scaled definitions; version-11 named AI text and placeholder AI Place/paste/all-pages opening; later-frame/page-word checks preserve separate originals; multi-artboard and linked original text-frame recovery during AI artwork fallback; direct AI editing-data opening avoids margin-dependent PDF fallback; EPS CRLF/finite-number and fractional CSS export fixes, plus reviewed CSV/SVG/DXF/EMF correctness; remaining: `.ai` files open with a flattened or wrong layer structure in real cases (#951, #868), guides lost (#779), no writing of Illustrator's editing data, FreeHand/CorelDRAW/DWG/HEIC/JPEG 2000 import, 3D export; see [file-format-parity.md](file-format-parity.md) | 10–20 | estimated (lowered from 85%: open issues) |
 | Export for Screens, Asset Export, slices, Save for Web | 3 | 85% | anti-aliasing ghost borders (#983), TIFF in Export for Screens (30.2) | 2–4 | estimated |
 | Print, colour management, separations, flattener | 3 | 80% | print preview fidelity | 2–4 | estimated |
 | Automation (Actions, Variables, scripting, batch) | 3 | 60% | MCP framing/envelope/reply guards verified; remaining: a scripting surface (Illustrator: JavaScript/ExtendScript), Batch, image and graph variables, dataset import/export | 8–14 | estimated |
@@ -473,6 +473,7 @@ Moved from the ROADMAP's "Shipped so far" on 2026-10-10. Update it when a featur
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-12 | minor | Indic PDF mapped-text appearance check and zero-advance marks; retained glyphs preserve full stroke/transparency/mask state. Native AI frames remain independent; estimates unchanged. [Evidence](vectnor/pdf-indic-fidelity.md). |
 | 2026-12-11 | minor | Narrow correctness follow-up: AI paragraph-sheet indices, transparent EPS artwork and Blend Replace Spine eligibility. Five regressions; no broad parity remeasurement. [Evidence](vectnor/UPSTREAM_AUDIT.md). |
 | 2026-10-22 | minor | Supplied two-artboard AI: recover translated and linked original text frames, identity point matrices, saved first baselines and script positions; 143 fragments become 10 text objects locally. Scores unchanged. [Evidence](vectnor/AI_IMPORT.md#multi-artboard-linked-frames--2026-10-22). |
 | 2026-10-22 | minor | Recover original AI text frames during artwork fallback: multiline and mixed-style text stays together; ambiguous ownership stays unchanged. Scores unchanged. [Evidence](vectnor/AI_IMPORT.md#original-text-frames--2026-10-22). |
@@ -514,3 +515,8 @@ AI named definitions, explicit style associations, local overrides and source-sc
 ## Type caret/alternate evidence — 2026-12-12
 
 Ligature click/arrow/selection stops, joined feature ranges, contextual alternatives and font-bound explicit glyph persistence are adapted to the current model. This adds correctness evidence to Type core; broader type-system parity is unchanged. Stage, scores and hours remain unchanged. [Source audit and verification](vectnor/upstream-joined-text-2026-12-12.json).
+
+
+## Indic PDF glyph fidelity — 2026-12-12
+
+Locally adapted upstream #6906/#6957: horizontal zero-advance marks stay with their line; mapped Indic text remains editable when its laid-out ink agrees with the PDF, otherwise original glyph outlines retain their positions, full stroke state, opacity and individual masks. Ten primary Brahmic blocks are covered. Native AI frame/story recovery remains independent. This narrows appearance-loss cases, without closing missing-font editability or general AI/PDF exchange gaps. Scores and hour estimates are unchanged. [Scope and verification](vectnor/pdf-indic-fidelity.md).

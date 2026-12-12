@@ -1,0 +1,177 @@
+{
+  "date": "2026-12-12",
+  "task": "M0.pdf-indic-fidelity",
+  "baseline": "5affdbca2b0be6a6b31a65a3c1ceabec95321d43",
+  "selected": [
+    {
+      "number": 6906,
+      "url": "https://github.com/storytold/vectorcraft/pull/6906",
+      "title": "PDF import: Indic type that would not draw as the file does keeps the file's glyphs (#5235)",
+      "head": "b732d4f4b201e475681f00b92804ae94bb785d11",
+      "merge": "5f3c7f54256ddcdd517301f6216525ddd4d1619e",
+      "merged": true
+    },
+    {
+      "number": 6957,
+      "url": "https://github.com/storytold/vectorcraft/pull/6957",
+      "title": "PDF import: outlined Indic glyphs keep their own stroke and transparency (#5235)",
+      "head": "fdeab95aac26b938505a24a67c0ba9064873e967",
+      "merge": "30eb14d7dc74a1beb6bfe6ee51eebca448e35ca1",
+      "merged": true
+    }
+  ],
+  "verified_postimages": [
+    {
+      "path": "crates/pdf/src/tests/reshaped.rs",
+      "head": "fdeab95aac26b938505a24a67c0ba9064873e967",
+      "blob": "af173fa55be137490a3a3a724250a1322167eee4",
+      "sha256": "61fbb6418df6a70620246896cae65b4360d626c3a2830b4774c9913a84db4eeb"
+    },
+    {
+      "path": "crates/pdf/src/import/builder.rs",
+      "head": "fdeab95aac26b938505a24a67c0ba9064873e967",
+      "blob": "4a979e87428ac1ccec9e23737d562e89dffb9d9c",
+      "sha256": "f79deed76cc952cae3a8261bc878aacfd484a6c3d8cd88d76d16e6302daa46f8"
+    },
+    {
+      "path": "crates/pdf/src/import/state.rs",
+      "head": "fdeab95aac26b938505a24a67c0ba9064873e967",
+      "blob": "12eb4498dc16aeee98047a9cef7229efb3ccbb6c",
+      "sha256": "cde8f2484ee84d406a5eb3432344f247f373698925493f46e779c04b42160236"
+    },
+    {
+      "path": "crates/pdf/src/import/reshaped.rs",
+      "head": "b732d4f4b201e475681f00b92804ae94bb785d11",
+      "blob": "77d70dfc1c01f7a74cfc4f04ca78412f7eaa1918",
+      "sha256": "a407389abd56d41d4e3d7515f5d056267f734dd6052797a55ecc831de106cd75"
+    }
+  ],
+  "adaptation": [
+    "Older monolithic hayro importer retained; no craft-libs migration or dependency changes.",
+    "Native AI text-document and frame-recovery routes unchanged. PDF mapped text uses one-to-one ink bounds with 3% size tolerance and a one-million candidate-comparison cap.",
+    "Full stroke equality, exactly opaque normal blending and no active soft mask are required for outline coalescing. Rules also protect the existing outlines-only route.",
+    "Only primary Brahmic blocks U+0900..U+0DFF are covered by this new PDF appearance comparison; the cross-app World-Ready layout engine remains independently active.",
+    "Synthetic font builder extends public OFL baseline; no new binary/font assets."
+  ],
+  "verification": {
+    "status": "passed",
+    "new_regressions": 13,
+    "red_baseline": "Seven failures and one passing editable-text control before production changes.",
+    "full_ci": {
+      "gates": 8,
+      "passed": 5480,
+      "ignored": 4,
+      "failed": 0
+    },
+    "pdf_tests": 231,
+    "synthetic_visual_native": "Four synthetic PDFs generate nonempty rendered reference images and pass exact native roundtrips.",
+    "owned_ai": {
+      "status": "passed",
+      "node_geometry_and_effective_formatting_unchanged": true,
+      "linked_pairs_unchanged": true,
+      "both_artboards_pixel_identical": true,
+      "warnings_unchanged": true,
+      "catalog_before": 1,
+      "catalog_after": 1,
+      "source_sha256": "3e01d6b49c2e42291bc979d0e0812534ff6465c839584942745a7791f96b44e4"
+    },
+    "native_cli": {
+      "status": "passed",
+      "cases": [
+        {
+          "case": "reordered",
+          "source_glyph_reference_pixel_identical": true,
+          "native_reopen_pixel_identical": true,
+          "png_sha256": "c2111e724fd4b174e39b247cf7c8057bfae99148ccf4105d1728a6f2c59d7571",
+          "native_sha256": "6050b6405bad151bf5ea17f5d6bf35c8ece319a7428e8b22b4e6c8a7d80883e5",
+          "warnings": [
+            "text that would not look as it does in the file if set as type (a script whose letters join) was kept as outlines",
+            "fonts that aren't available show in the fallback font until they are: Matratest Sans"
+          ]
+        },
+        {
+          "case": "zero-advance",
+          "source_glyph_reference_pixel_identical": true,
+          "native_reopen_pixel_identical": true,
+          "png_sha256": "826a91f8091c8ec9790feb9cf9dd5b9774e9a4a14ab64f25332668bf740e0a31",
+          "native_sha256": "e9c08f02b96b4ce13f15272a7b677216daa489a801b046c8ca25b1bc943d5526",
+          "warnings": [
+            "text that would not look as it does in the file if set as type (a script whose letters join) was kept as outlines",
+            "fonts that aren't available show in the fallback font until they are: Matratest Sans"
+          ]
+        },
+        {
+          "case": "translucent",
+          "source_glyph_reference_pixel_identical": true,
+          "native_reopen_pixel_identical": true,
+          "png_sha256": "d22fb749ed3174cb955014fbac87c2aaabaa99dfbfc8aea376450e16375a7882",
+          "native_sha256": "6ae422bef2bb4220725780c2686a3add98c40bdd56a710eadecc7958358fb6f1",
+          "warnings": [
+            "text that would not look as it does in the file if set as type (a script whose letters join) was kept as outlines",
+            "fonts that aren't available show in the fallback font until they are: Matratest Sans"
+          ]
+        },
+        {
+          "case": "dashed",
+          "source_glyph_reference_pixel_identical": true,
+          "native_reopen_pixel_identical": true,
+          "png_sha256": "69366628e6a5cd2e0e032d82ace735f462706e163faa91e5a6d2441926897724",
+          "native_sha256": "038c6978ea00210508ac36319970dad45909b8373b2a31ba0def121544b37af8",
+          "warnings": [
+            "text that would not look as it does in the file if set as type (a script whose letters join) was kept as outlines",
+            "fonts that aren't available show in the fallback font until they are: Matratest Sans"
+          ]
+        }
+      ]
+    },
+    "native_app": {
+      "status": "passed",
+      "pdf_open": "source glyph reference pixel-identical",
+      "bundle_executable_sha256": "adead7dd93ce5a26d32ccc2bdea1e23d07b082469f6151ae3e1ddd8f73f2c51d"
+    },
+    "performance": {
+      "before": {
+        "within_budget": 1,
+        "over_budget": 9
+      },
+      "after": {
+        "within_budget": 8,
+        "over_budget": 2,
+        "returncode": 1,
+        "seconds": 18.8600310000038,
+        "load_before": [
+          6.552734375,
+          17.84228515625,
+          22.29248046875
+        ],
+        "load_after": [
+          5.9697265625,
+          16.97705078125,
+          21.8779296875
+        ]
+      },
+      "interpretation": "Baseline ran during compilation, with changing host load. Budget misses are retained; no speedup or causal performance claim.",
+      "cli_sha256": "d4a824e98f44b36fade51d49a5b5120b5fbda8c0e6480aad325ec01f312c255a"
+    },
+    "evidence": "plan/verification-2026-12-12-pdf-indic",
+    "intermediate_alpha_diagnostic": "A 0.9995-alpha test exposed the existing reader conversion rounding it to 1.0. The final regression uses representable fractional alpha; full CI confirms 231 PDF tests pass. Diagnostic log retained locally."
+  },
+  "deferred": [
+    {
+      "number": 4569,
+      "reason": "Requires document-carried font programs, edit/undo substitution, native persistence and export integration; not completed by preserving outlines."
+    }
+  ],
+  "upload": false,
+  "limitations": [
+    "Current reader converts color alpha through 8-bit precision before handing paint to Vectnor; a source alpha of 0.9995 already arrives as 1.0. Tests use representable fractional alpha, and exact opaque coalescing is applied to reader-supplied values.",
+    "Glyph ink-box agreement is a conservative placement heuristic, not a proof of identical glyph contours or original reading order.",
+    "Mapped Indic mismatch becomes outlines; unavailable font-program retention/editability is separate pending #4569."
+  ],
+  "remaining_catalog_scopes": 247,
+  "supporting_synthetic_font": {
+    "url": "https://github.com/storytold/vectorcraft/blob/fdeab95aac26b938505a24a67c0ba9064873e967/crates/text/src/test_fonts.rs",
+    "content_sha256": "df7360784146dc6c9862c577c6daab9b580094ad3486717e5523fcb685a9d4dd",
+    "scope": "Adapt matra_font generator over existing OFL assets; extend its cmap with analogous base/mark mappings in all ten primary Brahmic blocks. No font binary is committed."
+  }
+}

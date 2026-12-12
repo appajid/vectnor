@@ -1,0 +1,11 @@
+# Indic text in imported PDF artwork
+
+Vectnor adapts upstream [#6906](https://github.com/storytold/vectorcraft/pull/6906) and [#6957](https://github.com/storytold/vectorcraft/pull/6957) to its current PDF importer. This is also used when an AI document explicitly opens through its PDF artwork; the native AI text-document route still preserves original text frames and linked stories independently.
+
+A zero-advance glyph in a horizontal font stays with its line. A vertical encoding continues to identify vertical writing. Mapped text in the ten primary Brahmic Unicode blocks (Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam and Sinhala) is laid out again before becoming editable type. Visible glyph bounds must match the source glyphs one for one within 3% of the text size. A mismatch retains the source outlines, paints and positions, with an import warning. Correctly reproduced text remains editable. The bounds comparison has a fixed work budget; exhaustion conservatively preserves outlines.
+
+The retained outlines keep each glyph's full stroke state: width, cap, join, miter limit, dash pattern and phase. Fractional opacity, non-normal blending and soft masks keep glyphs separate so overlapping marks composite individually. These conservative grouping rules also apply to explicit outlines-only imports. Alpha retains the current PDF reader’s existing 8-bit color-conversion precision; values extremely close to one may already be rounded to opaque before the importer receives them.
+
+This protects appearance rather than recovering the original reading order from an ambiguous glyph sequence. Outlined fallback text cannot be edited as text. Carrying an unavailable font program with editable text ([#4569](https://github.com/storytold/vectorcraft/pull/4569)) remains a separate pending scope. No font binaries, third-party sample documents or language interface catalogs are added. The synthetic tests build their renamed font from the existing OFL Source Sans 3 assets.
+
+The public format basis is ISO 32000-1, sections 9.7 (composite fonts and writing modes) and 9.10 (extraction/mappings). Pinned source and local verification are recorded in [the audit](upstream-pdf-indic-2026-12-12.json).

@@ -173,3 +173,8 @@ The full pre-standard record of what landed is kept in [docs/roadmap.md](docs/ro
 | 2026-10-02 | major | First 22-area weighted parity estimate |
 
 - 2026-10-12: completed Vectnor branding removal across UI, packaging and documentation. Feature/parity estimates unchanged.
+
+
+### 2026-12-12 local PDF/Indic follow-up
+
+#6906/#6957 preserve Indic PDF glyph appearance when mapped text cannot reproduce it, retaining individual stroke/transparency/mask state. Correctly reproduced text stays editable; native AI frames remain independent. [Details](docs/vectnor/pdf-indic-fidelity.md). This is a correctness follow-up; stage and headline estimates remain unchanged.
