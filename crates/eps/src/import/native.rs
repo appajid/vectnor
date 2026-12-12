@@ -36,7 +36,10 @@ use super::Imported;
 use super::ai::{self, Structure, slot_of};
 use super::ate::{Story, Texts};
 
+mod ai_cache;
 mod text_frames;
+pub use ai_cache::AiLayers;
+use ai_cache::ReadText;
 
 /// The notes that say the import left out something the file has (see [`is_loss`]).
 const TEXT_LEFT_OUT: &str = "text objects on hidden layers or hidden objects couldn't be read, so they are left out";
@@ -856,7 +859,7 @@ struct Frame<'a> {
 /// nothing is compared. `outlined`: the page's type was read as outlines, so it has none to put in
 /// the text objects.
 fn build(data: &[u8], visible: Option<&Document>, page: Page, outlined: bool) -> Result<(Document, Vec<String>), String> {
-    build_structure(data, ai::read(data)?, visible, page, outlined)
+    build_structure(data, ai::read(data)?, visible, page, outlined, &mut ReadText::default())
 }
 
 fn build_structure(
@@ -865,6 +868,7 @@ fn build_structure(
     visible: Option<&Document>,
     page: Page,
     outlined: bool,
+    text: &mut ReadText,
 ) -> Result<(Document, Vec<String>), String> {
     let Structure { mut doc, to_doc, bbox, artboard, template, hidden_unread, slot_names, warnings } = structure;
     // Reject an incomplete candidate before comparing its missing image with the visible page.
@@ -915,14 +919,14 @@ fn build_structure(
     if infos.len() > MAX_SLOTS || infos.len().saturating_mul(shown.len()) > MAX_PAIRS {
         return Err("it has too many text objects".into());
     }
-    let texts = Texts::read(data);
+    let texts = text.texts(data);
     // Each story is read once, however many text objects name it.
     let mut read: std::collections::BTreeMap<u32, Option<Arc<Story>>> = Default::default();
     let stories: Vec<Option<Arc<Story>>> = infos
         .iter()
         .map(|i| {
             let n = i.story?;
-            read.entry(n).or_insert_with(|| texts.as_ref().and_then(|t| t.story(n as usize)).map(Arc::new)).clone()
+            read.entry(n).or_insert_with(|| texts.and_then(|t| t.story(n as usize)).map(Arc::new)).clone()
         })
         .collect();
     if stories.iter().flatten().map(|s| s.len()).sum::<usize>() > MAX_TEXT {
@@ -1141,36 +1145,13 @@ pub(super) fn layered(ps: &[u8], visible: Imported) -> Imported {
 /// `outlined`: the PDF part's type was read as outlines (a file whose type shows then comes in as
 /// its PDF part).
 pub fn layered_ai(private: &[u8], visible: Document, warnings: Vec<String>, outlined: bool) -> (Document, Vec<String>) {
-    let Ok(data) = ai::decode_private(private) else { return (visible, warnings) };
-    if !has_layers(&data) {
-        return (visible, warnings);
-    }
-    match build(&data, Some(&visible), Page::Artboard, outlined) {
-        Ok((done, notes)) => {
-            let mut all = warnings;
-            all.extend(notes.into_iter().filter(|n| !all.contains(n)).collect::<Vec<_>>());
-            (done, all)
-        }
-        Err(why) => {
-            let mut all = warnings;
-            let mut visible = visible;
-            if !outlined {
-                let restored = text_frames::recover(&data, &mut visible);
-                if restored > 0 {
-                    all.push(format!("{restored} original text frames restored from AI editing data; other artwork uses the PDF part"));
-                }
-            }
-            all.push(format!("{LAYERS_UNREAD} from its editing data ({why}): they come from its PDF part"));
-            (visible, all)
-        }
-    }
+    AiLayers::new(private).layered(visible, warnings, outlined)
 }
 
 /// A `.ai` saved without its PDF part (its pages show only a placeholder) from its editing copy
 /// alone (`private`, the joined `AIPrivateData` streams) → the document and the import's notes.
 pub fn ai_alone(private: &[u8]) -> Result<(Document, Vec<String>), String> {
-    let data = ai::decode_private(private)?;
-    build(&data, None, Page::Artboard, false)
+    AiLayers::new(private).alone()
 }
 
 /// Does the editing data (or a program in the legacy format) have layers?

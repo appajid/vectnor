@@ -95,6 +95,22 @@ impl Val {
         }
     }
 
+    /// Remove a dictionary entry without copying its value.
+    fn take(&mut self, key: &str) -> Option<Val> {
+        match self {
+            Val::Dict(d) => d.remove(key),
+            _ => None,
+        }
+    }
+
+    /// Move a list's storage out; other values behave like `list().to_vec()`.
+    fn into_list(self) -> Vec<Val> {
+        match self {
+            Val::List(items) => items,
+            _ => Vec::new(),
+        }
+    }
+
     fn num(&self) -> Option<f64> {
         match self {
             Val::Num(n) if n.is_finite() => Some(*n),
@@ -363,7 +379,13 @@ struct Style {
     caps: u8,
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(super) static TEXTS_READS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// The text document of an editing copy.
+#[derive(Debug, PartialEq)]
 pub(super) struct Texts {
     stories: Vec<Val>,
     fonts: Vec<String>,
@@ -381,6 +403,8 @@ pub(super) struct Texts {
 impl Texts {
     /// The text document in the editing copy `data`, if it has one that can be read.
     pub(super) fn read(data: &[u8]) -> Option<Texts> {
+        #[cfg(test)]
+        TEXTS_READS.set(TEXTS_READS.get() + 1);
         fn find(h: &[u8], n: &[u8], from: usize) -> Option<usize> {
             h.get(from..)?.windows(n.len()).position(|w| w == n).map(|p| p + from)
         }
@@ -403,7 +427,10 @@ impl Texts {
         if bytes.len() > MAX_BYTES {
             return None;
         }
-        let doc = names::numbered(read(&bytes)?);
+        Self::from_document(names::numbered(read(&bytes)?))
+    }
+
+    fn from_document(mut doc: Val) -> Option<Texts> {
         let fonts = doc
             .get("0")?
             .get("1")?
@@ -421,21 +448,26 @@ impl Texts {
             })
             .collect();
         let main = doc.get("1")?;
+        main.get("1")?;
+        main.get("2")?;
+        doc.get("0")?.get("8")?.get("0")?;
         let sheets = |key: &str| -> Vec<Val> {
             let list = doc.get("0").and_then(|d| d.get(key)).and_then(|s| s.get("0")).map(Val::list).unwrap_or_default();
             list.iter().take(MAX_SHEETS).map(|s| s.get("0").cloned().unwrap_or(Val::Dict(BTreeMap::new()))).collect()
         };
+        let char_sheets = sheets("5");
         let para_sheets = sheets("6");
         let para_style_names = paragraph_style_names(&para_sheets);
+        let mut main = doc.take("1")?;
         let mut texts = Texts {
-            stories: main.get("1")?.list().to_vec(),
+            stories: main.take("1")?.into_list(),
             fonts,
-            defaults: main.get("2")?.clone(),
-            para_defaults: main.get("3").cloned().unwrap_or(Val::Dict(BTreeMap::new())),
-            char_sheets: sheets("5"),
+            defaults: main.take("2")?,
+            para_defaults: main.take("3").unwrap_or(Val::Dict(BTreeMap::new())),
+            char_sheets,
             para_sheets,
             para_style_names,
-            frames: doc.get("0")?.get("8")?.get("0")?.list().to_vec(),
+            frames: doc.take("0")?.take("8")?.take("0")?.into_list(),
         };
         texts.bound_named_paragraph_tabs(MAX_PARA_STYLE_TABS);
         Some(texts)
@@ -1748,6 +1780,143 @@ mod tests {
         assert_eq!(t.paragraph_style_defs(1.0, &HashMap::new()).len(), 1);
         for bad in [-1.0, 1.5, f64::MAX, f64::NAN] {
             assert!(t.para(Some(&Val::Num(bad))).style_name.is_none());
+        }
+    }
+    #[test]
+    fn taking_values_preserves_storage_and_non_list_fallbacks() {
+        let mut root = read(b"/1 [ (a story) << /0 (its frame) >> ] /2 (defaults)").unwrap();
+        let list = root.get("1").unwrap().list().as_ptr();
+        let string = root.get("2").unwrap().str().unwrap().as_ptr();
+        let moved = root.take("1").unwrap().into_list();
+        assert_eq!(moved.as_ptr(), list);
+        let Some(Val::Str(defaults)) = root.take("2") else { panic!("string") };
+        assert_eq!(defaults.as_ptr(), string);
+        assert_eq!(root, Val::Dict(BTreeMap::new()));
+        assert_eq!(root.take("missing"), None);
+        assert_eq!(Val::Num(1.0).take("1"), None);
+        assert!(Val::Str("x".into()).into_list().is_empty());
+    }
+
+    // The pre-optimization extraction remains an independent compatibility oracle.
+    fn copied_document(doc: &Val) -> Option<Texts> {
+        let fonts = doc
+            .get("0")?
+            .get("1")?
+            .get("0")?
+            .list()
+            .iter()
+            .map(|f| {
+                f.get("0")
+                    .and_then(|f| f.get("0"))
+                    .and_then(|f| f.get("0"))
+                    .and_then(Val::str)
+                    .filter(|name| name.len() <= MAX_FONT_NAME)
+                    .unwrap_or_default()
+                    .to_string()
+            })
+            .collect();
+        let main = doc.get("1")?;
+        let sheets = |key: &str| -> Vec<Val> {
+            doc.get("0")
+                .and_then(|d| d.get(key))
+                .and_then(|s| s.get("0"))
+                .map(Val::list)
+                .unwrap_or_default()
+                .iter()
+                .take(MAX_SHEETS)
+                .map(|s| s.get("0").cloned().unwrap_or(Val::Dict(BTreeMap::new())))
+                .collect()
+        };
+        let para_sheets = sheets("6");
+        let mut result = Texts {
+            stories: main.get("1")?.list().to_vec(),
+            fonts,
+            defaults: main.get("2")?.clone(),
+            para_defaults: main.get("3").cloned().unwrap_or(Val::Dict(BTreeMap::new())),
+            char_sheets: sheets("5"),
+            para_style_names: paragraph_style_names(&para_sheets),
+            para_sheets,
+            frames: doc.get("0")?.get("8")?.get("0")?.list().to_vec(),
+        };
+        result.bound_named_paragraph_tabs(MAX_PARA_STYLE_TABS);
+        Some(result)
+    }
+
+    #[test]
+    fn owned_text_parts_match_copying_for_missing_wrongly_typed_and_named_paths() {
+        use crate::import::tests_native::{native_with_text, text_document, unsplit_document};
+        let plain = text_document(&[("First story", 0, (10.0, 20.0), (1.0, 2.0), 0.0), ("Second longer story", 1, (30.0, 40.0), (3.0, 4.0), 0.0)]);
+        let full = plain
+            .replacen(
+                "/8 << /0 [",
+                "/5 << /0 [ << /0 << /0 (Normal) /6 << /1 9.0 >> >> >> ] >> /6 << /0 [ << /0 << /0 (Body) /5 << /0 2 >> >> >> ] >> /8 << /0 [",
+                1,
+            )
+            .replacen("/2 << /1 12.0 >>", "/2 << /1 12.0 /77 (owned defaults) >> /3 << /0 2 >>", 1);
+        let named = "/DocumentResources << /FontSet << /Resources [] >> /TextFrameSet << /Resources [] >> >> /DocumentObjects << /TextObjects [] /OriginalNormalStyleFeatures << /FontSize 13 >> >>";
+        let cases = [
+            (full.clone(), true),
+            (plain, true),
+            (named.to_string(), true),
+            (full.replacen("\n/1 << /1 [", "\n/1 << /1 5 /7 [", 1), true),
+            (full.replacen("/8 << /0 [", "/8 << /0 5 /7 [", 1), true),
+            (full.replacen("/2 << /1 12.0 /77 (owned defaults) >>", "", 1), false),
+            (full.replacen("/8 << /0 [", "/9 << /0 [", 1), false),
+            (full.replacen("\n/1 << /1 [", "\n/1 << /7 [", 1), false),
+            (full.replacen("/0 << /1 << /0 [", "/0 << /1 << /7 [", 1), false),
+        ];
+        for (data, reads) in cases {
+            let doc = names::numbered(read(data.as_bytes()).unwrap());
+            let copied = copied_document(&doc);
+            assert_eq!(copied.is_some(), reads, "{data}");
+            let moved = Texts::from_document(doc);
+            assert_eq!(moved, copied, "{data}");
+            let source = native_with_text("", &unsplit_document(&data));
+            assert_eq!(Texts::read(source.as_bytes()), copied);
+        }
+        let doc = names::numbered(read(full.as_bytes()).unwrap());
+        let stories = doc.get("1").unwrap().get("1").unwrap().list().as_ptr();
+        let frames = doc.get("0").unwrap().get("8").unwrap().get("0").unwrap().list().as_ptr();
+        let defaults = doc.get("1").unwrap().get("2").unwrap().get("77").unwrap().str().unwrap().as_ptr();
+        let t = Texts::from_document(doc).unwrap();
+        assert_eq!(t.stories.as_ptr(), stories);
+        assert_eq!(t.frames.as_ptr(), frames);
+        assert_eq!(t.defaults.get("77").unwrap().str().unwrap().as_ptr(), defaults);
+    }
+    #[test]
+    fn owned_parts_timing_keeps_large_document_values_equal() {
+        let large = std::env::var_os("VECTNOR_AI_CACHE_BENCH").is_some();
+        let n = if large { 2000 } else { 16 };
+        let text = "A synthetic story with enough characters to expose tree copies. ".repeat(4);
+        let specs: Vec<_> = (0..n).map(|_| (text.as_str(), 0, (8191.5, 8191.5), (0.0, 0.0), 0.0)).collect();
+        let source = crate::import::tests_native::text_document(&specs);
+        let extract = |moving: bool| {
+            let doc = names::numbered(read(source.as_bytes()).unwrap());
+            if moving { Texts::from_document(doc).unwrap() } else { copied_document(&doc).unwrap() }
+        };
+        let mut copy_ms = vec![];
+        let mut move_ms = vec![];
+        for round in 0..if large { 9 } else { 2 } {
+            let order = if round % 2 == 0 { [false, true] } else { [true, false] };
+            let mut values = vec![];
+            for moving in order {
+                let start = std::time::Instant::now();
+                let value = extract(moving);
+                let ms = start.elapsed().as_secs_f64() * 1000.0;
+                if round >= 2 {
+                    if moving { move_ms.push(ms) } else { copy_ms.push(ms) }
+                }
+                values.push(value);
+            }
+            assert_eq!(values[0], values[1]);
+            assert_eq!(values[0].stories.len(), n);
+            assert_eq!(values[0].frames.len(), n);
+        }
+        if large {
+            eprintln!(
+                "AI_PART_OWNERSHIP_BENCH stories={n} source_bytes={} copy_ms={copy_ms:?} move_ms={move_ms:?}; wall clock, alternating, two warmup pairs",
+                source.len()
+            );
         }
     }
 }

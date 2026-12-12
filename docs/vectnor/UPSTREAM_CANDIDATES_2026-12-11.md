@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Sixteen catalog scopes have since been adapted locally, leaving **246 pending**: **221 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Eighteen catalog scopes have since been adapted locally, leaving **244 pending**: **219 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **93**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **91**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -24,7 +24,7 @@ Full source/test audit: [UPSTREAM_AUDIT.md](UPSTREAM_AUDIT.md) and [pinned snaps
 
 Eight reviewed scopes: [#10152](https://github.com/storytold/vectorcraft/pull/10152), [#10206](https://github.com/storytold/vectorcraft/pull/10206), [#7735](https://github.com/storytold/vectorcraft/pull/7735), [#2182](https://github.com/storytold/vectorcraft/pull/2182), [#2948](https://github.com/storytold/vectorcraft/pull/2948), [#6500](https://github.com/storytold/vectorcraft/pull/6500), [#6928](https://github.com/storytold/vectorcraft/pull/6928), [#10962](https://github.com/storytold/vectorcraft/pull/10962).
 
-[Compatibility details, source hashes and verification](upstream-ai-indic-2026-12-11.json). The pending list below excludes them. #10152 is an open proposal adapted independently. #8262/#8379 still need the newer import/cache foundation. Named paragraph styles/source scaling followed on December 12; the joined-cluster/caret batch follows below.
+[Compatibility details, source hashes and verification](upstream-ai-indic-2026-12-11.json). The pending list below excludes them. #10152 is an open proposal adapted independently. The import cache/ownership batch followed on December 12 (below). Named paragraph styles/source scaling followed on December 12; the joined-cluster/caret batch follows below.
 
 ## Named paragraph styles/source scaling — 2026-12-12
 
@@ -42,21 +42,15 @@ Appaji Ambarisha requested implementation of the full 262-item shortlist, includ
 
 ## Embedded font preservation — 2026-12-12
 
-[#4569](https://github.com/storytold/vectorcraft/pull/4569) is adapted locally with document-owned glyph programs, source spacing, native/clipboard/placement resources, edit/undo behavior, embedding flags and missing-font reporting. All eight CI gates pass (5509 tests, 4 existing ignored). [Scope and limits](embedded-font-preservation.md), [pinned audit](upstream-embedded-fonts-2026-12-12.json). Sixteen catalog scopes are implemented; 246 remain pending. Work stays local.
+[#4569](https://github.com/storytold/vectorcraft/pull/4569) is adapted locally with document-owned glyph programs, source spacing, native/clipboard/placement resources, edit/undo behavior, embedding flags and missing-font reporting. All eight CI gates pass (5509 tests, 4 existing ignored). [Scope and limits](embedded-font-preservation.md), [pinned audit](upstream-embedded-fonts-2026-12-12.json). That batch brought the implemented count to sixteen, with 246 pending at that point. Work stays local.
+
+## AI import caching and text ownership — 2026-12-12
+
+[#8262](https://github.com/storytold/vectorcraft/pull/8262) and [#8379](https://github.com/storytold/vectorcraft/pull/8379) are adapted locally. One import owns its decoded editing data and cached text, including failed reads, across native attempts and page-assisted original-frame recovery. Stories, defaults and frames move out of the parsed tree. All eight CI gates pass (5519 tests, 4 existing ignored). [Scope and compatibility](ai-import-text-cache.md), [pinned audit](upstream-ai-import-cache-2026-12-12.json). Eighteen catalog scopes are implemented; 244 remain pending. No upload.
 
 ## Complete pending list
 
 ### AI import and editable AI export
-
-**P1 — Original text frames and non-PDF AI.** Improve original text ownership, later linked frames and native editing-data handling.
-
-Prerequisites: Preserve the local original-frame/linked-story recovery and native-first route; keep PDF artwork optional.
-
-| PR | Upstream state | Title |
-|---|---|---|
-| [#8262](https://github.com/storytold/vectorcraft/pull/8262) | Merged | .ai import: a file opened without its PDF part reads its text document once | <!-- brand-ok: upstream PR title -->
-| [#8379](https://github.com/storytold/vectorcraft/pull/8379) | Merged | PDF/.ai import: the text document reader moves its stories out instead of copying them | <!-- brand-ok: upstream PR title -->
-
 
 **P1 — AI character and paragraph fidelity.** Keep script positioning, stroked type, manual kerning, language and overprint.
 

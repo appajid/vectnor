@@ -137,16 +137,37 @@ pub fn load(name: &str, bytes: &[u8]) -> Result<Loaded> {
     load_with(name, bytes, &LoadOptions::default())
 }
 
+/// Lazily extract one editing copy per open, including a remembered absence. The context owns
+/// its decoded bytes and text cache; no cache entry can be reused for another document.
+type AiCache = Option<Option<vectnor_eps::AiLayers>>;
+
+fn ai_layers<'a>(bytes: &[u8], opts: &LoadOptions, cache: &'a mut AiCache) -> Option<&'a mut vectnor_eps::AiLayers> {
+    if cache.is_none() {
+        #[cfg(test)]
+        AI_DATA_EXTRACTS.set(AI_DATA_EXTRACTS.get() + 1);
+        *cache = Some(vectnor_pdf::illustrator_data(bytes, opts.password.as_deref()).map(|private| vectnor_eps::AiLayers::new(&private)));
+    }
+    cache.as_mut().and_then(Option::as_mut)
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(super) static AI_DATA_EXTRACTS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// A PDF-compatible `.ai` read through the editor's own copy of its art, which it carries: its
 /// layers and hidden objects as they were, and the art outside its artboard (its PDF part has
 /// only what is on the artboards), as an EPS of the editor is read. Anything else as it was.
-fn through_editing_data(bytes: &[u8], opts: &LoadOptions, doc: Document, warnings: Vec<String>) -> (Document, Vec<String>) {
+fn through_editing_data(bytes: &[u8], opts: &LoadOptions, doc: Document, warnings: Vec<String>, cache: &mut AiCache) -> (Document, Vec<String>) {
     if opts.pages.is_some() || !opts.layers || !opts.editing_data {
         return (doc, warnings);
     }
-    let Some(private) = vectnor_pdf::illustrator_data(bytes, opts.password.as_deref()) else { return (doc, warnings) };
+    if ai_layers(bytes, opts, cache).is_none() {
+        return (doc, warnings);
+    }
+    let Some(layers) = cache.take().flatten() else { return (doc, warnings) };
     let outlined = opts.text_as == vectnor_pdf::TextAs::Outlines;
-    let (doc, mut warnings) = vectnor_eps::layered_ai(&private, doc, warnings, outlined);
+    let (doc, mut warnings) = layers.layered(doc, warnings, outlined);
     // The note that the art outside the artboard is lost is the reason the layers weren't read.
     if warnings.iter().any(|w| w.starts_with("the file's layers weren't read from its editing data")) {
         return (doc, warnings);
@@ -158,15 +179,12 @@ fn through_editing_data(bytes: &[u8], opts: &LoadOptions, doc: Document, warning
 /// A `.ai` saved without PDF compatibility (its PDF part is a placeholder page) from the editor's
 /// own copy of its art alone: `None` when the file has none (or pages are picked, or layers or the
 /// editing data are off), an error when it can't be read.
-fn from_editing_data_alone(bytes: &[u8], opts: &LoadOptions) -> Option<Result<(Document, Vec<String>)>> {
+fn from_editing_data_alone(bytes: &[u8], opts: &LoadOptions, cache: &mut AiCache) -> Option<Result<(Document, Vec<String>)>> {
     if opts.pages.is_some() || !opts.layers || !opts.editing_data {
         return None;
     }
-    let private = vectnor_pdf::illustrator_data(bytes, opts.password.as_deref())?;
-    Some(
-        vectnor_eps::ai_alone(&private)
-            .map_err(|why| err(format!("this file was saved without PDF compatibility, and its editing data can't be read ({why})"))),
-    )
+    let layers = ai_layers(bytes, opts, cache)?;
+    Some(layers.alone().map_err(|why| err(format!("this file was saved without PDF compatibility, and its editing data can't be read ({why})"))))
 }
 
 /// Is `e` the error of a file whose pages are only a placeholder
@@ -215,11 +233,11 @@ pub(crate) fn page_or_editing_data(
 /// import needs none of it. If the reader reports missing art or text, retain the page-assisted
 /// importer below so those objects can still be recovered, with its existing loss warnings.
 /// Explicit PDF page/crop/outline options keep their meaning.
-fn complete_ai_document(bytes: &[u8], opts: &LoadOptions) -> Option<(Document, Vec<String>)> {
+fn complete_ai_document(bytes: &[u8], opts: &LoadOptions, cache: &mut AiCache) -> Option<(Document, Vec<String>)> {
     if opts.crop != vectnor_pdf::CropTo::default() || opts.text_as != vectnor_pdf::TextAs::Text {
         return None;
     }
-    let (doc, warnings) = from_editing_data_alone(bytes, opts)?.ok()?;
+    let (doc, warnings) = from_editing_data_alone(bytes, opts, cache)?.ok()?;
     (!warnings.iter().any(|w| vectnor_eps::is_loss(w))).then_some((doc, warnings))
 }
 
@@ -262,17 +280,18 @@ pub fn load_with(name: &str, bytes: &[u8], opts: &LoadOptions) -> Result<Loaded>
                 .flatten()
                 .map(|e| (e.intact, move || Some(e.data)));
             restore_or_import(editing, || {
+                let mut ai_cache = None;
                 if matches!(format.id, "ai" | "ait")
-                    && let Some(document) = complete_ai_document(bytes, opts)
+                    && let Some(document) = complete_ai_document(bytes, opts, &mut ai_cache)
                 {
                     return Ok(document);
                 }
                 match super::pdfimport::import(bytes, opts) {
-                    Ok((doc, warnings)) => Ok(through_editing_data(bytes, opts, doc, warnings)),
+                    Ok((doc, warnings)) => Ok(through_editing_data(bytes, opts, doc, warnings, &mut ai_cache)),
                     // Saved without its PDF part: the editing copy is all the file has.
                     Err(e) if is_placeholder(&e) => {
                         let whole = LoadOptions { pages: None, ..opts.clone() };
-                        from_editing_data_alone(bytes, if every_page(bytes, opts) { &whole } else { opts }).unwrap_or(Err(e))
+                        from_editing_data_alone(bytes, if every_page(bytes, opts) { &whole } else { opts }, &mut ai_cache).unwrap_or(Err(e))
                     }
                     Err(e) => Err(e),
                 }

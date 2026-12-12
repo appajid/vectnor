@@ -1,34 +1,23 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 246,
+  "pending_count": 244,
   "priority_counts": {
-    "P1": 93,
+    "P1": 91,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 221,
+    "merged": 219,
     "open": 25
   },
-  "candidate_status": "Remaining candidates are metadata-based suitability; sixteen catalog scopes have source-verified local adaptations.",
+  "candidate_status": "Remaining candidates are metadata-based suitability; eighteen catalog scopes have source-verified local adaptations.",
   "already_adapted_this_round": [
     11450,
     11584,
     11681
   ],
   "groups": [
-    {
-      "area": "AI import and editable AI export",
-      "priority": "P1",
-      "label": "Original text frames and non-PDF AI",
-      "numbers": [
-        8262,
-        8379
-      ],
-      "why": "Improve original text ownership, later linked frames and native editing-data handling.",
-      "needs": "Preserve the local original-frame/linked-story recovery and native-first route; keep PDF artwork optional."
-    },
     {
       "area": "AI import and editable AI export",
       "priority": "P1",
@@ -807,7 +796,7 @@
       "chain": "Original text frames and non-PDF AI",
       "benefit": "Improve original text ownership, later linked frames and native editing-data handling.",
       "prerequisites": "Preserve the local original-frame/linked-story recovery and native-first route; keep PDF artwork optional.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M0.ai-import-text-cache; source audit upstream-ai-import-cache-2026-12-12.json"
     },
     {
       "number": 8379,
@@ -821,7 +810,7 @@
       "chain": "Original text frames and non-PDF AI",
       "benefit": "Improve original text ownership, later linked frames and native editing-data handling.",
       "prerequisites": "Preserve the local original-frame/linked-story recovery and native-first route; keep PDF artwork optional.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M0.ai-import-text-cache; source audit upstream-ai-import-cache-2026-12-12.json"
     },
     {
       "number": 10327,
@@ -4441,6 +4430,14 @@
         4569
       ],
       "audit": "upstream-embedded-fonts-2026-12-12.json"
+    },
+    {
+      "task": "M0.ai-import-text-cache",
+      "numbers": [
+        8262,
+        8379
+      ],
+      "audit": "upstream-ai-import-cache-2026-12-12.json"
     }
   ],
   "last_implementation_date": "2026-12-12"

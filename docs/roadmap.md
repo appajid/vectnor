@@ -1,6 +1,6 @@
 # Roadmap: milestones and what's next
 
-> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (embedded font preservation; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (AI text caching and ownership; scores unchanged) · **Target:** public documentation and owner requirements
 
 Forward-looking plan. Where Vectnor stands is in [`ROADMAP.md`](../ROADMAP.md) and
 [target-app-parity.md](target-app-parity.md); the ranked work list is [gaps.md](gaps.md). Hours are Opus 5.5
@@ -83,6 +83,7 @@ After placed documents (File › Place of a `.vcnr` file, linked), M4.14–M4.98
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-12 | minor | #8262/#8379 reuse AI text reads and move parsed text parts; behavior and scores unchanged. |
 | 2026-12-12 | minor | #4569 embedded font preservation: document-owned resources, native/clipboard lifecycle, edit/undo and export flags. Scores unchanged. |
 | 2026-12-12 | minor | Indic PDF mapped-text appearance check and zero-advance marks; retained glyphs preserve full stroke/transparency/mask state. Native AI frames remain independent; estimates unchanged. [Evidence](vectnor/pdf-indic-fidelity.md). |
 | 2026-12-11 | minor | M0.upstream-december-correctness: three reviewed upstream scopes for AI paragraph inheritance, EPS zero-opacity output and Blend command availability. Local only; scores and version unchanged. [Audit](vectnor/UPSTREAM_AUDIT.md). |
@@ -132,3 +133,8 @@ Locally adapted upstream #6906/#6957: horizontal zero-advance marks stay with th
 ## Embedded font preservation — 2026-12-12
 
 Locally adapted upstream #4569: embedded glyph programs preserve editable imported text when its font is unavailable. Native save/reopen, clipboard and placement retain document-owned resources; text edits use a substitute and undo restores the original appearance. Runtime IDs stay private, source positions and embedding flags are retained, and malformed or ambiguous sources remain conservative. Native AI recovery stays independent. Scores and hour estimates are unchanged. [Scope and limits](vectnor/embedded-font-preservation.md).
+
+
+## AI text caching and ownership — 2026-12-12
+
+Locally adapted #8262/#8379: an import-scoped editing-data context reuses decoded bytes and text across native attempts and page/frame recovery, including failed reads. Stories, defaults and frames move out of the parsed tree. Document semantics, warnings, original frames, named styles and embedded-font handling remain unchanged. Scores and hour estimates are unchanged. [Scope](vectnor/ai-import-text-cache.md).

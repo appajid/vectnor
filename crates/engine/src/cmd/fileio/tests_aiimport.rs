@@ -468,3 +468,20 @@ fn imported_paragraph_styles_apply_redefine_undo_and_roundtrip_at_source_scale()
         assert_eq!(reopened.doc().unwrap().doc.node(id), expected.node(id));
     }
 }
+
+#[test]
+fn ai_editing_copy_is_extracted_once_across_native_and_page_fallback() {
+    let native = ai::ai(&compressed(&ai::sample_data()), ai::page_pdf());
+    let art = ai::editing_data(200.0, 100.0, &ai::layer("Unsupported", "/SymbolInstance : (Unknown) /SymbolRef , ;"));
+    let fallback = ai::ai(&compressed(art.as_bytes()), "0 g 0 0 10 10 re f");
+    let plain = vectnor_testkit::pdf::pdf(&[vectnor_testkit::pdf::PdfPage::new(200.0, 100.0, "0 g 0 0 10 10 re f")], None);
+    for source in [&native, &fallback, &plain] {
+        super::load::AI_DATA_EXTRACTS.set(0);
+        let opened = load("cache.ai", source).unwrap();
+        assert_eq!(super::load::AI_DATA_EXTRACTS.get(), 1);
+        assert_eq!(opened.doc.artboards.len(), 1);
+    }
+    super::load::AI_DATA_EXTRACTS.set(0);
+    load_with("disabled.ai", &fallback, &LoadOptions { editing_data: false, ..Default::default() }).unwrap();
+    assert_eq!(super::load::AI_DATA_EXTRACTS.get(), 0);
+}
