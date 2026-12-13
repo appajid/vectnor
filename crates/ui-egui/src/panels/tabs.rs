@@ -36,15 +36,17 @@ fn current(app: &VectnorApp) -> Option<(Node, Vec<TabStop>, f64)> {
     let editing = super::character::text_editing(app);
     let n = match editing {
         Some((id, _, _)) => app.session.active()?.doc.node(id)?.clone(),
-        None => first_selected(app)?,
+        None => first_selected(app).filter(|n| matches!(n.kind, NodeKind::Text(_))).or_else(|| {
+            let ids = super::character::selected_stories(app);
+            app.session.active()?.doc.node(*ids.first()?).cloned()
+        })?,
     };
     let NodeKind::Text(t) = &n.kind else { return None };
-    let para = editing.map_or(0, |(_, a, _)| t.paragraphs_in(a, a).start);
     let span = match &t.kind {
         TextKind::Area { frame } => frame.bounds().map_or(360.0, |b| b.width()),
         _ => 360.0,
     };
-    let tabs = t.para_at(para).tabs.clone();
+    let tabs = super::paragraph::shared(app, |p| p.tabs.clone()).unwrap_or_default();
     Some((n, tabs, span.max(72.0)))
 }
 
@@ -85,12 +87,14 @@ fn stops_json(stops: &[TabStop]) -> Value {
     )
 }
 
-fn apply(app: &mut VectnorApp, stops: &[TabStop]) {
+pub(super) fn apply(app: &mut VectnorApp, stops: &[TabStop]) {
     if let Some((id, a, b)) = super::character::text_editing(app) {
         super::character::end_typing(app);
         app.run("text.tabs.set", json!({"stops": stops_json(stops), "ids": [id.0], "start": a, "end": b})).ok();
     } else {
-        app.run("text.tabs.set", json!({"stops": stops_json(stops)})).ok();
+        let mut p = json!({"stops": stops_json(stops)});
+        super::character::target_selected_stories(app, &mut p);
+        app.run("text.tabs.set", p).ok();
     }
 }
 
@@ -250,8 +254,8 @@ pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
         return;
     };
     let sel: usize = pstate(ui.ctx(), "tabs-sel");
-    if menu_item(ui, tl!("Clear All Tabs"), false, !stops.is_empty()) {
-        apply(app, &[]);
+    if menu_item(ui, tl!("Clear All Tabs"), super::paragraph::any_tabs(app), false) {
+        super::paragraph::run_on_paragraphs(app, "text.tabs.clear", json!({})).ok();
     }
     if menu_item(ui, tl!("Delete Tab"), false, sel < stops.len()) {
         stops.remove(sel);

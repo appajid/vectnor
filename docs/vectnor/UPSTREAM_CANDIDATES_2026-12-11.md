@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Nineteen catalog scopes have since been adapted locally, leaving **243 pending**: **218 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Twenty catalog scopes have since been adapted locally, leaving **242 pending**: **217 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **90**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **89**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -50,7 +50,11 @@ Appaji Ambarisha requested implementation of the full 262-item shortlist, includ
 
 ## Vertical text controls and horizontal ligatures — 2026-12-13
 
-[#6480](https://github.com/storytold/vectorcraft/pull/6480) is adapted locally with manual Tate-chu-yoko blocks and offsets, upright Roman point/area text, cluster placement, command validation, named-style resets and native persistence. Horizontal ligatures ignore vertical-only settings; line breakers retain manual blocks. [Scope and limits](vertical-text-controls.md), [pinned audit](upstream-vertical-controls-2026-12-13.json). All eight CI gates pass (5535 tests, 4 existing ignored), native/web builds, native UI/roundtrip and exact supplied-AI comparisons pass. Nineteen catalog scopes are implemented; 243 remain pending. No upload.
+[#6480](https://github.com/storytold/vectorcraft/pull/6480) is adapted locally with manual Tate-chu-yoko blocks and offsets, upright Roman point/area text, cluster placement, command validation, named-style resets and native persistence. Horizontal ligatures ignore vertical-only settings; line breakers retain manual blocks. [Scope and limits](vertical-text-controls.md), [pinned audit](upstream-vertical-controls-2026-12-13.json). All eight CI gates pass (5535 tests, 4 existing ignored), native/web builds, native UI/roundtrip and exact supplied-AI comparisons pass. That batch brought the implemented count to nineteen, with 243 pending at that point. No upload.
+
+## Selected-story panel formatting — 2026-12-13
+
+[#7385](https://github.com/storytold/vectorcraft/pull/7385) is adapted to the current text-thread model. Character, Paragraph, font preview/choice and Tabs edits cover selected stories, including hidden/locked frames; fields read mixed values, resets use one undo step, and explicit command targets/Type ranges retain their existing scope. [Scope and limits](story-wide-formatting.md), [pinned audit](upstream-story-format-2026-12-13.json). All eight CI gates, native/web builds, native panels/undo/reopen and exact supplied-AI comparisons pass. Twenty catalog scopes are implemented; 242 remain pending. No upload.
 
 ## Complete pending list
 
@@ -195,7 +199,6 @@ Prerequisites: Use the local story/range API; verify existing story-wide behavio
 
 | PR | Upstream state | Title |
 |---|---|---|
-| [#7385](https://github.com/storytold/vectorcraft/pull/7385) | Merged | Type: Character and Paragraph panel changes apply to every frame of a selected story | <!-- brand-ok: upstream PR title -->
 | [#7419](https://github.com/storytold/vectorcraft/pull/7419) | Merged | Type: Justification, OpenType, text styles and Convert to Text change every frame of a selected story | <!-- brand-ok: upstream PR title -->
 | [#11599](https://github.com/storytold/vectorcraft/pull/11599) | Merged | Type: a font preview over a threaded frame's end edits the whole selected range | <!-- brand-ok: upstream PR title -->
 | [#7127](https://github.com/storytold/vectorcraft/pull/7127) | Merged | Type: a threaded frame's empty last paragraph keeps a format given to it | <!-- brand-ok: upstream PR title -->

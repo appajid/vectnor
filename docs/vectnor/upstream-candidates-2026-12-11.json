@@ -1,17 +1,17 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 243,
+  "pending_count": 242,
   "priority_counts": {
-    "P1": 90,
+    "P1": 89,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 218,
+    "merged": 217,
     "open": 25
   },
-  "candidate_status": "Remaining candidates are metadata-based suitability; nineteen catalog scopes have source-verified local adaptations.",
+  "candidate_status": "Remaining candidates are metadata-based suitability; twenty catalog scopes have source-verified local adaptations.",
   "already_adapted_this_round": [
     11450,
     11584,
@@ -175,7 +175,6 @@
       "priority": "P1",
       "label": "Story-wide text formatting",
       "numbers": [
-        7385,
         7419,
         11599,
         7127,
@@ -1724,7 +1723,7 @@
       "chain": "Story-wide text formatting",
       "benefit": "Apply formatting, previews and selection across linked frames without losing empty paragraphs.",
       "prerequisites": "Use the local story/range API; verify existing story-wide behavior before changing it.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M0.story-wide-formatting; source audit upstream-story-format-2026-12-13.json"
     },
     {
       "number": 7419,
@@ -4435,6 +4434,13 @@
         6480
       ],
       "audit": "upstream-vertical-controls-2026-12-13.json"
+    },
+    {
+      "task": "M0.story-wide-formatting",
+      "numbers": [
+        7385
+      ],
+      "audit": "upstream-story-format-2026-12-13.json"
     }
   ],
   "last_implementation_date": "2026-12-13"

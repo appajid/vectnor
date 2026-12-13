@@ -1,6 +1,6 @@
 # Type parity
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (vertical text controls and #6480; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (story-wide panel formatting #7385; scores unchanged) · **Target:** public documentation and owner requirements
 
 Type is Illustrator's largest single area by use (weight 13 of 105 across "Type core" and "Type advanced" in
 [target-app-parity.md](target-app-parity.md)). This checklist lists the features one by one. Status is from the
@@ -79,10 +79,17 @@ stories reflow, retaining all text and original frame dimensions. Fitting/hidden
 and native payload restores avoid spurious notes; bounded checks report incomplete review.
 [Evidence](vectnor/AI_IMPORT.md#general-ai-overflow-reporting--2026-10-25). Scores unchanged.
 
+## Story formatting
+
+| Behaviour | Status | Evidence |
+|---|---|---|
+| Selected linked-story Character/Paragraph/font/Tabs edits and mixed reads | implemented locally | #7385; [scope](vectnor/story-wide-formatting.md); Type range/explicit engine targets preserved |
+
 ## Revision history
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-13 | minor | #7385: linked-story Character, Paragraph, font and Tabs scope, mixed reads and grouped reset undo; scores unchanged. |
 | 2026-12-13 | minor | #6480 plus vertical character controls, manual blocks and upright cluster layout; scores unchanged. |
 | 2026-12-12 | minor | #8262/#8379 reuse AI text reads and move parsed text parts; behavior and scores unchanged. |
 | 2026-12-12 | minor | #4569 embedded font preservation: document-owned resources, native/clipboard lifecycle, edit/undo and export flags. Scores unchanged. |
@@ -130,3 +137,7 @@ Locally adapted #8262/#8379: an import-scoped editing-data context reuses decode
 ## Vertical text controls — 2026-12-13
 
 Locally adapted #6480 with its prerequisites: default-omitted vertical character controls, manual Tate-chu-yoko blocks and offsets, upright Roman alignment, combining-cluster placement and English Character menu actions through existing text commands. Horizontal ligatures retain vertical-only settings without splitting. Native persistence and named-style resets include the controls. Existing path-type, ruby and proportional-metrics limits remain separate. Scores and hour estimates are unchanged. [Scope and verification](vectnor/vertical-text-controls.md).
+
+## Story-wide panel formatting — 2026-12-13
+
+Selection-tool Character, Paragraph, font and Tabs changes reach every linked frame, with mixed-value reads, preview/cancel and one-step reset undo. Explicit command targets and Type-tool ranges retain their existing scope. This is Vectnor’s documented story-formatting rule; broader type gaps, scores and hours remain unchanged. [Scope and verification](vectnor/story-wide-formatting.md).

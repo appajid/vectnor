@@ -710,7 +710,10 @@ fn font_command(app: &VectnorApp, family: &str, style: Option<&str>) -> (&'stati
             }
             ("text.setRangeStyle", p)
         }
-        None => ("text.setStyle", p),
+        None => {
+            crate::panels::character::target_selected_stories(app, &mut p);
+            ("text.setStyle", p)
+        }
     }
 }
 

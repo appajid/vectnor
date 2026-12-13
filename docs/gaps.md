@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (vertical text controls and #6480; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (story-wide panel formatting #7385; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -120,6 +120,8 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 - **Estimate:** 8–15 h.
 
 ## G4 Advanced type
+
+- **Completed locally (2026-12-13):** Character, Paragraph, font and Tabs controls apply across selected linked stories, including hidden/locked frames, with mixed-value reads and one-step reset undo. Type ranges remain scoped. [Evidence](vectnor/story-wide-formatting.md).
 
 - **Completed locally (2026-10-22):** Ordered Bengali Backspace/text and editing-key/IME input, AltGr command suppression, deterministic half-form eligibility and longer-thread release are regression covered. Comprehensive Indic IME/export fidelity remains unassessed. [Audit](vectnor/UPSTREAM_AUDIT.md).
 
@@ -243,6 +245,7 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-13 | minor | #7385: linked-story Character, Paragraph, font and Tabs scope, mixed reads and grouped reset undo; scores unchanged. |
 | 2026-12-13 | minor | #6480 plus vertical character controls, manual blocks and upright cluster layout; scores unchanged. |
 | 2026-12-12 | minor | #8262/#8379 reuse AI text reads and move parsed text parts; behavior and scores unchanged. |
 | 2026-12-12 | minor | #4569 embedded font preservation: document-owned resources, native/clipboard lifecycle, edit/undo and export flags. Scores unchanged. |
@@ -299,3 +302,7 @@ Locally adapted #8262/#8379: an import-scoped editing-data context reuses decode
 ## Vertical text controls — 2026-12-13
 
 Locally adapted #6480 with its prerequisites: default-omitted vertical character controls, manual Tate-chu-yoko blocks and offsets, upright Roman alignment, combining-cluster placement and English Character menu actions through existing text commands. Horizontal ligatures retain vertical-only settings without splitting. Native persistence and named-style resets include the controls. Existing path-type, ruby and proportional-metrics limits remain separate. Scores and hour estimates are unchanged. [Scope and verification](vectnor/vertical-text-controls.md).
+
+## Story-wide panel formatting — 2026-12-13
+
+Selection-tool Character, Paragraph, font and Tabs changes reach every linked frame, with mixed-value reads, preview/cancel and one-step reset undo. Explicit command targets and Type-tool ranges retain their existing scope. This is Vectnor’s documented story-formatting rule; broader type gaps, scores and hours remain unchanged. [Scope and verification](vectnor/story-wide-formatting.md).
