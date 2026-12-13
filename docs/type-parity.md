@@ -1,6 +1,6 @@
 # Type parity
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (linked-frame paragraph boundaries #7127; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (font sample placement #11674; scores unchanged) · **Target:** public documentation and owner requirements
 
 Type is Illustrator's largest single area by use (weight 13 of 105 across "Type core" and "Type advanced" in
 [target-app-parity.md](target-app-parity.md)). This checklist lists the features one by one. Status is from the
@@ -85,10 +85,17 @@ and native payload restores avoid spurious notes; bounded checks report incomple
 |---|---|---|
 | Selected linked-story Character/Paragraph/font/Tabs edits and mixed reads | implemented locally | #7385; [scope](vectnor/story-wide-formatting.md); Type range/explicit engine targets preserved |
 
+## Font previews
+
+| Behaviour | Status | Evidence |
+|---|---|---|
+| Font sample centering and clipping with unusual vertical metrics | implemented locally | #11674; [scope](vectnor/font-sample-rows.md). |
+
 ## Revision history
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-13 | minor | #11674: visible font-sample ink centers in its row; clipping preserves scale. Scores unchanged. |
 | 2026-12-13 | minor | #7127: edited final insertion paragraphs retain formatting across linked-frame reflow; scores unchanged. |
 | 2026-12-13 | minor | #7385: linked-story Character, Paragraph, font and Tabs scope, mixed reads and grouped reset undo; scores unchanged. |
 | 2026-12-13 | minor | #6480 plus vertical character controls, manual blocks and upright cluster layout; scores unchanged. |
@@ -146,3 +153,7 @@ Selection-tool Character, Paragraph, font and Tabs changes reach every linked fr
 ## Linked-frame paragraph boundaries — 2026-12-13
 
 Formats applied to a frame’s empty final paragraph survive reflow into empty or occupied successor frames; later explicit edits retain precedence. Complete paragraph attributes, Indic source bytes, frame geometry and undo/redo are covered. This adapts #7127 to existing area-text threads; newer list/path-thread foundations remain separate. Scores and hours are unchanged. [Scope and verification](vectnor/thread-boundary-formatting.md).
+
+## Font sample placement — 2026-12-13
+
+Font samples center their visible glyph ink within menu rows, including faces with unusual vertical metrics. Row clipping preserves texture scale, and blank samples retain line-box placement. Adapted #11674 to the current bitmap preview renderer; no document typography or score/hour changes. [Scope and verification](vectnor/font-sample-rows.md).

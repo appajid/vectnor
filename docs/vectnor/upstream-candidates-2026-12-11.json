@@ -1,17 +1,17 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 241,
+  "pending_count": 240,
   "priority_counts": {
-    "P1": 88,
+    "P1": 87,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 216,
+    "merged": 215,
     "open": 25
   },
-  "candidate_status": "Remaining candidates are metadata-based suitability; twenty-one catalog scopes have source-verified local adaptations.",
+  "candidate_status": "Remaining candidates are metadata-based suitability; twenty-two catalog scopes have source-verified local adaptations.",
   "already_adapted_this_round": [
     11450,
     11584,
@@ -232,7 +232,6 @@
       "numbers": [
         11525,
         11550,
-        11674,
         9302,
         11535,
         9950
@@ -2044,7 +2043,7 @@
       "chain": "Font discovery, refresh and preview",
       "benefit": "Reload modified fonts, show available families, align previews and find packaged fonts.",
       "prerequisites": "Fit the older bitmap sample renderer/font catalog; no new bundled font files. #9950 carries #9243.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M0.font-sample-rows; source audit upstream-font-sample-rows-2026-12-13.json"
     },
     {
       "number": 9302,
@@ -4447,6 +4446,13 @@
         7127
       ],
       "audit": "upstream-thread-boundaries-2026-12-13.json"
+    },
+    {
+      "task": "M0.font-sample-rows",
+      "numbers": [
+        11674
+      ],
+      "audit": "upstream-font-sample-rows-2026-12-13.json"
     }
   ],
   "last_implementation_date": "2026-12-13"

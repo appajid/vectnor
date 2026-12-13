@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Twenty-one catalog scopes have since been adapted locally, leaving **241 pending**: **216 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Twenty-two catalog scopes have since been adapted locally, leaving **240 pending**: **215 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **88**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **87**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -58,7 +58,11 @@ Appaji Ambarisha requested implementation of the full 262-item shortlist, includ
 
 ## Empty final-paragraph formatting — 2026-12-13
 
-[#7127](https://github.com/storytold/vectorcraft/pull/7127) preserves paragraph formatting at linked-frame boundaries, including empty successors, competing edits, World-Ready composition, direction, spacing, tabs and no-op/undo behavior. Adapted to current area-text threads; newer path-thread/list systems remain separate. [Scope and limits](thread-boundary-formatting.md), [pinned audit](upstream-thread-boundaries-2026-12-13.json). All eight CI gates, native/web builds, native caret/panel/reopen and exact supplied-AI comparisons pass. Twenty-one catalog scopes are adapted; 241 remain pending. No upload.
+[#7127](https://github.com/storytold/vectorcraft/pull/7127) preserves paragraph formatting at linked-frame boundaries, including empty successors, competing edits, World-Ready composition, direction, spacing, tabs and no-op/undo behavior. Adapted to current area-text threads; newer path-thread/list systems remain separate. [Scope and limits](thread-boundary-formatting.md), [pinned audit](upstream-thread-boundaries-2026-12-13.json). All eight CI gates, native/web builds, native caret/panel/reopen and exact supplied-AI comparisons pass. That batch brought the adapted count to twenty-one, with 241 pending at that point. No upload.
+
+## Font sample placement — 2026-12-13
+
+[#11674](https://github.com/storytold/vectorcraft/pull/11674) centers the visible ink of font samples within their rows, including unusual ascender/descender metrics. Current bitmap previews clip at native scale without squashing; their existing font-size and coverage policies remain. Newer upstream Retype/Craft UI systems remain separate. [Scope and limits](font-sample-rows.md), [pinned audit](upstream-font-sample-rows-2026-12-13.json). All eight CI gates, native/web builds, native filtered-menu/cancel/reopen checks and exact supplied-AI comparisons pass. Twenty-two catalog scopes are adapted; 240 remain pending. No upload.
 
 ## Complete pending list
 
@@ -252,7 +256,6 @@ Prerequisites: Fit the older bitmap sample renderer/font catalog; no new bundled
 |---|---|---|
 | [#11525](https://github.com/storytold/vectorcraft/pull/11525) | Merged | Type: a font file saved again under the same name loads its new version | <!-- brand-ok: upstream PR title -->
 | [#11550](https://github.com/storytold/vectorcraft/pull/11550) | Merged | Type: font menus leave out the fonts macOS does not list as available | <!-- brand-ok: upstream PR title -->
-| [#11674](https://github.com/storytold/vectorcraft/pull/11674) | Merged | Type: font samples sit in the middle of their rows | <!-- brand-ok: upstream PR title -->
 | [#9302](https://github.com/storytold/vectorcraft/pull/9302) | Merged | Missing Fonts: offer the Fonts folder beside the file a document was read from (#9298) | <!-- brand-ok: upstream PR title -->
 | [#11535](https://github.com/storytold/vectorcraft/pull/11535) | Merged | Missing Fonts: offer the package folder beside imported files | <!-- brand-ok: upstream PR title -->
 | [#9950](https://github.com/storytold/vectorcraft/pull/9950) | Merged | Missing Fonts: a folder search finds the file of a PostScript name split into family and style (carries #9243) | <!-- brand-ok: upstream PR title -->
