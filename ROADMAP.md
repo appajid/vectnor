@@ -2,7 +2,7 @@
 
 **Stage: alpha** · next: beta, ~13 points (ready for real work ~62% → ~75%, and reliable `.ai` exchange) and ~170–270 h away
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (import source font folder #9302; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (grouped AI compound clipping #8129; scores unchanged) · **Target:** public documentation and owner requirements
 
 Vectnor is a clean-room, open-source, pure-Rust reimplementation of the Adobe Illustrator workflow. It runs
 on macOS, Windows, Linux, FreeBSD and the web (WASM), and agents can drive all of it over MCP, the CLI and a JSON
@@ -147,6 +147,7 @@ The full pre-standard record of what landed is kept in [docs/roadmap.md](docs/ro
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-13 | minor | #8129: clipping paths grouped inside compounds become editable mask subpaths; scores unchanged. |
 | 2026-12-13 | minor | #9302: imported documents offer their source Fonts folder; read roots and saved paths respected. Scores unchanged. |
 | 2026-12-13 | minor | #11674: visible font-sample ink centers in its row; clipping preserves scale. Scores unchanged. |
 | 2026-12-13 | minor | #7127: edited final insertion paragraphs retain formatting across linked-frame reflow; scores unchanged. |
@@ -216,3 +217,7 @@ Font samples center their visible glyph ink within menu rows, including faces wi
 ## Import source font folder — 2026-12-13
 
 Imported documents with no save path offer the adjacent `Fonts` folder from their source location. Saved-document paths take precedence; existing search exclusions and automation read roots still govern the offer. Source tracking covers lossless templates and survives replacement and recovery using existing session metadata. No font is loaded or installed by offering the folder. Scores and hours are unchanged. [Scope and verification](docs/vectnor/source-font-folder.md).
+
+## Grouped compound clipping paths — 2026-12-13
+
+Clipping paths held in ordinary groups inside an AI compound path become that compound’s editable subpaths. Nested ordinary groups preserve the clipping indexes, so art is clipped with the compound’s fill rule instead of painting outside the mask. Current painted-clip compatibility checks and groups outside compounds retain their existing behavior. Scores and hours are unchanged. [Scope and verification](docs/vectnor/grouped-compound-clips.md).

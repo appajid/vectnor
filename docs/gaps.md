@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (import source font folder #9302; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (grouped AI compound clipping #8129; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -62,6 +62,8 @@ from G14 and the budget run of G15: **~170–270 h** one agent, ~50–80 h wall 
 - **Estimate:** 60–90 h; splits well by tool across agents.
 
 ## G9 Illustrator `.ai` and EPS files from real users
+
+- **Completed locally (2026-12-13):** #8129 keeps grouped clipping paths as subpaths of their compound mask; original synthetic mask geometry/render/native reopen and supplied-AI checks recorded. [Evidence](vectnor/grouped-compound-clips.md).
 
 - **Completed locally (2026-12-13):** Missing Fonts offers the package Fonts folder for an unsaved import, with source tracking, saved-path precedence and read/search rules (#9302). [Evidence](vectnor/source-font-folder.md).
 
@@ -251,6 +253,7 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-13 | minor | #8129: clipping paths grouped inside compounds become editable mask subpaths; scores unchanged. |
 | 2026-12-13 | minor | #9302: imported documents offer their source Fonts folder; read roots and saved paths respected. Scores unchanged. |
 | 2026-12-13 | minor | #11674: visible font-sample ink centers in its row; clipping preserves scale. Scores unchanged. |
 | 2026-12-13 | minor | #7127: edited final insertion paragraphs retain formatting across linked-frame reflow; scores unchanged. |
@@ -327,3 +330,7 @@ Font samples center their visible glyph ink within menu rows, including faces wi
 ## Import source font folder — 2026-12-13
 
 Imported documents with no save path offer the adjacent `Fonts` folder from their source location. Saved-document paths take precedence; existing search exclusions and automation read roots still govern the offer. Source tracking covers lossless templates and survives replacement and recovery using existing session metadata. No font is loaded or installed by offering the folder. Scores and hours are unchanged. [Scope and verification](vectnor/source-font-folder.md).
+
+## Grouped compound clipping paths — 2026-12-13
+
+Clipping paths held in ordinary groups inside an AI compound path become that compound’s editable subpaths. Nested ordinary groups preserve the clipping indexes, so art is clipped with the compound’s fill rule instead of painting outside the mask. Current painted-clip compatibility checks and groups outside compounds retain their existing behavior. Scores and hours are unchanged. [Scope and verification](vectnor/grouped-compound-clips.md).

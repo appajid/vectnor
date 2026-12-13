@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Twenty-three catalog scopes have since been adapted locally, leaving **239 pending**: **214 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Twenty-four catalog scopes have since been adapted locally, leaving **238 pending**: **213 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **86**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **85**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -66,7 +66,11 @@ Appaji Ambarisha requested implementation of the full 262-item shortlist, includ
 
 ## Fonts beside an imported document — 2026-12-13
 
-[#9302](https://github.com/storytold/vectorcraft/pull/9302) offers the adjacent Fonts folder before an imported document has a save path. Adapted to existing import-source/session/recovery tracking, including lossless templates. Saved paths take precedence; read roots and search exclusions are retained. The existing button starts a manual search. [Scope and limits](source-font-folder.md), [pinned audit](upstream-source-font-folder-2026-12-13.json). All eight CI gates, native/web builds, native dialog/search/reopen and exact supplied-AI comparisons pass. Twenty-three catalog scopes are adapted; 239 remain pending. No upload.
+[#9302](https://github.com/storytold/vectorcraft/pull/9302) offers the adjacent Fonts folder before an imported document has a save path. Adapted to existing import-source/session/recovery tracking, including lossless templates. Saved paths take precedence; read roots and search exclusions are retained. The existing button starts a manual search. [Scope and limits](source-font-folder.md), [pinned audit](upstream-source-font-folder-2026-12-13.json). All eight CI gates, native/web builds, native dialog/search/reopen and exact supplied-AI comparisons pass. That batch brought the adapted count to twenty-three, with 239 pending at that point. No upload.
+
+## Grouped compound clipping paths — 2026-12-13
+
+[#8129](https://github.com/storytold/vectorcraft/pull/8129) keeps clipping paths in ordinary groups as the subpaths of their surrounding compound mask. Adapted to the current monolithic reader; fill rules, paint compatibility and standalone-group behavior retained. [Scope and limits](grouped-compound-clips.md), [pinned audit](upstream-grouped-compound-clips-2026-12-13.json). All eight CI gates, native/web builds, grouped/ungrouped pixel comparisons, native subpath edit/undo/reopen and exact supplied-AI checks pass. Twenty-four catalog scopes are adapted; 238 remain pending. No upload.
 
 ## Complete pending list
 
@@ -99,7 +103,6 @@ Prerequisites: Port the geometry/comparison chain conservatively; retain origina
 |---|---|---|
 | [#11533](https://github.com/storytold/vectorcraft/pull/11533) | Merged | AI import: keep editing data with a Bounding Box crop | <!-- brand-ok: upstream PR title -->
 | [#11537](https://github.com/storytold/vectorcraft/pull/11537) | Open proposal | .ai import: recover deep plain clipping masks with checked geometry | <!-- brand-ok: upstream PR title -->
-| [#8129](https://github.com/storytold/vectorcraft/pull/8129) | Merged | .ai import: clipping paths grouped in a compound path are its subpaths | <!-- brand-ok: upstream PR title -->
 | [#8107](https://github.com/storytold/vectorcraft/pull/8107) | Merged | .ai import: type that ends a clipping group without a clipping path clips it | <!-- brand-ok: upstream PR title -->
 | [#5990](https://github.com/storytold/vectorcraft/pull/5990) | Merged | .ai import: opacity mask art of one object opens as that object | <!-- brand-ok: upstream PR title -->
 | [#10022](https://github.com/storytold/vectorcraft/pull/10022) | Open proposal | .ai import: type with an opacity mask keeps its mask | <!-- brand-ok: upstream PR title -->
