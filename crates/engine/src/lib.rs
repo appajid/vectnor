@@ -164,9 +164,11 @@ pub struct DocState {
     pub print_tiling: bool,
     /// The rows open in the Layers panel (view state: not undoable; native files keep it).
     pub layers_open: OpenRows,
-    /// The file this document was read from, and what reading it left out (hidden text, art or
-    /// layers it could not read, or AI editing data it cannot write back): writing over it would lose those for good,
-    /// so an export or save to it asks first ([`cmd::fileio::check_not_lossy_overwrite`]). Not saved.
+    /// The file this document was read from, also for lossless templates with no save path;
+    /// Missing Fonts looks beside it until the document has a path of its own.
+    /// `import_losses` records what reading left out (hidden text, art, layers or AI editing data
+    /// it cannot write back). Only with those losses does writing over the source ask first
+    /// ([`cmd::fileio::check_not_lossy_overwrite`]). Session/recovery metadata, not native art.
     pub imported_from: Option<String>,
     pub import_losses: Vec<String>,
     /// Transform Again after a perspective move or scale (Perspective Selection tool): the

@@ -2779,7 +2779,9 @@ itself when its window comes to the front and a font folder changed meanwhile.
 available as named: `{fonts: [{family, style, status, resolved}], count, fontsNextToDocument?}`. `status` is `missing` or
 `substitute`, as in `text.fonts`. CSS generic families such as `sans-serif`, which no font file provides, and names
 longer than 256 bytes are left out. `fontsNextToDocument` is the `Fonts` folder next to the saved document
-(File › Package writes it), when there is one and a search may start there. `text.findFontFiles {folder}` looks for
+(File › Package writes it), or next to its source file when it has no save path yet. The folder must exist,
+allow a search under the existing exclusions, and be inside the caller's automation read root when confined.
+The saved location takes precedence even when it has no Fonts folder. `text.findFontFiles {folder}` looks for
 the fonts' files in an absolute folder and its subfolders on separate threads and returns at once with
 `state: "searching"` and an `id`; `fonts: [{family, style?}]` names other fonts to look for. `text.findFontFiles {}`
 returns the last search's state with the files found so far for each font: `searching`, `done`, `stopped` (with

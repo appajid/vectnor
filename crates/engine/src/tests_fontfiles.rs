@@ -427,3 +427,105 @@ fn suitcase_fonts_are_found_and_copied_with_their_fork() {
     assert_eq!((db.styles("Suitme Sans 3"), db.styles("Other Sans 33")), (vec!["Regular".to_string()], vec!["Regular".to_string()]));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// An unsaved import offers the source package's fonts without changing the document.
+#[test]
+fn source_font_folder_is_offered_before_the_first_save() {
+    let root = folder("source-offer");
+    std::fs::create_dir_all(root.join("pkg/Fonts")).unwrap();
+    let mut s = session_for(&root);
+    s.add_document(vectnor_doc::Document::new(100.0, 100.0), None);
+    s.doc_mut().unwrap().imported_from = Some(root.join("pkg/art.ai").to_string_lossy().into_owned());
+    text(&mut s, 20.0, "No Such Font Family", "Regular");
+    let original = s.doc().unwrap().doc.clone();
+    let r = s.execute("text.missingFonts", &json!({})).unwrap();
+    assert_eq!(r["fontsNextToDocument"].as_str().map(std::fs::canonicalize).transpose().unwrap(), Some(root.join("pkg/Fonts")));
+    assert!(Arc::ptr_eq(&original, &s.doc().unwrap().doc));
+    assert!(s.doc().unwrap().path.is_none());
+    assert_ne!(s.execute("text.findFontFiles", &json!({"folder": r["fontsNextToDocument"]})).unwrap()["state"], "failed");
+    assert_eq!(finished(&mut s)["state"], "done");
+}
+
+/// Both saved documents and unsaved imports with a source path respect automation read roots.
+#[test]
+fn source_font_folder_obeys_read_roots_for_saved_and_unsaved_documents() {
+    let root = folder("source-roots");
+    std::fs::create_dir_all(root.join("pkg/Fonts")).unwrap();
+    std::fs::create_dir_all(root.join("other")).unwrap();
+    let mut s = session_for(&root);
+    s.add_document(vectnor_doc::Document::new(100.0, 100.0), None);
+    text(&mut s, 20.0, "No Such Font Family", "Regular");
+    let roots = |dir: &str| crate::file_access::AutomationRoots::new(Some(&root.join(dir)), None).unwrap().unwrap();
+    let (outside, inside) = (roots("other"), roots("pkg"));
+    for saved in [false, true] {
+        let st = s.doc_mut().unwrap();
+        st.path = saved.then(|| root.join("pkg/art.vcnr").to_string_lossy().into_owned());
+        st.imported_from = Some(root.join("pkg/art.ai").to_string_lossy().into_owned());
+        let r = crate::file_access::confine(Some(&outside), || s.execute("text.missingFonts", &json!({}))).unwrap();
+        assert!(r.get("fontsNextToDocument").is_none(), "saved={saved}: {r}");
+        let r = crate::file_access::confine(Some(&inside), || s.execute("text.missingFonts", &json!({}))).unwrap();
+        assert!(r.get("fontsNextToDocument").is_some(), "saved={saved}: {r}");
+    }
+}
+
+/// Saving to another folder makes that location authoritative, even without its own Fonts folder.
+#[test]
+fn source_font_folder_uses_the_saved_location_before_the_import_source() {
+    let root = folder("source-precedence");
+    std::fs::create_dir_all(root.join("source/Fonts")).unwrap();
+    std::fs::create_dir_all(root.join("saved")).unwrap();
+    let mut s = session_for(&root);
+    s.add_document(vectnor_doc::Document::new(100.0, 100.0), Some(root.join("saved/art.vcnr").to_string_lossy().into_owned()));
+    s.doc_mut().unwrap().imported_from = Some(root.join("source/art.ai").to_string_lossy().into_owned());
+    text(&mut s, 20.0, "No Such Font Family", "Regular");
+    assert!(s.execute("text.missingFonts", &json!({})).unwrap().get("fontsNextToDocument").is_none());
+    std::fs::create_dir(root.join("saved/Fonts")).unwrap();
+    let r = s.execute("text.missingFonts", &json!({})).unwrap();
+    assert_eq!(std::fs::canonicalize(r["fontsNextToDocument"].as_str().unwrap()).unwrap(), root.join("saved/Fonts"));
+}
+
+/// The source offer keeps the existing search exclusions and returns an absolute path.
+#[cfg(unix)]
+#[test]
+fn source_font_folder_applies_search_rules_and_absolutizes_relative_sources() {
+    let root = folder("source-rules");
+    let home = root.join("Users/me");
+    let mut s = Session::new();
+    s.search_rules = Some(Rules { home: Some(home.clone()), ..Rules::default() });
+    s.add_document(vectnor_doc::Document::new(100.0, 100.0), None);
+    text(&mut s, 20.0, "No Such Font Family", "Regular");
+    for (dir, offered) in [("Library/Mail Downloads/pkg", false), ("Documents/pkg", true)] {
+        let source = home.join(dir).join("art.ai");
+        std::fs::create_dir_all(source.parent().unwrap().join("Fonts")).unwrap();
+        let cwd = std::env::current_dir().unwrap();
+        let up = "../".repeat(cwd.components().count().saturating_sub(1));
+        s.doc_mut().unwrap().imported_from = Some(format!("{up}{}", source.strip_prefix("/").unwrap().display()));
+        let r = s.execute("text.missingFonts", &json!({})).unwrap();
+        assert_eq!(r.get("fontsNextToDocument").is_some(), offered, "{dir}: {r}");
+        if offered {
+            let next = r["fontsNextToDocument"].as_str().unwrap();
+            assert!(Path::new(next).is_absolute());
+            assert_eq!(std::fs::canonicalize(next).unwrap(), source.parent().unwrap().join("Fonts"));
+        }
+    }
+}
+
+/// Lossless templates also need their read location, independent of overwrite-loss warnings.
+#[test]
+fn source_font_folder_retains_the_location_of_a_lossless_template_and_replacement() {
+    let root = folder("source-template");
+    std::fs::create_dir_all(root.join("pkg/Fonts")).unwrap();
+    let path = root.join("pkg/art.svg").to_string_lossy().into_owned();
+    let svg =
+        br#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><text x="10" y="30" font-family="No Such Font Family">Ab</text></svg>"#;
+    let mut s = session_for(&root);
+    crate::cmd::fileio::open_template(&mut s, "art.svg", svg, Some(&path)).unwrap();
+    let st = s.doc().unwrap();
+    assert!(st.path.is_none() && st.import_losses.is_empty());
+    assert_eq!(st.imported_from.as_deref(), Some(path.as_str()));
+    assert!(s.execute("text.missingFonts", &json!({})).unwrap().get("fontsNextToDocument").is_some());
+    let doc = (*s.doc().unwrap().doc).clone();
+    assert!(s.replace_document(0, doc));
+    assert_eq!(s.doc().unwrap().imported_from.as_deref(), Some(path.as_str()));
+    assert!(s.execute("text.missingFonts", &json!({})).unwrap().get("fontsNextToDocument").is_some());
+}

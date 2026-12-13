@@ -1,6 +1,6 @@
 # Type parity
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (font sample placement #11674; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (import source font folder #9302; scores unchanged) · **Target:** public documentation and owner requirements
 
 Type is Illustrator's largest single area by use (weight 13 of 105 across "Type core" and "Type advanced" in
 [target-app-parity.md](target-app-parity.md)). This checklist lists the features one by one. Status is from the
@@ -91,10 +91,17 @@ and native payload restores avoid spurious notes; bounded checks report incomple
 |---|---|---|
 | Font sample centering and clipping with unusual vertical metrics | implemented locally | #11674; [scope](vectnor/font-sample-rows.md). |
 
+## Font discovery
+
+| Behaviour | Status | Evidence |
+|---|---|---|
+| Offer the source package Fonts folder before an imported document is saved | implemented locally | #9302; [scope](vectnor/source-font-folder.md); saved paths, read roots and search rules retained. |
+
 ## Revision history
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-13 | minor | #9302: imported documents offer their source Fonts folder; read roots and saved paths respected. Scores unchanged. |
 | 2026-12-13 | minor | #11674: visible font-sample ink centers in its row; clipping preserves scale. Scores unchanged. |
 | 2026-12-13 | minor | #7127: edited final insertion paragraphs retain formatting across linked-frame reflow; scores unchanged. |
 | 2026-12-13 | minor | #7385: linked-story Character, Paragraph, font and Tabs scope, mixed reads and grouped reset undo; scores unchanged. |
@@ -157,3 +164,7 @@ Formats applied to a frame’s empty final paragraph survive reflow into empty o
 ## Font sample placement — 2026-12-13
 
 Font samples center their visible glyph ink within menu rows, including faces with unusual vertical metrics. Row clipping preserves texture scale, and blank samples retain line-box placement. Adapted #11674 to the current bitmap preview renderer; no document typography or score/hour changes. [Scope and verification](vectnor/font-sample-rows.md).
+
+## Import source font folder — 2026-12-13
+
+Imported documents with no save path offer the adjacent `Fonts` folder from their source location. Saved-document paths take precedence; existing search exclusions and automation read roots still govern the offer. Source tracking covers lossless templates and survives replacement and recovery using existing session metadata. No font is loaded or installed by offering the folder. Scores and hours are unchanged. [Scope and verification](vectnor/source-font-folder.md).

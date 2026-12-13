@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (font sample placement #11674; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (import source font folder #9302; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -62,6 +62,8 @@ from G14 and the budget run of G15: **~170–270 h** one agent, ~50–80 h wall 
 - **Estimate:** 60–90 h; splits well by tool across agents.
 
 ## G9 Illustrator `.ai` and EPS files from real users
+
+- **Completed locally (2026-12-13):** Missing Fonts offers the package Fonts folder for an unsaved import, with source tracking, saved-path precedence and read/search rules (#9302). [Evidence](vectnor/source-font-folder.md).
 
 - **Real-file text recovery (2026-10-22):** supplied two-artboard AI now recovers 10 original text objects from 143 fragments, including two linked-frame pairs. Translated area frames, default point matrices and presentation ligatures are handled. Missing fonts and unsupported artwork remain limitations. [Evidence](vectnor/AI_IMPORT.md#multi-artboard-linked-frames--2026-10-22).
 
@@ -249,6 +251,7 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-13 | minor | #9302: imported documents offer their source Fonts folder; read roots and saved paths respected. Scores unchanged. |
 | 2026-12-13 | minor | #11674: visible font-sample ink centers in its row; clipping preserves scale. Scores unchanged. |
 | 2026-12-13 | minor | #7127: edited final insertion paragraphs retain formatting across linked-frame reflow; scores unchanged. |
 | 2026-12-13 | minor | #7385: linked-story Character, Paragraph, font and Tabs scope, mixed reads and grouped reset undo; scores unchanged. |
@@ -320,3 +323,7 @@ Formats applied to a frame’s empty final paragraph survive reflow into empty o
 ## Font sample placement — 2026-12-13
 
 Font samples center their visible glyph ink within menu rows, including faces with unusual vertical metrics. Row clipping preserves texture scale, and blank samples retain line-box placement. Adapted #11674 to the current bitmap preview renderer; no document typography or score/hour changes. [Scope and verification](vectnor/font-sample-rows.md).
+
+## Import source font folder — 2026-12-13
+
+Imported documents with no save path offer the adjacent `Fonts` folder from their source location. Saved-document paths take precedence; existing search exclusions and automation read roots still govern the offer. Source tracking covers lossless templates and survives replacement and recovery using existing session metadata. No font is loaded or installed by offering the folder. Scores and hours are unchanged. [Scope and verification](vectnor/source-font-folder.md).

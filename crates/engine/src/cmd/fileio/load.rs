@@ -447,7 +447,10 @@ fn open_loaded(s: &mut Session, loaded: Loaded, path: Option<String>, opts: &Loa
     if matches!(format.id, "ai" | "ait") && !restored {
         losses.push(AI_WRITE_LOSS.into());
     }
-    let source_path = path.clone().filter(|_| !losses.is_empty());
+    // Keep the read location even for lossless templates, which open without a save path.
+    // Missing Fonts can offer the source package's Fonts folder; overwrite protection still
+    // depends on the separate import-loss list.
+    let source_path = path.clone();
     let links = crate::cmd::links::resolve(&mut doc, path.as_deref(), s.prefs.update_links == "automatically");
     // A template (saved by Save as Template, or an .ait/.vctemplate file) opens as a new untitled
     // document.

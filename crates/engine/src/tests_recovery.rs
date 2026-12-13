@@ -485,3 +485,19 @@ fn without_a_store_the_commands_say_where_to_set_one() {
     assert!(!area.join("Untitled-1-1.vcnr").exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// General source-location tracking survives recovery even when opening lost no content.
+#[test]
+fn source_font_folder_origin_survives_recovery_without_import_losses() {
+    let (mut s, store) = session();
+    s.doc_mut().unwrap().path = None;
+    s.doc_mut().unwrap().imported_from = Some("/art/template.svg".into());
+    s.doc_mut().unwrap().import_losses.clear();
+    s.execute("file.recovery.save", &json!({})).unwrap();
+    drop(s);
+    let mut s = relaunch(&store);
+    s.execute("file.recovery.restore", &json!({})).unwrap();
+    let st = s.doc().unwrap();
+    assert!(st.path.is_none() && st.import_losses.is_empty());
+    assert_eq!(st.imported_from.as_deref(), Some("/art/template.svg"));
+}
