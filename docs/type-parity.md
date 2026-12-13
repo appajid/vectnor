@@ -1,6 +1,6 @@
 # Type parity
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (story-wide panel formatting #7385; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (linked-frame paragraph boundaries #7127; scores unchanged) · **Target:** public documentation and owner requirements
 
 Type is Illustrator's largest single area by use (weight 13 of 105 across "Type core" and "Type advanced" in
 [target-app-parity.md](target-app-parity.md)). This checklist lists the features one by one. Status is from the
@@ -21,7 +21,7 @@ against Illustrator's public documentation; **estimated** unless noted.
 | Indic Unicode text and shaping | partial, regression tested | English-only interface preserves document text. Nine-script matra/conjunct and equal-style run-split checks run with suitable installed/craft-fonts fonts; edit/undo/redo/native round trip is font-independent. Devanagari hit testing, ZWNJ fallback, zero-advance/wrapped bidi stops and grapheme-safe Left/Right/Delete have focused regressions. Comprehensive IME, selection and editable export fidelity remain unassessed. No new font assets. |
 | Point, area and type-on-a-path type; vertical variants | done / partial | vertical point, area and path type have initial support |
 | Area Type Options (rows, columns, inset, first baseline, Auto Size, Shrink Text to Fit) | done | |
-| Threaded text, Fit Headline, Text Wrap | done | |
+| Threaded text, Fit Headline, Text Wrap | done | Empty final paragraphs retain edits across reflow (#7127); [scope](vectnor/thread-boundary-formatting.md). |
 | Type on a Path effects and options; brackets | done | #429 |
 | Character and Paragraph panels, styles with overrides | done | Capture includes supported default-valued attributes; empty text keeps its insertion style. Auto leading is explicit, redefinition propagates resets while keeping local overrides, with UI/history/native serialization tests. Mixed-value display for differing paragraphs remains missing. |
 | OpenType panel, Glyphs panel, alternates | done | Contextual feature values, unencoded glyphs and font-bound choices; Highlight Alternate Glyphs preference unused (#394) |
@@ -89,6 +89,7 @@ and native payload restores avoid spurious notes; bounded checks report incomple
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-13 | minor | #7127: edited final insertion paragraphs retain formatting across linked-frame reflow; scores unchanged. |
 | 2026-12-13 | minor | #7385: linked-story Character, Paragraph, font and Tabs scope, mixed reads and grouped reset undo; scores unchanged. |
 | 2026-12-13 | minor | #6480 plus vertical character controls, manual blocks and upright cluster layout; scores unchanged. |
 | 2026-12-12 | minor | #8262/#8379 reuse AI text reads and move parsed text parts; behavior and scores unchanged. |
@@ -141,3 +142,7 @@ Locally adapted #6480 with its prerequisites: default-omitted vertical character
 ## Story-wide panel formatting — 2026-12-13
 
 Selection-tool Character, Paragraph, font and Tabs changes reach every linked frame, with mixed-value reads, preview/cancel and one-step reset undo. Explicit command targets and Type-tool ranges retain their existing scope. This is Vectnor’s documented story-formatting rule; broader type gaps, scores and hours remain unchanged. [Scope and verification](vectnor/story-wide-formatting.md).
+
+## Linked-frame paragraph boundaries — 2026-12-13
+
+Formats applied to a frame’s empty final paragraph survive reflow into empty or occupied successor frames; later explicit edits retain precedence. Complete paragraph attributes, Indic source bytes, frame geometry and undo/redo are covered. This adapts #7127 to existing area-text threads; newer list/path-thread foundations remain separate. Scores and hours are unchanged. [Scope and verification](vectnor/thread-boundary-formatting.md).

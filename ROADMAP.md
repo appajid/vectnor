@@ -2,7 +2,7 @@
 
 **Stage: alpha** · next: beta, ~13 points (ready for real work ~62% → ~75%, and reliable `.ai` exchange) and ~170–270 h away
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (story-wide panel formatting #7385; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (linked-frame paragraph boundaries #7127; scores unchanged) · **Target:** public documentation and owner requirements
 
 Vectnor is a clean-room, open-source, pure-Rust reimplementation of the Adobe Illustrator workflow. It runs
 on macOS, Windows, Linux, FreeBSD and the web (WASM), and agents can drive all of it over MCP, the CLI and a JSON
@@ -147,6 +147,7 @@ The full pre-standard record of what landed is kept in [docs/roadmap.md](docs/ro
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-13 | minor | #7127: edited final insertion paragraphs retain formatting across linked-frame reflow; scores unchanged. |
 | 2026-12-13 | minor | #7385: linked-story Character, Paragraph, font and Tabs scope, mixed reads and grouped reset undo; scores unchanged. |
 | 2026-12-12 | minor | #4569 embedded font preservation: document-owned resources, native/clipboard lifecycle, edit/undo and export flags. Scores unchanged. |
 | 2026-10-22 | minor | Supplied two-artboard AI: recover translated and linked original text frames, identity point matrices, saved first baselines and script positions; 143 fragments become 10 text objects locally. Scores unchanged. [Evidence](docs/vectnor/AI_IMPORT.md#multi-artboard-linked-frames--2026-10-22). |
@@ -201,3 +202,7 @@ Locally adapted #6480 with its prerequisites: default-omitted vertical character
 ## Story-wide panel formatting — 2026-12-13
 
 Selection-tool Character, Paragraph, font and Tabs changes reach every linked frame, with mixed-value reads, preview/cancel and one-step reset undo. Explicit command targets and Type-tool ranges retain their existing scope. This is Vectnor’s documented story-formatting rule; broader type gaps, scores and hours remain unchanged. [Scope and verification](docs/vectnor/story-wide-formatting.md).
+
+## Linked-frame paragraph boundaries — 2026-12-13
+
+Formats applied to a frame’s empty final paragraph survive reflow into empty or occupied successor frames; later explicit edits retain precedence. Complete paragraph attributes, Indic source bytes, frame geometry and undo/redo are covered. This adapts #7127 to existing area-text threads; newer list/path-thread foundations remain separate. Scores and hours are unchanged. [Scope and verification](docs/vectnor/thread-boundary-formatting.md).

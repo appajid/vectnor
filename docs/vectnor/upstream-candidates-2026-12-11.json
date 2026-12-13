@@ -1,17 +1,17 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 242,
+  "pending_count": 241,
   "priority_counts": {
-    "P1": 89,
+    "P1": 88,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 217,
+    "merged": 216,
     "open": 25
   },
-  "candidate_status": "Remaining candidates are metadata-based suitability; twenty catalog scopes have source-verified local adaptations.",
+  "candidate_status": "Remaining candidates are metadata-based suitability; twenty-one catalog scopes have source-verified local adaptations.",
   "already_adapted_this_round": [
     11450,
     11584,
@@ -177,7 +177,6 @@
       "numbers": [
         7419,
         11599,
-        7127,
         5542
       ],
       "why": "Apply formatting, previews and selection across linked frames without losing empty paragraphs.",
@@ -1765,7 +1764,7 @@
       "chain": "Story-wide text formatting",
       "benefit": "Apply formatting, previews and selection across linked frames without losing empty paragraphs.",
       "prerequisites": "Use the local story/range API; verify existing story-wide behavior before changing it.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M0.thread-boundary-format; source audit upstream-thread-boundaries-2026-12-13.json"
     },
     {
       "number": 5542,
@@ -4441,6 +4440,13 @@
         7385
       ],
       "audit": "upstream-story-format-2026-12-13.json"
+    },
+    {
+      "task": "M0.thread-boundary-format",
+      "numbers": [
+        7127
+      ],
+      "audit": "upstream-thread-boundaries-2026-12-13.json"
     }
   ],
   "last_implementation_date": "2026-12-13"

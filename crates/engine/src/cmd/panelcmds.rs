@@ -284,9 +284,12 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
         }),
     };
     let range = super::typecmd::TextRange::parse(p, C)?;
-    s.edit("Character", |d, _| {
+    // Do not record an unchanged format or spuriously reflow its linked paragraph.
+    super::overprint::edit_counted(s, "Character", |d| {
+        let mut changed = 0;
         for id in &ids {
             let Some(NodeKind::Text(t)) = d.node_mut(*id).map(|n| &mut n.kind) else { continue };
+            let before = (t.runs.clone(), t.para.clone(), t.paras.clone());
             super::typecmd::style_chars(t, range, |st| {
                 if let Some(k) = kerning {
                     st.kerning = k;
@@ -365,9 +368,12 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
                     para.composer = v;
                 }
             });
-            super::typecmd::refresh_bounds(t);
+            if t.runs != before.0 || t.para != before.1 || t.paras != before.2 {
+                changed += 1;
+                super::typecmd::refresh_bounds(t);
+            }
         }
-        Ok(())
+        Ok(changed)
     })?;
     Ok(json!({ "ids": ids.iter().map(|i| i.0).collect::<Vec<_>>() }))
 }

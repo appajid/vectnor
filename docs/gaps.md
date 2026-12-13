@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (story-wide panel formatting #7385; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (linked-frame paragraph boundaries #7127; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -120,6 +120,8 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 - **Estimate:** 8–15 h.
 
 ## G4 Advanced type
+
+- **Completed locally (2026-12-13):** #7127 preserves formatting on empty final paragraphs across linked frames and reflow, including World-Ready composition, direction, spacing and tabs. [Evidence](vectnor/thread-boundary-formatting.md).
 
 - **Completed locally (2026-12-13):** Character, Paragraph, font and Tabs controls apply across selected linked stories, including hidden/locked frames, with mixed-value reads and one-step reset undo. Type ranges remain scoped. [Evidence](vectnor/story-wide-formatting.md).
 
@@ -245,6 +247,7 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-13 | minor | #7127: edited final insertion paragraphs retain formatting across linked-frame reflow; scores unchanged. |
 | 2026-12-13 | minor | #7385: linked-story Character, Paragraph, font and Tabs scope, mixed reads and grouped reset undo; scores unchanged. |
 | 2026-12-13 | minor | #6480 plus vertical character controls, manual blocks and upright cluster layout; scores unchanged. |
 | 2026-12-12 | minor | #8262/#8379 reuse AI text reads and move parsed text parts; behavior and scores unchanged. |
@@ -306,3 +309,7 @@ Locally adapted #6480 with its prerequisites: default-omitted vertical character
 ## Story-wide panel formatting — 2026-12-13
 
 Selection-tool Character, Paragraph, font and Tabs changes reach every linked frame, with mixed-value reads, preview/cancel and one-step reset undo. Explicit command targets and Type-tool ranges retain their existing scope. This is Vectnor’s documented story-formatting rule; broader type gaps, scores and hours remain unchanged. [Scope and verification](vectnor/story-wide-formatting.md).
+
+## Linked-frame paragraph boundaries — 2026-12-13
+
+Formats applied to a frame’s empty final paragraph survive reflow into empty or occupied successor frames; later explicit edits retain precedence. Complete paragraph attributes, Indic source bytes, frame geometry and undo/redo are covered. This adapts #7127 to existing area-text threads; newer list/path-thread foundations remain separate. Scores and hours are unchanged. [Scope and verification](vectnor/thread-boundary-formatting.md).
