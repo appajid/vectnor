@@ -203,6 +203,45 @@ pub fn twin_font(newer: bool) -> Option<Vec<u8>> {
 }
 
 pub const HALF_FORM_FAMILY: &str = "Halftest Sans";
+
+/// Original nominal glyphs shared by Indic fallback tests. Only `script` advertises shaping
+/// for the sample; a Latin-only face has exactly the same Unicode coverage.
+pub fn indic_fallback_font(family: &str, sample: &str, script: &[u8; 4]) -> Option<Vec<u8>> {
+    use write_fonts::tables::cmap::Cmap;
+    use write_fonts::tables::gsub::{Gsub, Ligature, LigatureSet, LigatureSubstFormat1, SubstitutionLookup, SubstitutionLookupList};
+    use write_fonts::tables::layout::{CoverageFormat1, Feature, FeatureList, FeatureRecord, LangSys, Lookup, Script, ScriptList, ScriptRecord};
+    use write_fonts::types::GlyphId16;
+
+    const BASE: &[u8] = include_bytes!("../../../assets/fonts/SourceSans3-Regular.ttf");
+    let font = skrifa::FontRef::new(BASE).ok()?;
+    let chars: Vec<_> = sample.chars().collect();
+    if chars.len() != 3 {
+        return None;
+    }
+    let ids = source_sans_gids(['K', '.', 'S', 'X'])?;
+    let cmap = Cmap::from_mappings(chars.into_iter().zip(ids).map(|(c, id)| (c, write_fonts::types::GlyphId::new(id.into())))).ok()?;
+    let name = name_table(&[(1, family), (2, "Regular"), (4, family), (6, family)])?;
+    let gid = |i| GlyphId16::new(i);
+    let lig = LigatureSubstFormat1::new(
+        CoverageFormat1::new(vec![gid(ids[0])]).into(),
+        vec![LigatureSet::new(vec![Ligature::new(gid(ids[3]), vec![gid(ids[1]), gid(ids[2])])])],
+    );
+    let features = FeatureList::new(vec![FeatureRecord::new(Tag::new(b"ccmp"), Feature::new(None, vec![0]))]);
+    let lookups = SubstitutionLookupList::new(vec![SubstitutionLookup::Ligature(Lookup::new(Default::default(), vec![lig]))]);
+    let scripts = ScriptList::new(vec![ScriptRecord::new(Tag::new(script), Script::new(Some(LangSys::new(vec![0])), vec![]))]);
+    let mut builder = FontBuilder::new();
+    builder.add_table(&cmap).ok()?;
+    builder.add_table(&Gsub::new(scripts, features, lookups)).ok()?;
+    builder.add_raw(Tag::new(b"name"), name);
+    for record in font.table_directory.table_records() {
+        let tag = Tag::new(&record.tag().to_be_bytes());
+        if !builder.contains(tag) {
+            builder.add_raw(tag, font.table_data(record.tag())?.as_bytes());
+        }
+    }
+    Some(builder.build())
+}
+
 pub fn half_form_font(half: bool) -> Option<Vec<u8>> {
     use write_fonts::tables::cmap::Cmap;
     use write_fonts::tables::gsub::{Gsub, Ligature, LigatureSet, LigatureSubstFormat1, SubstitutionLookup, SubstitutionLookupList};

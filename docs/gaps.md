@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (grouped AI compound clipping #8129; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-14 · **Last updated:** 2026-12-14 · **Change:** minor (Indic fallback requires script layout; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -124,6 +124,8 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 - **Estimate:** 8–15 h.
 
 ## G4 Advanced type
+
+Telugu fallback correction: a generic font’s character coverage no longer outranks available script shaping rules. Ten-script current/legacy-tag regressions cover canvas/UI fallback and lazy installed-font lookup. Explicit covering fonts remain the user’s choice; no fonts are bundled by this fix. Existing IME/export/composition gaps remain. [Scope](vectnor/telugu-fallback-layout.md).
 
 - **Completed locally (2026-12-13):** Font samples use visible ink bounds for row centering, with clipping that preserves scale (#11674). [Evidence](vectnor/font-sample-rows.md).
 
@@ -253,6 +255,7 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-14 | minor | Telugu/Indic fallback prefers script shaping rules over nominal Unicode coverage; explicit font choices retained. Scores unchanged. |
 | 2026-12-13 | minor | #8129: clipping paths grouped inside compounds become editable mask subpaths; scores unchanged. |
 | 2026-12-13 | minor | #9302: imported documents offer their source Fonts folder; read roots and saved paths respected. Scores unchanged. |
 | 2026-12-13 | minor | #11674: visible font-sample ink centers in its row; clipping preserves scale. Scores unchanged. |
@@ -334,3 +337,7 @@ Imported documents with no save path offer the adjacent `Fonts` folder from thei
 ## Grouped compound clipping paths — 2026-12-13
 
 Clipping paths held in ordinary groups inside an AI compound path become that compound’s editable subpaths. Nested ordinary groups preserve the clipping indexes, so art is clipped with the compound’s fill rule instead of painting outside the mask. Current painted-clip compatibility checks and groups outside compounds retain their existing behavior. Scores and hours are unchanged. [Scope and verification](vectnor/grouped-compound-clips.md).
+
+## Indic fallback layout — 2026-12-14
+
+Fallback prefers faces with script shaping support before nominal-only Unicode coverage. This corrects the reproduced Telugu default-font case, where a generic Unicode font drew detached marks despite the source text and editing clusters being intact. Explicit covering fonts and document-owned outline fonts retain their existing behavior. No stage, parity score or remaining-hour change. [Scope and verification](vectnor/telugu-fallback-layout.md).

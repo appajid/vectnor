@@ -1,6 +1,6 @@
 # Parity with Adobe Illustrator
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (grouped AI compound clipping #8129; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-14 · **Last updated:** 2026-12-14 · **Change:** minor (Indic fallback requires script layout; scores unchanged) · **Target:** public documentation and owner requirements
 
 The authoritative parity assessment. [`ROADMAP.md`](../ROADMAP.md) summarizes it; [`gaps.md`](gaps.md) is
 the work list made from it. Deep areas have their own checklists: [UI and interaction](ui-parity.md),
@@ -76,7 +76,7 @@ dominate; 3D, graphs and automation are specialist). They sum to 105. Feature de
 | Live vector effects | 5 | 85% | Outline Object, Effect › Rasterize, Pathfinder Hard Mix/Soft Mix/Trap, SVG Filters, the Transform effect's missing options (#885) | 6–10 | measured count 44/50, depth estimated |
 | Raster effects (Effect Gallery) | 4 | 48% | 29 Photoshop-style filters (Artistic, Sketch), the Effect Gallery dialog, Load Texture | 24–40 | measured count 28/57 |
 | 3D and Materials (and Turntable) | 4 | ~8% | initial live Revolve done (flat shading, one light, no caps, approximate visibility for intersecting surfaces); Extrude & Bevel, Inflate, Rotate, materials, Turntable views, 3D export | 50–85 | estimated (Revolve landed after the first measure, #846) |
-| Type core | 9 | 80% | Imported documents offer their source Fonts folder; font sample ink centers in menu rows; edited final paragraphs retain styles across thread boundaries; story-wide panel formatting and mixed-value reads; inner ligature carets, joined feature ranges and contextual glyph alternatives; named AI paragraph catalogs and source-scaled spacing/overrides; AI text strokes/manual kerning and scaled spacing, Indic decimal numeric fields, ordered Indic/AltGr input, cluster/caret behavior, threaded release and default-style resets corrected; remaining: hyphenation and justification options, Optical Margin Alignment, Middle Eastern features beyond bidi layout, see [type-parity.md](type-parity.md) | 14–19 | estimated |
+| Type core | 9 | 80% | Indic script-aware fallback: [scope and limits](vectnor/telugu-fallback-layout.md); existing gaps: Imported documents offer their source Fonts folder; font sample ink centers in menu rows; edited final paragraphs retain styles across thread boundaries; story-wide panel formatting and mixed-value reads; inner ligature carets, joined feature ranges and contextual glyph alternatives; named AI paragraph catalogs and source-scaled spacing/overrides; AI text strokes/manual kerning and scaled spacing, Indic decimal numeric fields, ordered Indic/AltGr input, cluster/caret behavior, threaded release and default-style resets corrected; remaining: hyphenation and justification options, Optical Margin Alignment, Middle Eastern features beyond bidi layout, see [type-parity.md](type-parity.md) | 14–19 | estimated |
 | Type advanced (CJK, spelling, Touch Type, Retype) | 4 | 50% | CJK vertical composition (ruby, mojikumi, proportional vertical metrics), variable font axes, tab leaders, spell check, Touch Type, Retype | 20–28 | estimated |
 | Symbols, blends, envelopes, Repeat, perspective | 5 | 85% | 30.7's Blend panel with ease in/out, dynamic symbols, symbol libraries, Start Global Edit, envelope Anti-Alias/Preserve Shape | 6–10 | estimated (lowered from 88%: target moved) |
 | Image Trace, graphs, image tools | 3 | 75% | graph Design/Column/Marker, Image Trace Create Strokes depth (Create Object Mosaic is done) | 5–8 | estimated (raised from 72%) |
@@ -473,6 +473,7 @@ Moved from the ROADMAP's "Shipped so far" on 2026-10-10. Update it when a featur
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-14 | minor | Telugu/Indic fallback prefers script shaping rules over nominal Unicode coverage; explicit font choices retained. Scores unchanged. |
 | 2026-12-13 | minor | #8129: clipping paths grouped inside compounds become editable mask subpaths; scores unchanged. |
 | 2026-12-13 | minor | #9302: imported documents offer their source Fonts folder; read roots and saved paths respected. Scores unchanged. |
 | 2026-12-13 | minor | #11674: visible font-sample ink centers in its row; clipping preserves scale. Scores unchanged. |
@@ -563,3 +564,7 @@ Imported documents with no save path offer the adjacent `Fonts` folder from thei
 ## Grouped compound clipping paths — 2026-12-13
 
 Clipping paths held in ordinary groups inside an AI compound path become that compound’s editable subpaths. Nested ordinary groups preserve the clipping indexes, so art is clipped with the compound’s fill rule instead of painting outside the mask. Current painted-clip compatibility checks and groups outside compounds retain their existing behavior. Scores and hours are unchanged. [Scope and verification](vectnor/grouped-compound-clips.md).
+
+## Indic fallback layout — 2026-12-14
+
+Fallback prefers faces with script shaping support before nominal-only Unicode coverage. This corrects the reproduced Telugu default-font case, where a generic Unicode font drew detached marks despite the source text and editing clusters being intact. Explicit covering fonts and document-owned outline fonts retain their existing behavior. No stage, parity score or remaining-hour change. [Scope and verification](vectnor/telugu-fallback-layout.md).

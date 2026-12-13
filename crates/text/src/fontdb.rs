@@ -15,6 +15,7 @@ use skrifa::{GlyphId, MetadataProvider, Tag};
 
 mod alternates;
 mod gsub;
+mod indic;
 pub use alternates::GlyphAlternate;
 pub(crate) use alternates::listed;
 pub use gsub::{GlyphOrigin, JoiningPosition, Substitution, SubstitutionKind};
@@ -98,6 +99,9 @@ pub struct FontFace {
     gsub: std::sync::OnceLock<gsub::GsubIndex>,
     unencoded: std::sync::OnceLock<Arc<[u32]>>,
     named_chars: std::sync::OnceLock<HashMap<String, char>>,
+    /// Indic scripts advertised by GSUB, or an AAT substitution program. Coverage alone can
+    /// otherwise select a generic Unicode face that draws detached consonants and marks.
+    indic_layout: std::sync::OnceLock<u16>,
     /// [`Self::icf_margins`], read once.
     icf_margins: std::sync::OnceLock<IcfMargins>,
 }
@@ -1448,6 +1452,7 @@ fn make_face(bytes: FontBytes, index: u32, spec: FaceStyle, path: Option<std::pa
         gsub: std::sync::OnceLock::new(),
         unencoded: std::sync::OnceLock::new(),
         named_chars: std::sync::OnceLock::new(),
+        indic_layout: std::sync::OnceLock::new(),
     })
 }
 
@@ -2081,16 +2086,17 @@ impl FontDb {
             .map(|f| (*f).clone())
     }
 
-    /// First face (fallback family first, then load order) that covers `c`; on native, system
-    /// fonts are loaded lazily the first time no loaded face covers a character.
+    /// First face (fallback family first, then load order) that covers `c` and can shape its
+    /// Indic script. On native, search installed shaping faces before accepting nominal-only
+    /// coverage. Such coverage remains a last resort when no suitable shaping font is available.
     pub(crate) fn fallback_for(&self, c: char, exclude: u32) -> Option<Arc<FontFace>> {
-        if let Some(f) = self.loaded_fallback(c, exclude) {
+        if let Some(f) = self.loaded_fallback(c, exclude, true) {
             return Some(f);
         }
         #[cfg(not(target_arch = "wasm32"))]
         self.system_fallback(c);
         // Another lookup may have loaded the face while this one searched.
-        self.loaded_fallback(c, exclude)
+        self.loaded_fallback(c, exclude, true).or_else(|| self.loaded_fallback(c, exclude, false))
     }
 
     /// A face that covers `c`, for text drawn outside the canvas (the app's own UI): the loaded
@@ -2100,11 +2106,11 @@ impl FontDb {
         self.fallback_for(c, 0)
     }
 
-    fn loaded_fallback(&self, c: char, exclude: u32) -> Option<Arc<FontFace>> {
+    fn loaded_fallback(&self, c: char, exclude: u32, require_layout: bool) -> Option<Arc<FontFace>> {
         let faces = self.read_faces();
         let mut order: Vec<&Arc<FontFace>> = faces.iter().filter(|f| f.id != exclude).collect();
         order.sort_by_key(|f| (!f.family.eq_ignore_ascii_case(FALLBACK_FAMILY), f.italic, (f.weight - 400.0).abs() as i32));
-        order.into_iter().find(|f| f.covers(c)).cloned()
+        order.into_iter().find(|f| f.covers(c) && (!require_layout || f.fallback_has_layout(c))).cloned()
     }
 
     /// Load a system font covering `c` (preferred fallback families first, then any cataloged
@@ -2120,7 +2126,7 @@ impl FontDb {
                 return false;
             }
         }
-        let covered = |db: &FontDb| db.read_faces().iter().any(|f| f.covers(c));
+        let covered = |db: &FontDb| db.read_faces().iter().any(|f| f.covers(c) && f.fallback_has_layout(c));
         for fam in SYSTEM_FALLBACKS {
             if !self.is_loaded(fam) && self.load_cataloged(fam) && covered(self) {
                 return true;

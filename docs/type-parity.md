@@ -1,6 +1,6 @@
 # Type parity
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (import source font folder #9302; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-14 · **Last updated:** 2026-12-14 · **Change:** minor (Indic fallback requires script layout; scores unchanged) · **Target:** public documentation and owner requirements
 
 Type is Illustrator's largest single area by use (weight 13 of 105 across "Type core" and "Type advanced" in
 [target-app-parity.md](target-app-parity.md)). This checklist lists the features one by one. Status is from the
@@ -18,7 +18,7 @@ against Illustrator's public documentation; **estimated** unless noted.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Indic Unicode text and shaping | partial, regression tested | English-only interface preserves document text. Nine-script matra/conjunct and equal-style run-split checks run with suitable installed/craft-fonts fonts; edit/undo/redo/native round trip is font-independent. Devanagari hit testing, ZWNJ fallback, zero-advance/wrapped bidi stops and grapheme-safe Left/Right/Delete have focused regressions. Comprehensive IME, selection and editable export fidelity remain unassessed. No new font assets. |
+| Indic Unicode text and shaping | partial, regression tested | English-only interface preserves document text. Nine-script matra/conjunct and equal-style run-split checks run with suitable installed/craft-fonts fonts; edit/undo/redo/native round trip is font-independent. Devanagari hit testing, ZWNJ fallback, zero-advance/wrapped bidi stops and grapheme-safe Left/Right/Delete have focused regressions. Comprehensive IME, selection and editable export fidelity remain unassessed. No new font assets.  Script-aware fallback now prefers GSUB current/legacy script tags or AAT over nominal-only coverage, with ten-script original regressions; [scope](vectnor/telugu-fallback-layout.md). |
 | Point, area and type-on-a-path type; vertical variants | done / partial | vertical point, area and path type have initial support |
 | Area Type Options (rows, columns, inset, first baseline, Auto Size, Shrink Text to Fit) | done | |
 | Threaded text, Fit Headline, Text Wrap | done | Empty final paragraphs retain edits across reflow (#7127); [scope](vectnor/thread-boundary-formatting.md). |
@@ -101,6 +101,7 @@ and native payload restores avoid spurious notes; bounded checks report incomple
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-14 | minor | Telugu/Indic fallback prefers script shaping rules over nominal Unicode coverage; explicit font choices retained. Scores unchanged. |
 | 2026-12-13 | minor | #9302: imported documents offer their source Fonts folder; read roots and saved paths respected. Scores unchanged. |
 | 2026-12-13 | minor | #11674: visible font-sample ink centers in its row; clipping preserves scale. Scores unchanged. |
 | 2026-12-13 | minor | #7127: edited final insertion paragraphs retain formatting across linked-frame reflow; scores unchanged. |
@@ -168,3 +169,7 @@ Font samples center their visible glyph ink within menu rows, including faces wi
 ## Import source font folder — 2026-12-13
 
 Imported documents with no save path offer the adjacent `Fonts` folder from their source location. Saved-document paths take precedence; existing search exclusions and automation read roots still govern the offer. Source tracking covers lossless templates and survives replacement and recovery using existing session metadata. No font is loaded or installed by offering the folder. Scores and hours are unchanged. [Scope and verification](vectnor/source-font-folder.md).
+
+## Indic fallback layout — 2026-12-14
+
+Fallback prefers faces with script shaping support before nominal-only Unicode coverage. This corrects the reproduced Telugu default-font case, where a generic Unicode font drew detached marks despite the source text and editing clusters being intact. Explicit covering fonts and document-owned outline fonts retain their existing behavior. No stage, parity score or remaining-hour change. [Scope and verification](vectnor/telugu-fallback-layout.md).
