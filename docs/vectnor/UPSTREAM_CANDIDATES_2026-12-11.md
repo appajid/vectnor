@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Twenty-four catalog scopes have since been adapted locally, leaving **238 pending**: **213 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Twenty-five catalog scopes have since been adapted locally, leaving **237 pending**: **212 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **85**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **84**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -71,6 +71,10 @@ Appaji Ambarisha requested implementation of the full 262-item shortlist, includ
 ## Grouped compound clipping paths — 2026-12-13
 
 [#8129](https://github.com/storytold/vectorcraft/pull/8129) keeps clipping paths in ordinary groups as the subpaths of their surrounding compound mask. Adapted to the current monolithic reader; fill rules, paint compatibility and standalone-group behavior retained. [Scope and limits](grouped-compound-clips.md), [pinned audit](upstream-grouped-compound-clips-2026-12-13.json). All eight CI gates, native/web builds, grouped/ungrouped pixel comparisons, native subpath edit/undo/reopen and exact supplied-AI checks pass. Twenty-four catalog scopes are adapted; 238 remain pending. No upload.
+
+## Single-path Unite — 2026-12-14
+
+[#11663](https://github.com/storytold/vectorcraft/pull/11663) enables Unite on a lone contributing path or compound and uses each operation’s minimum for Repeat. Existing engine geometry/Undo retained. [Scope and limits](single-path-unite.md), [pinned audit](upstream-single-path-unite-2026-12-14.json). All eight CI gates, native/web builds and actual native button/undo/reopen checks pass. Twenty-five scopes adapted; 237 pending. No upload.
 
 ## Complete pending list
 
@@ -497,13 +501,12 @@ Prerequisites: Adapt to the older worker/control architecture without leaking pr
 
 ### Drawing, canvas, performance and hardware
 
-**P1 — Pathfinder and clipping correctness.** Enable single-path Unite and preserve clipping/transparency during cleanup and path operations.
+**P1 — Pathfinder and clipping correctness.** Preserve clipping/transparency during cleanup and path operations.
 
-Prerequisites: Unite UI is a direct candidate; clipping/compound operations need geometry and Undo tests.
+Prerequisites: Clipping/compound operations need geometry and Undo tests.
 
 | PR | Upstream state | Title |
 |---|---|---|
-| [#11663](https://github.com/storytold/vectorcraft/pull/11663) | Merged | Enable Pathfinder Unite on a single path | <!-- brand-ok: upstream PR title -->
 | [#8102](https://github.com/storytold/vectorcraft/pull/8102) | Merged | Fix #8093: Pathfinder takes a clip group's members where its mask shows them | <!-- brand-ok: upstream PR title -->
 | [#7956](https://github.com/storytold/vectorcraft/pull/7956) | Merged | Pathfinder: Outline edges keep their fill's opacity and blend mode | <!-- brand-ok: upstream PR title -->
 | [#9793](https://github.com/storytold/vectorcraft/pull/9793) | Merged | Clean Up: keep the clipping paths of groups and layers | <!-- brand-ok: upstream PR title -->

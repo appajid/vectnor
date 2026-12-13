@@ -1,0 +1,134 @@
+{
+  "date": "2026-12-14",
+  "verified_at": "2026-12-14T03:09:37.102073+05:30",
+  "task": "M6.single-path-unite",
+  "baseline": "0a4c0fd767b79205ac09fd36845abdf0d8b87a55",
+  "selected": [
+    {
+      "number": 11663,
+      "title": "Enable Pathfinder Unite on a single path",
+      "url": "https://github.com/storytold/vectorcraft/pull/11663",
+      "head_sha": "ba981359be9e1d3c5477ebc3786c7c4c90cf564e",
+      "base_sha": "aa0db8d1508863b689b34109219fbcb9cca8a385",
+      "merge_commit_sha": "cde47e200f3dc436d9b43072546323999cc39b39",
+      "merged": true,
+      "head_repo_full_name": "dotCooCoo/vectorcraft"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "pr": 11663,
+      "path": "crates/ui-egui/src/panels/pathfinder.rs",
+      "head": "ba981359be9e1d3c5477ebc3786c7c4c90cf564e",
+      "blob_sha1": "0276dd352ec33fed13941e7c8f9db781f24c5bb4",
+      "sha256": "454b75332f86b7abc15b7dfd4cb3e31954734942ed2e59a39a1f756dd22eb569",
+      "url": "https://github.com/storytold/vectorcraft/blob/ba981359be9e1d3c5477ebc3786c7c4c90cf564e/crates/ui-egui/src/panels/pathfinder.rs"
+    }
+  ],
+  "adaptation": [
+    "Enable Unite for one contributing path/compound in existing egui panel; the engine already supports normalization.",
+    "Share operation minimums with Divide, Outline and panel-menu Repeat. Other operations require two operands.",
+    "Use existing engine shape_count for a lone object; empty/noncontributing lone objects do not enable commands. Multi-selection behavior retained.",
+    "Preserve existing engine commands, geometry, Undo, file format and disabled compound-shape framework. No newer Craft UI or global Repeat system introduced."
+  ],
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5570,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_tests": 4
+    },
+    "baseline": "Two behavior regressions verified before production change: single-path button did not dispatch; empty layer counted as one operand. Other baseline attempts exposed icon/texture/menu-whitespace harness issues, corrected and not counted as behavior regressions.",
+    "focused": "Four actual egui frame tests pass: path and compound Unite with exact Undo, lone-object counting, successful menu Repeat Unite, disabled two-operand Repeat.",
+    "native": {
+      "status": "passed",
+      "point": {
+        "actual_unite_click": true,
+        "exact_undo_redo": true,
+        "actual_repeat_menu_click": true,
+        "repeat_exact_undo_redo": true,
+        "reopen": {
+          "closed_and_reloaded_from_disk": true,
+          "complete_layer_and_threads_exact": true,
+          "png_byte_identical": true,
+          "native_file": "united-point.vcnr"
+        }
+      },
+      "compound": {
+        "actual_single_compound_unite_click": true,
+        "exact_undo_redo": true,
+        "reopen": {
+          "closed_and_reloaded_from_disk": true,
+          "complete_layer_and_threads_exact": true,
+          "png_byte_identical": true,
+          "native_file": "united-compound.vcnr"
+        }
+      },
+      "visual_review": {
+        "initial_single_path_panel_inspected": true,
+        "united_contour_without_internal_edges_inspected": true,
+        "actual_repeat_menu_enabled_inspected": true,
+        "single_compound_panel_inspected": true,
+        "final_disk_reopened_result_inspected": true,
+        "unselected_reopened_art_correctly_disables_buttons": true
+      },
+      "native_binary_sha256": "48d9b0d6965830205dad5e6863f1a9345a4d6bb75fe178e3b453dbc0f9a3169d",
+      "preferences_saved": false
+    },
+    "builds": {
+      "native_app_cli": "passed, normal features",
+      "actual_web_wasm": "passed; existing missing_links.rs dead-code warning",
+      "bundle": {
+        "status": "refreshed locally",
+        "profile": "normal native development features, opt-level1, debug info disabled",
+        "binaries": [
+          {
+            "binary": "Vectnor",
+            "before": "ba76323511f6d1409cebfedab297252b5c248d701e9012d8ae59f0bed04e4d4b",
+            "after": "48d9b0d6965830205dad5e6863f1a9345a4d6bb75fe178e3b453dbc0f9a3169d"
+          },
+          {
+            "binary": "vectnor-cli",
+            "before": "ea50137f20d0529806e5246ef7383864b733e2d724b8a2648565b1431a9efed2",
+            "after": "ea50137f20d0529806e5246ef7383864b733e2d724b8a2648565b1431a9efed2"
+          }
+        ]
+      }
+    },
+    "unchanged_cli_provenance": {
+      "sha256": "ea50137f20d0529806e5246ef7383864b733e2d724b8a2648565b1431a9efed2",
+      "byte_identical_to_before": true,
+      "prior_audit": "telugu-fallback-layout-2026-12-13.json",
+      "reuse": "AI document/node/style/thread/warnings/artboard and independent Indic shaping proof from immediately preceding correction retained by identical CLI binary. No new run or new fidelity claim.",
+      "performance": "UI eligibility only; no geometry/renderer change or speed claim."
+    },
+    "rust_source_sha256": {
+      "crates/ui-egui/src/panels/pathfinder.rs": "7412f64b7883a87570f276a3f86ff4dbfc82199082540319ffa71d7c558b6453"
+    },
+    "verification_environment": {
+      "cache_relocation": "Original external volume disconnected twice; task files preserved locally and cache copied successfully to a separate volume. Original cache retained.",
+      "ci_temp": "APFS; build cache and normal-build temporaries remain external HFS.",
+      "existing_hfs_timestamp_limit": "Three unchanged link-watch tests fail with same-second rapid rewrites on HFS; all three pass on APFS. Four 30ms writes yield four APFS stamps but one HFS stamp. Recorded open in gaps; no link-watch fix claimed."
+    },
+    "owner_instruction_files": "pre-existing edits preserved/excluded"
+  },
+  "no_new_assets_fonts_dependencies_document_fields_or_interface_translations": true,
+  "catalog": {
+    "adapted": 25,
+    "pending": 237,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-14-single-path-unite (gitignored)",
+  "upload": "none"
+}

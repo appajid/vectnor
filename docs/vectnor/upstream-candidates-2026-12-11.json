@@ -1,17 +1,17 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 238,
+  "pending_count": 237,
   "priority_counts": {
-    "P1": 85,
+    "P1": 84,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 213,
+    "merged": 212,
     "open": 25
   },
-  "candidate_status": "Remaining candidates are metadata-based suitability; twenty-four catalog scopes have source-verified local adaptations.",
+  "candidate_status": "Remaining candidates are metadata-based suitability; twenty-five catalog scopes have source-verified local adaptations.",
   "already_adapted_this_round": [
     11450,
     11584,
@@ -506,14 +506,13 @@
       "priority": "P1",
       "label": "Pathfinder and clipping correctness",
       "numbers": [
-        11663,
         8102,
         7956,
         9793,
         10189
       ],
-      "why": "Enable single-path Unite and preserve clipping/transparency during cleanup and path operations.",
-      "needs": "Unite UI is a direct candidate; clipping/compound operations need geometry and Undo tests."
+      "why": "Preserve clipping/transparency during cleanup and path operations.",
+      "needs": "Clipping/compound operations need geometry and Undo tests."
     },
     {
       "area": "Drawing, canvas, performance and hardware",
@@ -3273,7 +3272,7 @@
       "chain": "Pathfinder and clipping correctness",
       "benefit": "Enable single-path Unite and preserve clipping/transparency during cleanup and path operations.",
       "prerequisites": "Unite UI is a direct candidate; clipping/compound operations need geometry and Undo tests.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M6.single-path-unite; source audit upstream-single-path-unite-2026-12-14.json"
     },
     {
       "number": 8102,
@@ -4465,7 +4464,14 @@
         8129
       ],
       "audit": "upstream-grouped-compound-clips-2026-12-13.json"
+    },
+    {
+      "task": "M6.single-path-unite",
+      "numbers": [
+        11663
+      ],
+      "audit": "upstream-single-path-unite-2026-12-14.json"
     }
   ],
-  "last_implementation_date": "2026-12-13"
+  "last_implementation_date": "2026-12-14"
 }

@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-14 · **Last updated:** 2026-12-14 · **Change:** minor (Indic fallback requires script layout; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-14 · **Last updated:** 2026-12-14 · **Change:** minor (single-path Pathfinder Unite #11663; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -116,6 +116,10 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 - **Estimate:** 30–50 h (the corpus and QA part blocks beta).
 
 ## G11 Correctness bugs in core tools
+
+**Resolved panel availability (2026-12-14):** #11663 exposes the existing single-path/compound Unite operation. Empty containers and noncontributing lone objects do not enable it; Repeat uses the same operation minimum. Existing geometry and Undo commands are retained. [Scope](vectnor/single-path-unite.md).
+
+**Verification finding (2026-12-14):** the existing linked-file watcher can miss equal-length rewrites within HFS’s one-second modification-time resolution. Three unchanged link-watch regressions fail with 30 ms rewrites on HFS and pass on APFS; a direct timestamp probe confirms the difference. This remains open. Pathfinder verification uses APFS test temporary files; its build cache remains external. No link-watch code change or parity-score claim.
 
 - **Missing:** Shape Builder still misses some planar regions and targets whole shapes (#937); merged line-grid seams (#893) and the recorded loose-end cutting regression are fixed; Transform effect dialog's invisible checkboxes and missing options (#885);
   PDF text boxes moving on open (#722); SVG units reverting to points (#864); bezier drag preview freezing (#834).
@@ -255,6 +259,7 @@ Telugu fallback correction: a generic font’s character coverage no longer outr
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-14 | minor | #11663: Pathfinder Unite accepts one path/compound; Repeat uses each operation’s operand requirements. Scores unchanged. |
 | 2026-12-14 | minor | Telugu/Indic fallback prefers script shaping rules over nominal Unicode coverage; explicit font choices retained. Scores unchanged. |
 | 2026-12-13 | minor | #8129: clipping paths grouped inside compounds become editable mask subpaths; scores unchanged. |
 | 2026-12-13 | minor | #9302: imported documents offer their source Fonts folder; read roots and saved paths respected. Scores unchanged. |
@@ -341,3 +346,7 @@ Clipping paths held in ordinary groups inside an AI compound path become that co
 ## Indic fallback layout — 2026-12-14
 
 Fallback prefers faces with script shaping support before nominal-only Unicode coverage. This corrects the reproduced Telugu default-font case, where a generic Unicode font drew detached marks despite the source text and editing clusters being intact. Explicit covering fonts and document-owned outline fonts retain their existing behavior. No stage, parity score or remaining-hour change. [Scope and verification](vectnor/telugu-fallback-layout.md).
+
+## Single-path Unite — 2026-12-14
+
+The Pathfinder panel enables Unite for one contributing path or compound, matching the existing engine command. Divide and Outline also accept one operand; other operations keep their two-operand requirement. Repeat uses the same minimum and empty/noncontributing lone objects do not count as art. No geometry algorithm, native-format field or parity-score change. [Scope and verification](vectnor/single-path-unite.md).
