@@ -2,7 +2,7 @@
 
 **Stage: alpha** · next: beta, ~13 points (ready for real work ~62% → ~75%, and reliable `.ai` exchange) and ~170–270 h away
 
-> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (Clean Up clipping-mask preservation #9793; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (compound transparency and mask ownership #10189; scores unchanged) · **Target:** public documentation and owner requirements
 
 Vectnor is a clean-room, open-source, pure-Rust reimplementation of the Adobe Illustrator workflow. It runs
 on macOS, Windows, Linux, FreeBSD and the web (WASM), and agents can drive all of it over MCP, the CLI and a JSON
@@ -116,6 +116,7 @@ Ranked; detail in [docs/roadmap.md](docs/roadmap.md) and [docs/gaps.md](docs/gap
 
 | Date | What landed |
 |---|---|
+| 2026-12-15 | M6.compound-transparency: compound Make/Release, whole-member Copy/Cut and nested-mask cloning retain effective appearance and ownership (#10189). |
 | 2026-12-15 | M6.cleanup-clipping-masks: Clean Up protects group/layer masks and their descendants (#9793); ordinary removal and Undo retained. |
 | 2026-12-14 | M9.outline-paint-style: live and panel Outline preserve layer transparency, blend and overprint (#7956); source and Undo retained. |
 | 2026-12-13 | #6480 plus vertical character controls, manual blocks and upright cluster layout; scores unchanged. |
@@ -149,6 +150,7 @@ The full pre-standard record of what landed is kept in [docs/roadmap.md](docs/ro
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-15 | minor | #10189: compound Make/Release retain effective transparency and opacity masks; whole-member Copy/Cut and nested-mask identity prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #9793: Clean Up preserves the complete clipping-mask subtree in groups and layers while removing ordinary junk. Source copyright wording restored; scores unchanged. |
 | 2026-12-14 | minor | #7956: live and destructive Pathfinder Outline retain the selected fill/stroke paint, opacity, blend and overprint. Scores unchanged. |
 | 2026-12-14 | minor | #6568: middle-click tab closing uses the existing save prompt; Cancel/source and other views retained. Vectnor addition, not scored. |
@@ -248,3 +250,7 @@ Outline takes the top visible non-None fill, otherwise the top visible painted s
 ## Clean Up clipping masks — 2026-12-15
 
 Clean Up skips the complete first-child clipping-mask subtree in both clipped groups and clipped layers, including compound/group members and empty text masks. Stray points, unpainted objects and empty text outside that subtree still follow the selected cleanup options, with one Undo/Redo step. Existing first-child mask ownership is retained; no geometry algorithm, document field or score change. [Scope and verification](vectnor/cleanup-clipping-masks.md).
+
+## Compound transparency — 2026-12-15
+
+Compound Make takes the effective backmost object’s paint and inherited transparency/mask; Release gives members the compound’s values, with independent mask-art IDs. Whole-member Copy/Cut preserves the parent appearance and mask while retaining unselected siblings. Nested mask cloning and clipboard layer-ID reservation cover stored art outside layer children. Partial-anchor fragment behavior, winding and true-Compound-only Release retain their current scope. No document field or score change. [Scope and verification](vectnor/compound-transparency.md).

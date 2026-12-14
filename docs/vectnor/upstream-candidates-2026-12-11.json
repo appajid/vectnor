@@ -1,17 +1,17 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 234,
+  "pending_count": 233,
   "priority_counts": {
-    "P1": 81,
+    "P1": 80,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 209,
+    "merged": 208,
     "open": 25
   },
-  "candidate_status": "Remaining candidates are metadata-based suitability; twenty-eight catalog scopes have source-verified local adaptations.",
+  "candidate_status": "Remaining candidates are metadata-based suitability; twenty-nine catalog scopes have source-verified local adaptations.",
   "already_adapted_this_round": [
     11450,
     11584,
@@ -506,8 +506,7 @@
       "priority": "P1",
       "label": "Pathfinder and clipping correctness",
       "numbers": [
-        8102,
-        10189
+        8102
       ],
       "why": "Preserve clipping/transparency during cleanup and path operations.",
       "needs": "Clipping/compound operations need geometry and Undo tests."
@@ -3325,7 +3324,7 @@
       "chain": "Pathfinder and clipping correctness",
       "benefit": "Enable single-path Unite and preserve clipping/transparency during cleanup and path operations.",
       "prerequisites": "Unite UI is a direct candidate; clipping/compound operations need geometry and Undo tests.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M6.compound-transparency; current compound/member clipboard and nested-mask prerequisites; source audit upstream-compound-transparency-2026-12-15.json"
     },
     {
       "number": 11631,
@@ -4489,6 +4488,13 @@
         9793
       ],
       "audit": "upstream-cleanup-clipping-masks-2026-12-15.json"
+    },
+    {
+      "task": "M6.compound-transparency",
+      "numbers": [
+        10189
+      ],
+      "audit": "upstream-compound-transparency-2026-12-15.json"
     }
   ],
   "last_implementation_date": "2026-12-15"

@@ -234,6 +234,10 @@ pub(crate) fn roots_of(doc: &Document, ids: Vec<NodeId>) -> Vec<NodeId> {
         })
         .collect();
     sel.dedup();
+    without_selected_ancestors(doc, &sel)
+}
+
+fn without_selected_ancestors(doc: &Document, sel: &[NodeId]) -> Vec<NodeId> {
     sel.iter()
         .copied()
         .filter(|id| {
@@ -244,12 +248,22 @@ pub(crate) fn roots_of(doc: &Document, ids: Vec<NodeId>) -> Vec<NodeId> {
         .collect()
 }
 
+/// Whole members of a compound can be copied independently. Partial-anchor copying keeps the
+/// existing behavior until the separate fragment-selection model is implemented.
+fn clipboard_roots(s: &Session) -> Result<Vec<NodeId>> {
+    let st = s.doc()?;
+    if !st.selection.anchors.is_empty() {
+        return selected_roots(s);
+    }
+    Ok(without_selected_ancestors(&st.doc, &st.selection.in_paint_order(&st.doc)))
+}
+
 fn copy(s: &mut Session, _: &Value) -> Result<Value> {
     // The Artboard tool copies its artboard (and the art on it).
     if s.tool_id() == "artboard" {
         return super::panelcmds::artboard_copy(s, &json!({}), false);
     }
-    let roots = selected_roots(s)?;
+    let roots = clipboard_roots(s)?;
     s.clipboard = Clipboard::copy(s.doc()?, &roots);
     Ok(json!({ "copied": s.clipboard.nodes.len() }))
 }
@@ -258,9 +272,9 @@ fn cut(s: &mut Session, p: &Value) -> Result<Value> {
     if s.tool_id() == "artboard" {
         return super::panelcmds::artboard_copy(s, &json!({}), true);
     }
-    // Copy promotes a compound member to its compound. Cut must remove the same objects it
-    // copied, while Clear on its own deletes exactly the selected members.
-    let ids = selected_roots(s)?;
+    // Cut removes the same whole objects Copy puts on the clipboard, including a selected
+    // compound member. Partial-anchor deletion retains its existing path-editing behavior.
+    let ids = clipboard_roots(s)?;
     copy(s, p)?;
     if s.doc()?.selection.anchors.is_empty() { clear(s, &json!({ "ids": ids })) } else { clear(s, &json!({})) }
 }

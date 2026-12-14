@@ -1,6 +1,6 @@
 # UI and interaction parity
 
-> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (Clean Up clipping-mask preservation #9793; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (compound transparency and mask ownership #10189; scores unchanged) · **Target:** public documentation and owner requirements
 
 How Vectnor's tools, handles, snapping and panels behave next to Illustrator's. A vector illustrator's
 trust is in the details: where a handle lands, what Shift and Alt do mid-drag, what a smart guide snaps to,
@@ -162,6 +162,8 @@ Layers panel. Eligible parameter-free panel commands and Duplicate can now recei
 
 ## Reviewed correctness fixes
 
+- Compound Make/Release and whole-member Copy/Cut retain effective paint/transparency/masks; Cut keeps unselected siblings, Copy pins inherited gradients and nested mask copies have independent stored IDs (#10189). [Evidence](vectnor/compound-transparency.md).
+
 - Clean Up retains complete clipping-mask subtrees in groups and layers, including compound/group members and blank text; ordinary junk removal and Undo/Redo remain active (#9793). [Evidence](vectnor/cleanup-clipping-masks.md).
 
 - Shape Builder line grids merge through shared edges; persisted loose-piece cutting regression fixed. Other region cases remain.
@@ -196,6 +198,7 @@ Exact-size rectangle/ellipse Alt-click uses the click as its centre; Polygon/Sta
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-15 | minor | #10189: compound Make/Release retain effective transparency and opacity masks; whole-member Copy/Cut and nested-mask identity prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #9793: Clean Up preserves the complete clipping-mask subtree in groups and layers while removing ordinary junk. Source copyright wording restored; scores unchanged. |
 | 2026-12-14 | minor | #6568: middle-click tab closing uses the existing save prompt; Cancel/source and other views retained. Vectnor addition, not scored. |
 | 2026-12-14 | minor | #11663: Pathfinder Unite accepts one path/compound; Repeat uses each operation’s operand requirements. Scores unchanged. |
@@ -227,3 +230,7 @@ A middle-click on a document tab or its close box follows the existing save/clos
 ## Clean Up clipping masks — 2026-12-15
 
 Clean Up skips the complete first-child clipping-mask subtree in both clipped groups and clipped layers, including compound/group members and empty text masks. Stray points, unpainted objects and empty text outside that subtree still follow the selected cleanup options, with one Undo/Redo step. Existing first-child mask ownership is retained; no geometry algorithm, document field or score change. [Scope and verification](vectnor/cleanup-clipping-masks.md).
+
+## Compound transparency — 2026-12-15
+
+Compound Make takes the effective backmost object’s paint and inherited transparency/mask; Release gives members the compound’s values, with independent mask-art IDs. Whole-member Copy/Cut preserves the parent appearance and mask while retaining unselected siblings. Nested mask cloning and clipboard layer-ID reservation cover stored art outside layer children. Partial-anchor fragment behavior, winding and true-Compound-only Release retain their current scope. No document field or score change. [Scope and verification](vectnor/compound-transparency.md).

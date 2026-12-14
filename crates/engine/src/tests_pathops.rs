@@ -7,6 +7,9 @@ use vectnor_geom::{FillRule, PathData, Rect};
 
 use super::*;
 
+#[path = "tests_compoundtransparency.rs"]
+mod compoundtransparency;
+
 fn session() -> Session {
     let mut s = Session::new();
     s.execute("file.new", &json!({"width": 800, "height": 600})).unwrap();

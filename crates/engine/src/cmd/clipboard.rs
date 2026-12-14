@@ -18,7 +18,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use vectnor_brush::Brush;
 use vectnor_color::Swatch;
-use vectnor_doc::{Document, GraphicStyle, ImageBlob, Node, NodeId, PatternDef, Symbol, TextStyleDef};
+use vectnor_doc::{Document, GraphicStyle, ImageBlob, Node, NodeId, NodeKind, PatternDef, Symbol, TextStyleDef};
 use vectnor_geom::Rect;
 
 pub use flavours::{BITMAP, EMF, FILE_HEAD, Flavour, PASTE_ORDER, PDF, PNG, SVG, TEXT, file_flavour, is_address};
@@ -26,6 +26,18 @@ pub(crate) use resources::SwatchChoices;
 
 use super::*;
 use crate::DocState;
+
+/// Stored opacity-mask art has node ids too, although it lives outside the layer tree.
+fn highest_owned_id(n: &Node) -> u64 {
+    let mut highest = n.id.0;
+    for child in n.children().into_iter().flatten() {
+        highest = highest.max(highest_owned_id(child));
+    }
+    if let Some(mask) = &n.mask {
+        highest = highest.max(highest_owned_id(&mask.art));
+    }
+    highest
+}
 
 pub fn specs() -> Vec<CommandSpec> {
     let mut v = vec![
@@ -102,9 +114,26 @@ impl Clipboard {
         let d = &*st.doc;
         let mut nodes = vec![];
         let mut source_layers = vec![];
+        let mut compound_bounds: BTreeMap<NodeId, Option<Rect>> = BTreeMap::new();
         for id in roots {
             let (Some(n), Some(anc)) = (d.node(*id), d.ancestry(*id)) else { continue };
-            nodes.push(n.clone());
+            let mut piece = n.clone();
+            let parent = anc.iter().rev().skip(1).find_map(|id| d.node(*id).filter(|n| matches!(n.kind, NodeKind::Compound { .. })));
+            if let Some(parent) = parent
+                && let (NodeKind::Compound { rule: parent_rule, .. }, NodeKind::Path { rule, .. }) = (&parent.kind, &mut piece.kind)
+            {
+                *rule = *parent_rule;
+                piece.appearance = parent.appearance.clone();
+                if parent.appearance.has_unplaced_gradient()
+                    && let Some(bounds) = *compound_bounds.entry(parent.id).or_insert_with(|| parent.geometric_bounds())
+                {
+                    piece.appearance.pin_gradients(bounds);
+                }
+                super::object::copy_transparency(&mut piece, parent);
+                let style = parent.graphic_style.and_then(|id| d.graphic_style_by_id(id)).filter(|g| super::style::in_sync(&piece, g)).map(|g| g.id);
+                piece.graphic_style = style;
+            }
+            nodes.push(piece);
             // The nearest enclosing layer (or sublayer).
             source_layers.push(anc.iter().rev().skip(1).find_map(|a| d.node(*a).filter(|l| l.is_layer())).and_then(|l| l.name.clone()));
         }
@@ -156,10 +185,7 @@ impl Clipboard {
         }
         // The layer's id is above every copied object's, so the document saves and reopens as
         // a native file.
-        let mut top = 0;
-        for n in &self.nodes {
-            n.walk(&mut |c| top = top.max(c.id.0));
-        }
+        let top = self.nodes.iter().map(highest_owned_id).max().unwrap_or(0);
         let mut layer = Node::layer(NodeId(top.saturating_add(1)), "Clipboard", vectnor_doc::LayerColor::Preset(0));
         if let Some(ch) = layer.children_mut() {
             *ch = self.nodes.iter().cloned().map(Arc::new).collect();

@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (Clean Up clipping-mask preservation #9793; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (compound transparency and mask ownership #10189; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -63,6 +63,8 @@ from G14 and the budget run of G15: **~170–270 h** one agent, ~50–80 h wall 
 
 ## G9 Illustrator `.ai` and EPS files from real users
 
+- **Observed locally (2026-12-15):** During #10189 verification, the unchanged frozen pre-change importer produced different text/font data and artwork from its earlier capture. The user source hash was unchanged and sequential fresh old/new CLI output matched exactly, without ignored fields. Cause unassigned; temporal importer/font determinism remains open. [Audit](vectnor/upstream-compound-transparency-2026-12-15.json).
+
 - **Completed locally (2026-12-13):** #8129 keeps grouped clipping paths as subpaths of their compound mask; original synthetic mask geometry/render/native reopen and supplied-AI checks recorded. [Evidence](vectnor/grouped-compound-clips.md).
 
 - **Completed locally (2026-12-13):** Missing Fonts offers the package Fonts folder for an unsaved import, with source tracking, saved-path precedence and read/search rules (#9302). [Evidence](vectnor/source-font-folder.md).
@@ -116,6 +118,8 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 - **Estimate:** 30–50 h (the corpus and QA part blocks beta).
 
 ## G11 Correctness bugs in core tools
+
+**Completed locally (2026-12-15):** #10189 and required local compound/clipboard prerequisites retain object transparency, opacity masks and independent nested mask IDs. Whole-member Copy/Cut keeps siblings; unsupported group contents are refused without losing editable text. [Scope](vectnor/compound-transparency.md). Broader geometry, partial-anchor clipboard and correctness gaps remain.
 
 **Completed locally (2026-12-15):** #9793 protects whole clipping-mask subtrees during Clean Up in groups and layers. Ordinary junk is still removed with one Undo/Redo step. [Scope](vectnor/cleanup-clipping-masks.md). Broader correctness gaps below remain open.
 
@@ -265,6 +269,7 @@ Telugu fallback correction: a generic font’s character coverage no longer outr
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-15 | minor | #10189: compound Make/Release retain effective transparency and opacity masks; whole-member Copy/Cut and nested-mask identity prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #9793: Clean Up preserves the complete clipping-mask subtree in groups and layers while removing ordinary junk. Source copyright wording restored; scores unchanged. |
 | 2026-12-14 | minor | #7956: live and destructive Pathfinder Outline retain the selected fill/stroke paint, opacity, blend and overprint. Scores unchanged. |
 | 2026-12-14 | minor | #6568: middle-click tab closing uses the existing save prompt; Cancel/source and other views retained. Vectnor addition, not scored. |
@@ -371,3 +376,7 @@ Outline takes the top visible non-None fill, otherwise the top visible painted s
 ## Clean Up clipping masks — 2026-12-15
 
 Clean Up skips the complete first-child clipping-mask subtree in both clipped groups and clipped layers, including compound/group members and empty text masks. Stray points, unpainted objects and empty text outside that subtree still follow the selected cleanup options, with one Undo/Redo step. Existing first-child mask ownership is retained; no geometry algorithm, document field or score change. [Scope and verification](vectnor/cleanup-clipping-masks.md).
+
+## Compound transparency — 2026-12-15
+
+Compound Make takes the effective backmost object’s paint and inherited transparency/mask; Release gives members the compound’s values, with independent mask-art IDs. Whole-member Copy/Cut preserves the parent appearance and mask while retaining unselected siblings. Nested mask cloning and clipboard layer-ID reservation cover stored art outside layer children. Partial-anchor fragment behavior, winding and true-Compound-only Release retain their current scope. No document field or score change. [Scope and verification](vectnor/compound-transparency.md).

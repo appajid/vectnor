@@ -1179,6 +1179,9 @@ impl Document {
             let old: Vec<Arc<Node>> = std::mem::take(ch);
             *ch = old.iter().map(|c| Arc::new(self.reid(c))).collect();
         }
+        if let Some(mask) = &mut n.mask {
+            mask.art = Arc::new(self.reid(&mask.art));
+        }
         n
     }
 }
@@ -1396,6 +1399,37 @@ mod tests {
         assert_ne!(copy.id, g);
         let ids: Vec<NodeId> = copy.children().unwrap().iter().map(|c| c.id).collect();
         assert!(!ids.contains(&a) && !ids.contains(&b));
+    }
+
+    #[test]
+    fn compound_mask_reid_clones_nested_mask_art_and_preserves_source() {
+        let (mut d, a, b) = doc_with_rects();
+        let mut member = (*d.remove(b).unwrap()).clone();
+        let nested_id = d.alloc_id();
+        let nested = Node::path(nested_id, shapes::rectangle(Rect::new(0.0, 0.0, 5.0, 5.0)), Appearance::default_art());
+        member.mask = Some(Box::new(node::OpacityMask::new(nested, false)));
+        member.mask.as_mut().unwrap().invert = true;
+        let mask_id = d.alloc_id();
+        let art = Node::group(mask_id, vec![Arc::new(member)]);
+        d.node_mut(a).unwrap().mask = Some(Box::new(node::OpacityMask::new(art, true)));
+        let source = d.node(a).unwrap().clone();
+        let original = source.clone();
+        let copy = d.reid(&source);
+        assert_eq!(source, original);
+        assert_eq!(d.node(a), Some(&original));
+        assert_ne!(copy.id, a);
+        let m = copy.mask.as_ref().unwrap();
+        assert_ne!(m.art.id, mask_id);
+        assert!(m.clip && !m.invert && m.linked);
+        let child = &m.art.children().unwrap()[0];
+        assert_ne!(child.id, b);
+        let nested_copy = child.mask.as_ref().unwrap();
+        assert_ne!(nested_copy.art.id, nested_id);
+        assert!(nested_copy.invert && !nested_copy.clip);
+        assert_eq!(nested_copy.art.path_data(), original.mask.as_ref().unwrap().art.children().unwrap()[0].mask.as_ref().unwrap().art.path_data());
+        let ids = [copy.id, m.art.id, child.id, nested_copy.art.id];
+        assert!(ids.iter().all(|id| ![a, b, mask_id, nested_id].contains(id)));
+        assert_eq!(ids.into_iter().collect::<std::collections::HashSet<_>>().len(), 4);
     }
 
     #[test]
