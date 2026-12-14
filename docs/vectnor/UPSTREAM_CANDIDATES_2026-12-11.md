@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Twenty-five catalog scopes have since been adapted locally, leaving **237 pending**: **212 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Twenty-six catalog scopes have since been adapted locally, leaving **236 pending**: **211 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **84**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **83**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -75,6 +75,10 @@ Appaji Ambarisha requested implementation of the full 262-item shortlist, includ
 ## Single-path Unite — 2026-12-14
 
 [#11663](https://github.com/storytold/vectorcraft/pull/11663) enables Unite on a lone contributing path or compound and uses each operation’s minimum for Repeat. Existing engine geometry/Undo retained. [Scope and limits](single-path-unite.md), [pinned audit](upstream-single-path-unite-2026-12-14.json). All eight CI gates, native/web builds and actual native button/undo/reopen checks pass. Twenty-five scopes adapted; 237 pending. No upload.
+
+## Middle-click document tabs — 2026-12-14
+
+[#6568](https://github.com/storytold/vectorcraft/pull/6568) closes a tab through the existing save prompt, with local session identity/tool preservation and journal prerequisites. [Scope](middle-click-tabs.md), [pinned audit and native-input qualifications](upstream-middle-click-tabs-2026-12-14.json). All eight CI gates and native/web builds pass; actual Middle/Cancel button, Telugu continuity and replay regressions pass headlessly. Explicit native source/view/reopen commands and fresh exact supplied-AI comparison pass. Twenty-six scopes adapted;236 pending. No upload.
 
 ## Complete pending list
 
@@ -559,7 +563,6 @@ Prerequisites: Keep Welcome thumbnails and the local canvas scrollbar implementa
 | [#11158](https://github.com/storytold/vectorcraft/pull/11158) | Merged | Canvas: wheel zoom keeps the point under the pointer off the artboard (carries #10415) | <!-- brand-ok: upstream PR title -->
 | [#6911](https://github.com/storytold/vectorcraft/pull/6911) | Merged | View: the art keeps its size at a zoom whatever the UI Scaling | <!-- brand-ok: upstream PR title -->
 | [#5774](https://github.com/storytold/vectorcraft/pull/5774) | Merged | Document tabs: views stay with their documents when one batch closes and moves documents (#5663) | <!-- brand-ok: upstream PR title -->
-| [#6568](https://github.com/storytold/vectorcraft/pull/6568) | Merged | Document tabs: a middle-click closes the tab, as the × does (#6506) | <!-- brand-ok: upstream PR title -->
 | [#11653](https://github.com/storytold/vectorcraft/pull/11653) | Open proposal | Canvas: the Contextual Task Bar stays clear of the scroll bars | <!-- brand-ok: upstream PR title -->
 | [#10171](https://github.com/storytold/vectorcraft/pull/10171) | Open proposal | Full Screen Mode left right after it was entered puts the window back (#8819) | <!-- brand-ok: upstream PR title -->
 

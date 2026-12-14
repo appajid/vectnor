@@ -1,6 +1,6 @@
 # Roadmap: milestones and what's next
 
-> **Last reviewed:** 2026-12-14 · **Last updated:** 2026-12-14 · **Change:** minor (single-path Pathfinder Unite #11663; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-14 · **Last updated:** 2026-12-14 · **Change:** minor (middle-click document tabs #6568; scores unchanged) · **Target:** public documentation and owner requirements
 
 Forward-looking plan. Where Vectnor stands is in [`ROADMAP.md`](../ROADMAP.md) and
 [target-app-parity.md](target-app-parity.md); the ranked work list is [gaps.md](gaps.md). Hours are Opus 5.5
@@ -62,7 +62,7 @@ Historical overall effort/readiness estimates await scope reassessment.
 | M8 | Transform & distort (Puppet Warp, Liquify tools, Envelopes, Blends, Perspective Grid) | ✅ done (M8.1–M8.20 on 2026-10-06, fidelity pass): Liquify Tool Options with one shared brush, pen pressure, hold-to-apply, a safe scope and incremental strokes; tool options that last; Puppet Warp rotation, multi-select, Control bar and a rest-shape session that follows Undo; Width tool on compound paths; Envelope dialogs with preview, Reset with Warp/Mesh, full Envelope Options, type/images/symbols/appearance/gradients/patterns distorted on canvas and in every export, warps that keep their frame, Edit Contents, mesh handles and Control bar; Blend Options, anchor-targeted Blend tool, editable spine, keys picked on the canvas, faithful interpolation and knockout; Perspective Grid with Define Grid, presets, lock/snap/rulers, widgets, the 1–4 plane switch, movable planes, Perspective Selection scale/copy/perpendicular/Transform Again, and type and symbols truly projected with Edit Text. Left: Anti-Alias and Preserve Shape output, warp-envelope point editing, brush interpolation in blends, Free Transform/Scale/Reflect along a rotated box | 2–4 |
 | M9 | Live effects (+ 3D & Materials) | 🟡 2D effects done incl. Effect → Pathfinder, Color Adjustments and Document Raster Effects Settings; initial Revolve only; SVG Filters, remaining raster effects and 3D pending | 81–130 |
 | M10 | Brushes, symbols, patterns, Repeat | 🟡 brush rename/delete reaches supported masks/definition art; pattern swatches (5 tile types, Pattern Options, editing mode, SVG `<pattern>`/PDF export) and live Repeat (radial/grid/mirror) done; brushes/symbols in progress | 23–37 |
-| M11 | Artboards & views (artboard panel/tool with Move Artwork for X/Y fields and Artboard Options, Trim View, middle-button pan, print tiling and the status bar's artboard navigator done; multiple windows, presentation polish) | 🟡 | 15–25 |
+| M11 | Artboards & views (artboard panel/tool with Move Artwork for X/Y fields and Artboard Options, Trim View, middle-button pan, print tiling and the status bar's artboard navigator done; multiple windows, presentation polish) | 🟡 ; middle-click document tabs use the existing save prompt (#6568) | 15–25 |
 | M12 | Advanced color & art (CMYK/ICC, separations, Gradient Mesh, Live Paint, Image Trace, Graphs) | 🟡 Gradient Mesh, Live Paint, Image Trace (13 presets, 18 ms/1k² image; the Flat Logo mode places edges to a fraction of a pixel, restores sharp corners, snaps lines and circles, and refuses gradients), Recolor Artwork, colour management (ICC, soft proofing, separations preview), Graphs (all 9 tools, Graph Data/Type, group-selected series colours persist through regenerate/save/open) done; graph Design/Column/Marker designs pending | 6–10 |
 | M13 | Automation (Actions ✅ record/playback, persisted; variables, scripting, batch) | 🟡 | 18–27 |
 | M14 | 1.0 polish (preferences, shortcut editor, workspaces, accessibility, packaging for all OSes) | 🟡 Preferences, shortcut editor (chords with Shift and a punctuation key fire as typed), workspaces, a custom title bar on Windows/Linux with a Home button, content-sized dialogs, menus that scroll when longer than the window and macOS native menu dismissal done (M14.8); an experimental, unsupported Windows 7 x64 portable OpenGL build (not verified by maintainers); accessibility and broader Windows/Linux packaging/QA pending | 18–28 |
@@ -83,6 +83,7 @@ After placed documents (File › Place of a `.vcnr` file, linked), M4.14–M4.98
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-14 | minor | #6568: middle-click tab closing uses the existing save prompt; Cancel/source and other views retained. Vectnor addition, not scored. |
 | 2026-12-14 | minor | #11663: Pathfinder Unite accepts one path/compound; Repeat uses each operation’s operand requirements. Scores unchanged. |
 | 2026-12-14 | minor | Telugu/Indic fallback prefers script shaping rules over nominal Unicode coverage; explicit font choices retained. Scores unchanged. |
 | 2026-12-13 | minor | #8129: clipping paths grouped inside compounds become editable mask subpaths; scores unchanged. |
@@ -179,3 +180,7 @@ Fallback prefers faces with script shaping support before nominal-only Unicode c
 ## Single-path Unite — 2026-12-14
 
 The Pathfinder panel enables Unite for one contributing path or compound, matching the existing engine command. Divide and Outline also accept one operand; other operations keep their two-operand requirement. Repeat uses the same minimum and empty/noncontributing lone objects do not count as art. No geometry algorithm, native-format field or parity-score change. [Scope and verification](vectnor/single-path-unite.md).
+
+## Middle-click document tabs — 2026-12-14
+
+A middle-click on a document tab or its close box follows the existing save/close flow. Modified documents ask first and Cancel retains their source. Closing another clean tab retains the active document and remaining view settings. This Vectnor addition is not scored; the current single-view model and broader window/view gaps remain. [Scope and verification](vectnor/middle-click-tabs.md).

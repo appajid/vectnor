@@ -132,3 +132,80 @@ fn options_are_saved_with_the_preferences() {
     t.execute("prefs.reset", &json!({})).unwrap();
     assert_eq!(t.prefs.tool_settings["polygon"]["sides"], json!(9));
 }
+
+#[test]
+fn background_tab_close_preserves_document_identity_and_tool_settings() {
+    for (active, closed, remaining_active) in [(0, 2, 0), (2, 0, 2), (1, 1, 2), (2, 2, 1)] {
+        let mut s = session();
+        for _ in 0..2 {
+            s.execute("file.new", &json!({"created":null})).unwrap();
+        }
+        let uids: Vec<_> = s.documents().iter().map(|d| d.uid).collect();
+        s.set_active(active);
+        select(&mut s, "spiral");
+        s.set_tool_option("segments", &json!(14));
+        let documents: Vec<_> = s.documents().iter().map(|d| serde_json::to_value(d.doc.as_ref()).unwrap()).collect();
+        s.execute("file.close", &json!({"index":closed})).unwrap();
+        assert_eq!(s.active().unwrap().uid, uids[remaining_active]);
+        assert_eq!(s.tool_options()["segments"], 14);
+        for (i, doc) in s.documents().iter().enumerate() {
+            let original = if i >= closed { i + 1 } else { i };
+            assert_eq!(doc.uid, uids[original]);
+            assert_eq!(serde_json::to_value(doc.doc.as_ref()).unwrap(), documents[original]);
+        }
+        assert!(!s.close_document(99));
+        while !s.documents().is_empty() {
+            s.execute("file.close", &json!({})).unwrap();
+        }
+        assert!(s.active_index().is_none());
+    }
+}
+
+#[test]
+fn background_tab_close_keeps_live_telugu_typing_and_journals_the_close() {
+    use vectnor_tools::{Mods, PointerEvent, PointerKind, ToolKey};
+    let mut s = Session::new();
+    s.prefs.placeholder_text = false;
+    for _ in 0..2 {
+        s.execute("file.new", &json!({"width":800,"height":600,"created":null})).unwrap();
+    }
+    let active = s.active().unwrap().uid;
+    let v = ViewInfo::default();
+    s.select_tool("type", v).unwrap();
+    for kind in [PointerKind::Down, PointerKind::Up] {
+        s.pointer(&PointerEvent::new(kind, 100.0, 100.0), v).unwrap();
+    }
+    let id = s.doc().unwrap().selection.objects[0];
+    s.tool_text("క్", v).unwrap();
+    assert!(s.in_interaction());
+    let before = serde_json::to_value(s.doc().unwrap().doc.as_ref()).unwrap();
+    let options = s.tool_options();
+    let undo = s.doc().unwrap().history.undo.len();
+    s.execute("file.close", &json!({"index":0})).unwrap();
+    assert_eq!(s.active().unwrap().uid, active);
+    assert!(s.in_interaction());
+    assert!(s.tool_wants_text());
+    assert_eq!(s.tool_options(), options);
+    assert_eq!(serde_json::to_value(s.doc().unwrap().doc.as_ref()).unwrap(), before);
+    assert_eq!(s.doc().unwrap().history.undo.len(), undo);
+    assert_eq!(s.journal.last().unwrap().0, "file.close");
+    s.tool_text("ష", v).unwrap();
+    s.tool_key(ToolKey::Escape, Mods::default(), v).unwrap();
+    let text = |s: &Session| {
+        let vectnor_doc::NodeKind::Text(t) = &s.doc().unwrap().doc.node(id).unwrap().kind else { panic!("text") };
+        t.plain_text()
+    };
+    assert_eq!(text(&s), "క్ష");
+    let expected = serde_json::to_value(s.doc().unwrap().doc.as_ref()).unwrap();
+    let mut replay = Session::new();
+    replay.prefs.placeholder_text = false;
+    for (command, params) in &s.journal {
+        replay.execute(command, params).unwrap();
+    }
+    assert_eq!(replay.documents().len(), 1);
+    assert_eq!(serde_json::to_value(replay.doc().unwrap().doc.as_ref()).unwrap(), expected);
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(text(&s), "");
+    s.execute("edit.redo", &json!({})).unwrap();
+    assert_eq!(text(&s), "క్ష");
+}

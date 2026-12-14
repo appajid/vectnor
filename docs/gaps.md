@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-14 · **Last updated:** 2026-12-14 · **Change:** minor (single-path Pathfinder Unite #11663; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-14 · **Last updated:** 2026-12-14 · **Change:** minor (middle-click document tabs #6568; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -200,6 +200,8 @@ Telugu fallback correction: a generic font’s character coverage no longer outr
 
 ## G7 Views and windows
 
+- **Local input addition (2026-12-14):** #6568 closes a document tab or its × on middle-click through the existing unsaved-change flow. Cancel preserves the source; clean nonactive closes preserve the active document and other view settings. This convenience does not close the missing multi-window/view foundations below. [Scope](vectnor/middle-click-tabs.md).
+
 - **Missing:** multiple windows and Window › Arrange (Cascade, Tile, Float in Window, Consolidate All Windows),
   panels on another monitor, New View/Edit Views, global and video rulers.
 - **Estimate:** 15–25 h.
@@ -259,6 +261,7 @@ Telugu fallback correction: a generic font’s character coverage no longer outr
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-14 | minor | #6568: middle-click tab closing uses the existing save prompt; Cancel/source and other views retained. Vectnor addition, not scored. |
 | 2026-12-14 | minor | #11663: Pathfinder Unite accepts one path/compound; Repeat uses each operation’s operand requirements. Scores unchanged. |
 | 2026-12-14 | minor | Telugu/Indic fallback prefers script shaping rules over nominal Unicode coverage; explicit font choices retained. Scores unchanged. |
 | 2026-12-13 | minor | #8129: clipping paths grouped inside compounds become editable mask subpaths; scores unchanged. |
@@ -350,3 +353,7 @@ Fallback prefers faces with script shaping support before nominal-only Unicode c
 ## Single-path Unite — 2026-12-14
 
 The Pathfinder panel enables Unite for one contributing path or compound, matching the existing engine command. Divide and Outline also accept one operand; other operations keep their two-operand requirement. Repeat uses the same minimum and empty/noncontributing lone objects do not count as art. No geometry algorithm, native-format field or parity-score change. [Scope and verification](vectnor/single-path-unite.md).
+
+## Middle-click document tabs — 2026-12-14
+
+A middle-click on a document tab or its close box follows the existing save/close flow. Modified documents ask first and Cancel retains their source. Closing another clean tab retains the active document and remaining view settings. This Vectnor addition is not scored; the current single-view model and broader window/view gaps remain. [Scope and verification](vectnor/middle-click-tabs.md).

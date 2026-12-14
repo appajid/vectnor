@@ -186,3 +186,42 @@ fn offset_path_previews() {
     cancel(&mut app);
     assert_eq!(count(&app), 1, "rolled back");
 }
+
+#[test]
+fn save_changes_cancel_button_keeps_a_background_tabs_source() {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    let picks = Arc::new(AtomicUsize::new(0));
+    let observed = picks.clone();
+    let services = crate::Services {
+        pick_save: Some(Box::new(move |_| {
+            observed.fetch_add(1, Ordering::SeqCst);
+            None
+        })),
+        ..Default::default()
+    };
+    let mut app = VectnorApp::new(Session::new(), services);
+    for _ in 0..3 {
+        app.run("file.new", json!({"width":600,"height":300})).unwrap();
+    }
+    app.session.set_active(1);
+    app.run("text.create", json!({"x":30,"y":100,"text":"తెలుగు క్ష శ్రీ"})).unwrap();
+    let before = serde_json::to_value(app.session.documents()[1].doc.as_ref()).unwrap();
+    let identities: Vec<_> = app.session.documents().iter().map(|d| d.uid).collect();
+    app.session.set_active(2);
+    crate::unsaved::close(&mut app, 1).unwrap();
+    assert_eq!(app.ui.dialog.as_ref().unwrap().kind, crate::unsaved::KIND);
+    let ctx = ctx();
+    settle(&ctx, &mut app);
+    let texts = frame(&ctx, &mut app, vec![]);
+    let at = texts.iter().find(|(s, _)| s == "Cancel").unwrap().1.center();
+    click(&ctx, &mut app, at);
+    assert!(app.ui.dialog.is_none());
+    assert_eq!(app.session.documents().len(), 3);
+    assert_eq!(app.session.documents().iter().map(|d| d.uid).collect::<Vec<_>>(), identities);
+    assert_eq!(serde_json::to_value(app.session.documents()[1].doc.as_ref()).unwrap(), before);
+    assert!(app.session.documents()[1].is_dirty());
+    assert_eq!(picks.load(Ordering::SeqCst), 0, "Cancel must not invoke Save As");
+}

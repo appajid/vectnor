@@ -1098,7 +1098,10 @@ impl Session {
         if index >= self.docs.len() {
             return false;
         }
-        self.reset_tool_for_doc_switch();
+        let old_active = self.active;
+        if old_active == Some(index) {
+            self.reset_tool_for_doc_switch();
+        }
         // Closed (saved or discarded): nothing left to recover.
         let uid = self.docs[index].uid;
         cmd::recovery::forget(self, uid);
@@ -1106,7 +1109,20 @@ impl Session {
         if let Some(stash) = &mut self.batch_stash {
             stash.push(old);
         }
-        self.active = if self.docs.is_empty() { None } else { Some(index.min(self.docs.len() - 1)) };
+        self.active = if self.docs.is_empty() {
+            None
+        } else {
+            Some(match old_active {
+                Some(active) if active != index => {
+                    if active > index {
+                        active - 1
+                    } else {
+                        active
+                    }
+                }
+                _ => index.min(self.docs.len() - 1),
+            })
+        };
         true
     }
 
@@ -1131,7 +1147,9 @@ impl Session {
         if self.depth == 0 {
             self.inherit_new_art();
         }
-        if spec.journal && self.depth == 0 && self.active().is_none_or(|d| d.interaction.is_none()) {
+        // Closing another document is a workspace action, independent of the active typing/drag
+        // interaction. Keep it in the journal even while that interaction remains open.
+        if spec.journal && self.depth == 0 && (id == "file.close" || self.active().is_none_or(|d| d.interaction.is_none())) {
             let p = self.noted(params);
             self.journal.push((id.to_string(), p));
         }
