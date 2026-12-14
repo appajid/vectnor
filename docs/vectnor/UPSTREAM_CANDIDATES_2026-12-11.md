@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Twenty-seven catalog scopes have since been adapted locally, leaving **235 pending**: **210 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Twenty-eight catalog scopes have since been adapted locally, leaving **234 pending**: **209 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **82**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **81**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -83,6 +83,10 @@ Appaji Ambarisha requested implementation of the full 262-item shortlist, includ
 ## Pathfinder Outline appearance — 2026-12-14
 
 [#7956](https://github.com/storytold/vectorcraft/pull/7956): live and destructive Outline retain fill/stroke transparency, blend and overprint. Newer Mix/Trap systems remain absent. [Scope](outline-paint-style.md), [pinned verification](upstream-outline-paint-style-2026-12-14.json). All eight CI gates and native/web builds pass, including literal paint oracles, source/Undo, close/reopen and fresh exact supplied-AI comparison. Twenty-seven scopes adapted;235 pending. No upload.
+
+## Clean Up clipping masks — 2026-12-15
+
+[#9793](https://github.com/storytold/vectorcraft/pull/9793) protects entire group/layer clipping-mask subtrees. Ordinary junk removal, exact Undo/Redo and disk reopen remain verified. [Scope](cleanup-clipping-masks.md), [pinned audit](upstream-cleanup-clipping-masks-2026-12-15.json). Full CI/native/web and all eight original source/PNG cases pass; fresh supplied-AI comparison is exact. Twenty-eight scopes adapted;234 pending. No upload.
 
 ## Complete pending list
 
@@ -516,7 +520,6 @@ Prerequisites: Clipping/compound operations need geometry and Undo tests.
 | PR | Upstream state | Title |
 |---|---|---|
 | [#8102](https://github.com/storytold/vectorcraft/pull/8102) | Merged | Fix #8093: Pathfinder takes a clip group's members where its mask shows them | <!-- brand-ok: upstream PR title -->
-| [#9793](https://github.com/storytold/vectorcraft/pull/9793) | Merged | Clean Up: keep the clipping paths of groups and layers | <!-- brand-ok: upstream PR title -->
 | [#10189](https://github.com/storytold/vectorcraft/pull/10189) | Merged | Compound Paths: Make and Release keep the transparency and opacity mask | <!-- brand-ok: upstream PR title -->
 
 **P2 — Clipping order, release and Draw Inside.** Preserve mask identity/intersections and avoid deleting Shaper/Draw Inside art.

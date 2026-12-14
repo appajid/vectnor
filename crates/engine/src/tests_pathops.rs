@@ -377,6 +377,125 @@ fn clean_up_removes_junk() {
     assert!(d.node(unpainted).is_none() && d.node(stray).is_none() && d.node(empty).is_none());
 }
 
+fn cleanup_mask_fixture(layer: bool, kind: &str) -> (Session, NodeId, NodeId) {
+    let mut s = session();
+    let art = rect(&mut s, 0.0, 0.0, 100.0, 100.0);
+    let mask = if kind == "text" {
+        text(&mut s, "  ", 12.0)
+    } else {
+        let outline = rect(&mut s, 10.0, 10.0, 70.0, 70.0);
+        if kind == "path" {
+            outline
+        } else {
+            let stray = NodeId(s.execute("path.create", &json!({"anchors": [{"x": 12, "y": 12}]})).unwrap()["id"].as_u64().unwrap());
+            let mut members = vec![outline, stray];
+            if kind == "group" {
+                let blank = text(&mut s, "", 12.0);
+                let unpainted = rect(&mut s, 20.0, 20.0, 10.0, 10.0);
+                set_fill(&mut s, unpainted, Color::WHITE);
+                s.edit("Unpainted mask member", |d, _| {
+                    d.node_mut(unpainted).unwrap().appearance = Appearance::default();
+                    Ok(())
+                })
+                .unwrap();
+                members.extend([blank, unpainted]);
+            }
+            s.execute("select.set", &json!({"ids": members.iter().map(|id| id.0).collect::<Vec<_>>()})).unwrap();
+            let command = if kind == "compound" { "object.compoundPath.make" } else { "object.group" };
+            NodeId(s.execute(command, &json!({})).unwrap()["id"].as_u64().unwrap())
+        }
+    };
+    s.edit("Unpainted clipping mask", |d, _| {
+        let n = d.node_mut(mask).unwrap();
+        n.appearance = Appearance::default();
+        if let NodeKind::Path { clipping, .. } = &mut n.kind {
+            *clipping = true;
+        }
+        Ok(())
+    })
+    .unwrap();
+    let container = if layer {
+        s.doc().unwrap().current_layer().unwrap()
+    } else {
+        s.execute("select.set", &json!({"ids": [art.0, mask.0]})).unwrap();
+        NodeId(s.execute("object.group", &json!({})).unwrap()["id"].as_u64().unwrap())
+    };
+    // Imported masks can be groups as well as paths, compound paths or text. The renderer's
+    // existing first-child convention applies to both clipping groups and clipping layers.
+    s.edit("Imported clipping container", |d, sel| {
+        d.move_node(mask, Some(container), 0)?;
+        d.node_mut(container).unwrap().set_clips(true);
+        sel.set([container]);
+        Ok(())
+    })
+    .unwrap();
+    (s, container, mask)
+}
+
+#[test]
+fn clean_up_keeps_clipping_masks_and_all_their_descendants() {
+    for layer in [false, true] {
+        for kind in ["path", "compound", "group", "text"] {
+            for options in 1..8 {
+                let (mut s, container, mask) = cleanup_mask_fixture(layer, kind);
+                let before = s.doc().unwrap().doc.clone();
+                let history = s.doc().unwrap().history.undo.len();
+                let selection = s.doc().unwrap().selection.clone();
+                let result = s
+                    .execute(
+                        "object.path.cleanUp",
+                        &json!({
+                            "strayPoints": options & 1 != 0,
+                            "unpaintedObjects": options & 2 != 0,
+                            "emptyTextPaths": options & 4 != 0,
+                        }),
+                    )
+                    .unwrap();
+                assert_eq!(result["removed"], 0, "layer={layer} mask={kind} options={options}");
+                assert_eq!(*s.doc().unwrap().doc, *before);
+                assert_eq!(s.doc().unwrap().history.undo.len(), history, "a protected-only cleanup is a no-op");
+                assert_eq!(s.doc().unwrap().selection, selection);
+                assert_eq!(node(&s, container).children().unwrap().first().unwrap().id, mask);
+            }
+        }
+    }
+}
+
+#[test]
+fn clean_up_removes_junk_around_masks_in_one_undo_step() {
+    for layer in [false, true] {
+        for kind in ["compound", "group"] {
+            let (mut s, container, mask) = cleanup_mask_fixture(layer, kind);
+            let unpainted = rect(&mut s, 30.0, 30.0, 5.0, 5.0);
+            let stray = NodeId(s.execute("path.create", &json!({"anchors": [{"x": 32, "y": 32}]})).unwrap()["id"].as_u64().unwrap());
+            let blank = text(&mut s, "", 12.0);
+            s.edit("Junk outside the mask subtree", |d, sel| {
+                d.node_mut(unpainted).unwrap().appearance = Appearance::default();
+                for id in [unpainted, stray, blank] {
+                    d.move_node(id, Some(container), usize::MAX)?;
+                }
+                sel.set([container]);
+                Ok(())
+            })
+            .unwrap();
+            let before = s.doc().unwrap().doc.clone();
+            let before_mask = node(&s, mask);
+            let history = s.doc().unwrap().history.undo.len();
+            assert_eq!(s.execute("object.path.cleanUp", &json!({})).unwrap()["removed"], 3);
+            assert_eq!(node(&s, mask), before_mask);
+            assert_eq!(s.doc().unwrap().history.undo.len(), history + 1);
+            for id in [unpainted, stray, blank] {
+                assert!(s.doc().unwrap().doc.node(id).is_none());
+            }
+            let after = s.doc().unwrap().doc.clone();
+            s.execute("edit.undo", &json!({})).unwrap();
+            assert_eq!(*s.doc().unwrap().doc, *before);
+            s.execute("edit.redo", &json!({})).unwrap();
+            assert_eq!(*s.doc().unwrap().doc, *after);
+        }
+    }
+}
+
 #[test]
 fn divide_objects_below_cuts() {
     let mut s = session();

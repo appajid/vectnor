@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-14 · **Last updated:** 2026-12-14 · **Change:** minor (Pathfinder Outline appearance #7956; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (Clean Up clipping-mask preservation #9793; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -116,6 +116,8 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 - **Estimate:** 30–50 h (the corpus and QA part blocks beta).
 
 ## G11 Correctness bugs in core tools
+
+**Completed locally (2026-12-15):** #9793 protects whole clipping-mask subtrees during Clean Up in groups and layers. Ordinary junk is still removed with one Undo/Redo step. [Scope](vectnor/cleanup-clipping-masks.md). Broader correctness gaps below remain open.
 
 **Completed locally (2026-12-14):** Pathfinder Outline layer appearance in both live and panel paths (#7956), with source/Undo and native persistence verification. [Scope](vectnor/outline-paint-style.md). Other correctness gaps below remain open.
 
@@ -263,6 +265,7 @@ Telugu fallback correction: a generic font’s character coverage no longer outr
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-15 | minor | #9793: Clean Up preserves the complete clipping-mask subtree in groups and layers while removing ordinary junk. Source copyright wording restored; scores unchanged. |
 | 2026-12-14 | minor | #7956: live and destructive Pathfinder Outline retain the selected fill/stroke paint, opacity, blend and overprint. Scores unchanged. |
 | 2026-12-14 | minor | #6568: middle-click tab closing uses the existing save prompt; Cancel/source and other views retained. Vectnor addition, not scored. |
 | 2026-12-14 | minor | #11663: Pathfinder Unite accepts one path/compound; Repeat uses each operation’s operand requirements. Scores unchanged. |
@@ -364,3 +367,7 @@ A middle-click on a document tab or its close box follows the existing save/clos
 ## Pathfinder Outline appearance — 2026-12-14
 
 Outline takes the top visible non-None fill, otherwise the top visible painted stroke of positive width. The 1 pt edges retain that layer’s opacity, blend and overprint independently of object transparency. Hidden/None fills and hidden/zero-width strokes are skipped; zero-opacity layers retain zero opacity. Live effects and the destructive panel command share this rule. The newer Hard Mix/Soft Mix/Trap systems are absent and remain prerequisite work; their upstream helper changes are not claimed. No score or hours change. [Scope and verification](vectnor/outline-paint-style.md).
+
+## Clean Up clipping masks — 2026-12-15
+
+Clean Up skips the complete first-child clipping-mask subtree in both clipped groups and clipped layers, including compound/group members and empty text masks. Stray points, unpainted objects and empty text outside that subtree still follow the selected cleanup options, with one Undo/Redo step. Existing first-child mask ownership is retained; no geometry algorithm, document field or score change. [Scope and verification](vectnor/cleanup-clipping-masks.md).

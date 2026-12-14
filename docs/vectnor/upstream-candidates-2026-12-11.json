@@ -1,17 +1,17 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 235,
+  "pending_count": 234,
   "priority_counts": {
-    "P1": 82,
+    "P1": 81,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 210,
+    "merged": 209,
     "open": 25
   },
-  "candidate_status": "Remaining candidates are metadata-based suitability; twenty-seven catalog scopes have source-verified local adaptations.",
+  "candidate_status": "Remaining candidates are metadata-based suitability; twenty-eight catalog scopes have source-verified local adaptations.",
   "already_adapted_this_round": [
     11450,
     11584,
@@ -507,7 +507,6 @@
       "label": "Pathfinder and clipping correctness",
       "numbers": [
         8102,
-        9793,
         10189
       ],
       "why": "Preserve clipping/transparency during cleanup and path operations.",
@@ -3312,7 +3311,7 @@
       "chain": "Pathfinder and clipping correctness",
       "benefit": "Enable single-path Unite and preserve clipping/transparency during cleanup and path operations.",
       "prerequisites": "Unite UI is a direct candidate; clipping/compound operations need geometry and Undo tests.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M6.cleanup-clipping-masks; source audit upstream-cleanup-clipping-masks-2026-12-15.json"
     },
     {
       "number": 10189,
@@ -4483,7 +4482,14 @@
         7956
       ],
       "audit": "upstream-outline-paint-style-2026-12-14.json"
+    },
+    {
+      "task": "M6.cleanup-clipping-masks",
+      "numbers": [
+        9793
+      ],
+      "audit": "upstream-cleanup-clipping-masks-2026-12-15.json"
     }
   ],
-  "last_implementation_date": "2026-12-14"
+  "last_implementation_date": "2026-12-15"
 }
