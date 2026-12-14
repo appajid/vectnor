@@ -1,6 +1,6 @@
 # Parity with Adobe Illustrator
 
-> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (compound transparency and mask ownership #10189; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (Pathfinder clipping regions #8102; scores unchanged) · **Target:** public documentation and owner requirements
 
 The authoritative parity assessment. [`ROADMAP.md`](../ROADMAP.md) summarizes it; [`gaps.md`](gaps.md) is
 the work list made from it. Deep areas have their own checklists: [UI and interaction](ui-parity.md),
@@ -69,7 +69,7 @@ dominate; 3D, graphs and automation are specialist). They sum to 105. Feature de
 |---|---:|---:|---|---:|---|
 | Selection, transform & align tools | 6 | 85% | Clipping arrangement, isolation guards, marquee and Transform reference behavior corrected; remaining: Free Transform/Scale/Reflect along a rotated box, Start Global Edit, transform nuances | 4–6 | estimated |
 | Drawing tools (Pen, Curvature, Pencil, shapes, Shaper) | 7 | 85% | Typed shape origins/counts and zero endpoint edit/close toggles corrected; Keep selected and optional Alt/Option smoothing done for Pencil/Paintbrush; Shaper construction widget, interior Pencil path redrawing, unchecked Alt straight-line drawing and other Pencil/Pen nuances, Blob Brush options, Touch Type, Dimension tool, Live Corners on curved corners; see [ui-parity.md](ui-parity.md)| 8–13 | estimated |
-| Path operations, Pathfinder, Shape Builder, Live Paint | 5 | 80% | Compound backmost-source and mask ownership: [scope](vectnor/compound-transparency.md); Clean Up retains clipping-mask subtrees: [scope](vectnor/cleanup-clipping-masks.md); Single-path/compound Unite and Repeat eligibility: [scope](vectnor/single-path-unite.md); remaining: Shape Builder still misses some planar regions (#937); line-grid seams (#893) and persisted cutting regression fixed; gap detection/options and Live Paint Gap Options remain | 4–8 | estimated (lowered from 86%: open issues) |
+| Path operations, Pathfinder, Shape Builder, Live Paint | 5 | 80% | Visible mask regions and bounded open Divide: [scope](vectnor/pathfinder-clipping.md); Compound backmost-source and mask ownership: [scope](vectnor/compound-transparency.md); Clean Up retains clipping-mask subtrees: [scope](vectnor/cleanup-clipping-masks.md); Single-path/compound Unite and Repeat eligibility: [scope](vectnor/single-path-unite.md); remaining: Shape Builder still misses some planar regions (#937); line-grid seams (#893) and persisted cutting regression fixed; gap detection/options and Live Paint Gap Options remain | 4–8 | estimated (lowered from 86%: open issues) |
 | Colour, swatches, gradients, patterns, mesh, recolor | 7 | 92% | 30.0's gradient dither, perceptual blending and gradient presets; freeform and mixed spot/process gradients in SVG/PDF | 4–7 | estimated (lowered from 96%: target moved) |
 | Strokes, brushes, width profiles | 5 | 88% | Brush rename/delete reaches supported masks and definition artwork; remaining: Art brush Overlap, Pattern brush auto corners, brush libraries, pen pressure on macOS, tilt/bearing/rotation| 8–15 | estimated |
 | Appearance, transparency, graphic styles, masks | 5 | 97% | Compound Make/Release and whole-member clipboard retain transparency and opacity masks: [scope](vectnor/compound-transparency.md); remaining: raster effect reach in preview bounds | 1–2 | estimated |
@@ -473,6 +473,7 @@ Moved from the ROADMAP's "Shipped so far" on 2026-10-10. Update it when a featur
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-15 | minor | #8102: destructive Pathfinder uses visible clipped geometry, nested mask regions and visible source paint; bounded open-Divide prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #10189: compound Make/Release retain effective transparency and opacity masks; whole-member Copy/Cut and nested-mask identity prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #9793: Clean Up preserves the complete clipping-mask subtree in groups and layers while removing ordinary junk. Source copyright wording restored; scores unchanged. |
 | 2026-12-14 | minor | #7956: live and destructive Pathfinder Outline retain the selected fill/stroke paint, opacity, blend and overprint. Scores unchanged. |
@@ -593,3 +594,7 @@ Clean Up skips the complete first-child clipping-mask subtree in both clipped gr
 ## Compound transparency — 2026-12-15
 
 Compound Make takes the effective backmost object’s paint and inherited transparency/mask; Release gives members the compound’s values, with independent mask-art IDs. Whole-member Copy/Cut preserves the parent appearance and mask while retaining unselected siblings. Nested mask cloning and clipboard layer-ID reservation cover stored art outside layer children. Partial-anchor fragment behavior, winding and true-Compound-only Release retain their current scope. No document field or score change. [Scope and verification](vectnor/compound-transparency.md).
+
+## Pathfinder clipping — 2026-12-15
+
+Destructive Pathfinder uses the renderer’s clipping outlines, including nested Group/Layer masks, compound holes and even-odd rules. Mask paths add no shapes; hidden operands retain their role where needed. Open Divide reuses the existing bounded planar map, retains filled open contours and clips cutters with capped sampling. Layers remain excluded as operation roots; live effects and newer Compound Shape/Trap systems remain outside this adaptation. [Scope, verification and limits](vectnor/pathfinder-clipping.md).

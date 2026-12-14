@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (compound transparency and mask ownership #10189; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (Pathfinder clipping regions #8102; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -118,6 +118,8 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 - **Estimate:** 30–50 h (the corpus and QA part blocks beta).
 
 ## G11 Correctness bugs in core tools
+
+**Completed locally (2026-12-15):** #8102 uses visible mask regions in destructive Pathfinder, including nested/compound/group/even-odd masks, hidden operands and visible source paint. Open Divide uses the existing planar map with explicit bounds and atomic errors; clipped line sampling remains approximate. [Scope and limits](vectnor/pathfinder-clipping.md). Other correctness and live-effect gaps remain.
 
 **Completed locally (2026-12-15):** #10189 and required local compound/clipboard prerequisites retain object transparency, opacity masks and independent nested mask IDs. Whole-member Copy/Cut keeps siblings; unsupported group contents are refused without losing editable text. [Scope](vectnor/compound-transparency.md). Broader geometry, partial-anchor clipboard and correctness gaps remain.
 
@@ -269,6 +271,7 @@ Telugu fallback correction: a generic font’s character coverage no longer outr
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-15 | minor | #8102: destructive Pathfinder uses visible clipped geometry, nested mask regions and visible source paint; bounded open-Divide prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #10189: compound Make/Release retain effective transparency and opacity masks; whole-member Copy/Cut and nested-mask identity prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #9793: Clean Up preserves the complete clipping-mask subtree in groups and layers while removing ordinary junk. Source copyright wording restored; scores unchanged. |
 | 2026-12-14 | minor | #7956: live and destructive Pathfinder Outline retain the selected fill/stroke paint, opacity, blend and overprint. Scores unchanged. |
@@ -380,3 +383,7 @@ Clean Up skips the complete first-child clipping-mask subtree in both clipped gr
 ## Compound transparency — 2026-12-15
 
 Compound Make takes the effective backmost object’s paint and inherited transparency/mask; Release gives members the compound’s values, with independent mask-art IDs. Whole-member Copy/Cut preserves the parent appearance and mask while retaining unselected siblings. Nested mask cloning and clipboard layer-ID reservation cover stored art outside layer children. Partial-anchor fragment behavior, winding and true-Compound-only Release retain their current scope. No document field or score change. [Scope and verification](vectnor/compound-transparency.md).
+
+## Pathfinder clipping — 2026-12-15
+
+Destructive Pathfinder uses the renderer’s clipping outlines, including nested Group/Layer masks, compound holes and even-odd rules. Mask paths add no shapes; hidden operands retain their role where needed. Open Divide reuses the existing bounded planar map, retains filled open contours and clips cutters with capped sampling. Layers remain excluded as operation roots; live effects and newer Compound Shape/Trap systems remain outside this adaptation. [Scope, verification and limits](vectnor/pathfinder-clipping.md).

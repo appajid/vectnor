@@ -1,6 +1,6 @@
 # UI and interaction parity
 
-> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (compound transparency and mask ownership #10189; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (Pathfinder clipping regions #8102; scores unchanged) · **Target:** public documentation and owner requirements
 
 How Vectnor's tools, handles, snapping and panels behave next to Illustrator's. A vector illustrator's
 trust is in the details: where a handle lands, what Shift and Alt do mid-drag, what a smart guide snaps to,
@@ -162,6 +162,8 @@ Layers panel. Eligible parameter-free panel commands and Duplicate can now recei
 
 ## Reviewed correctness fixes
 
+- Destructive Pathfinder follows visible nested mask regions, visible source paint and empty-operand roles; bounded open Divide retains source fills, with atomic limit/error handling and exact history (#8102). [Evidence and sampling limits](vectnor/pathfinder-clipping.md).
+
 - Compound Make/Release and whole-member Copy/Cut retain effective paint/transparency/masks; Cut keeps unselected siblings, Copy pins inherited gradients and nested mask copies have independent stored IDs (#10189). [Evidence](vectnor/compound-transparency.md).
 
 - Clean Up retains complete clipping-mask subtrees in groups and layers, including compound/group members and blank text; ordinary junk removal and Undo/Redo remain active (#9793). [Evidence](vectnor/cleanup-clipping-masks.md).
@@ -198,6 +200,7 @@ Exact-size rectangle/ellipse Alt-click uses the click as its centre; Polygon/Sta
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-15 | minor | #8102: destructive Pathfinder uses visible clipped geometry, nested mask regions and visible source paint; bounded open-Divide prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #10189: compound Make/Release retain effective transparency and opacity masks; whole-member Copy/Cut and nested-mask identity prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #9793: Clean Up preserves the complete clipping-mask subtree in groups and layers while removing ordinary junk. Source copyright wording restored; scores unchanged. |
 | 2026-12-14 | minor | #6568: middle-click tab closing uses the existing save prompt; Cancel/source and other views retained. Vectnor addition, not scored. |
@@ -234,3 +237,7 @@ Clean Up skips the complete first-child clipping-mask subtree in both clipped gr
 ## Compound transparency — 2026-12-15
 
 Compound Make takes the effective backmost object’s paint and inherited transparency/mask; Release gives members the compound’s values, with independent mask-art IDs. Whole-member Copy/Cut preserves the parent appearance and mask while retaining unselected siblings. Nested mask cloning and clipboard layer-ID reservation cover stored art outside layer children. Partial-anchor fragment behavior, winding and true-Compound-only Release retain their current scope. No document field or score change. [Scope and verification](vectnor/compound-transparency.md).
+
+## Pathfinder clipping — 2026-12-15
+
+Destructive Pathfinder uses the renderer’s clipping outlines, including nested Group/Layer masks, compound holes and even-odd rules. Mask paths add no shapes; hidden operands retain their role where needed. Open Divide reuses the existing bounded planar map, retains filled open contours and clips cutters with capped sampling. Layers remain excluded as operation roots; live effects and newer Compound Shape/Trap systems remain outside this adaptation. [Scope, verification and limits](vectnor/pathfinder-clipping.md).

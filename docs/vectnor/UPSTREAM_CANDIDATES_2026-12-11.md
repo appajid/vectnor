@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Twenty-nine catalog scopes have since been adapted locally, leaving **233 pending**: **208 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Thirty catalog scopes have since been adapted locally, leaving **232 pending**: **207 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **80**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **79**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -91,6 +91,10 @@ Appaji Ambarisha requested implementation of the full 262-item shortlist, includ
 ## Compound transparency and mask ownership — 2026-12-15
 
 [#10189](https://github.com/storytold/vectorcraft/pull/10189): Make/Release preserve effective transparency/masks; current whole-member clipboard and nested-mask identity prerequisites are included. [Scope and retained limits](compound-transparency.md), [pinned verification](upstream-compound-transparency-2026-12-15.json). Full CI/native/web, original source/PNG cases, exact Undo/Redo and disk reload pass; supplied-AI comparison remains strict. Twenty-nine scopes adapted;233 pending. No upload.
+
+## Pathfinder clipping — 2026-12-15
+
+[#8102](https://github.com/storytold/vectorcraft/pull/8102): destructive Pathfinder uses visible clipped geometry, nested masks and visible source paint, with bounded open-Divide prerequisites. [Scope](pathfinder-clipping.md), [pinned verification](upstream-pathfinder-clipping-2026-12-15.json). Full CI/native/web, seven original geometry/PNG cases, exact Undo/Redo and disk reload pass; supplied-AI comparison remains strict. Thirty scopes adapted; 232 pending. No upload.
 
 ## Complete pending list
 
@@ -523,7 +527,6 @@ Prerequisites: Clipping/compound operations need geometry and Undo tests.
 
 | PR | Upstream state | Title |
 |---|---|---|
-| [#8102](https://github.com/storytold/vectorcraft/pull/8102) | Merged | Fix #8093: Pathfinder takes a clip group's members where its mask shows them | <!-- brand-ok: upstream PR title -->
 
 **P2 — Clipping order, release and Draw Inside.** Preserve mask identity/intersections and avoid deleting Shaper/Draw Inside art.
 

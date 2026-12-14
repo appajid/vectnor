@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use vectnor_color::BlendMode;
 use vectnor_doc::appearance::{AppearanceItem, StrokeLayer};
 use vectnor_doc::{Appearance, Document, Node, NodeId, NodeKind, TextObject};
-use vectnor_geom::{FillRule, PathData};
+use vectnor_geom::{FillRule, PathData, SubPath};
 use vectnor_pathops as po;
 use vectnor_pathops::{BoolOp, PathfinderOp};
 
@@ -22,7 +22,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Unite",
             ["Window", "Pathfinder"],
             None,
-            "{} operate on the selected objects (back → front) → {ids}",
+            "{} operate on selected objects (back → front), using visible clipped geometry → {ids}",
             has_selection,
             |s, _| run_pf(s, PathfinderOp::Unite)
         ),
@@ -31,7 +31,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Minus Front",
             ["Window", "Pathfinder"],
             None,
-            "{} operate on the selected objects (back → front) → {ids}",
+            "{} operate on selected objects (back → front), using visible clipped geometry → {ids}",
             has_selection,
             |s, _| run_pf(s, PathfinderOp::MinusFront)
         ),
@@ -40,7 +40,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Intersect",
             ["Window", "Pathfinder"],
             None,
-            "{} operate on the selected objects (back → front) → {ids}",
+            "{} operate on selected objects (back → front), using visible clipped geometry → {ids}",
             has_selection,
             |s, _| run_pf(s, PathfinderOp::Intersect)
         ),
@@ -49,7 +49,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Exclude",
             ["Window", "Pathfinder"],
             None,
-            "{} operate on the selected objects (back → front) → {ids}",
+            "{} operate on selected objects (back → front), using visible clipped geometry → {ids}",
             has_selection,
             |s, _| run_pf(s, PathfinderOp::Exclude)
         ),
@@ -58,7 +58,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Divide",
             ["Window", "Pathfinder"],
             None,
-            "{} operate on the selected objects (back → front) → {ids}",
+            "{} operate on selected objects (back → front), using visible clipped geometry → {ids}",
             has_selection,
             |s, _| run_pf(s, PathfinderOp::Divide)
         ),
@@ -67,7 +67,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Trim",
             ["Window", "Pathfinder"],
             None,
-            "{} operate on the selected objects (back → front) → {ids}",
+            "{} operate on selected objects (back → front), using visible clipped geometry → {ids}",
             has_selection,
             |s, _| run_pf(s, PathfinderOp::Trim)
         ),
@@ -76,7 +76,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Merge",
             ["Window", "Pathfinder"],
             None,
-            "{} operate on the selected objects (back → front) → {ids}",
+            "{} operate on selected objects (back → front), using visible clipped geometry → {ids}",
             has_selection,
             |s, _| run_pf(s, PathfinderOp::Merge)
         ),
@@ -85,8 +85,8 @@ pub fn specs() -> Vec<CommandSpec> {
             "Crop",
             ["Window", "Pathfinder"],
             None,
-            "{} operate on the selected objects (back → front) → {ids}",
-            has_multi,
+            "{} operate on selected objects (back → front), using visible clipped geometry → {ids}",
+            has_two_pf_shapes,
             |s, _| run_pf(s, PathfinderOp::Crop)
         ),
         cmd!(
@@ -94,7 +94,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Outline",
             ["Window", "Pathfinder"],
             None,
-            "{} operate on the selected objects (back → front) → {ids}",
+            "{} operate on selected objects (back → front), using visible clipped geometry → {ids}",
             has_selection,
             |s, _| run_pf(s, PathfinderOp::Outline)
         ),
@@ -103,7 +103,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Minus Back",
             ["Window", "Pathfinder"],
             None,
-            "{} operate on the selected objects (back → front) → {ids}",
+            "{} operate on selected objects (back → front), using visible clipped geometry → {ids}",
             has_selection,
             |s, _| run_pf(s, PathfinderOp::MinusBack)
         ),
@@ -258,15 +258,118 @@ fn leaves(n: &Node, out: &mut Vec<Node>) {
     }
 }
 
+/// The region a clip group's members show through: its clipping path's outline
+/// ([`vectnor_render::effects::clip_outline`]), cut by the clip groups around it.
+struct Clip {
+    path: PathData,
+    rule: FillRule,
+}
+
+/// Does `path` have an anchor or handle that isn't a finite number?
+fn has_invalid_coordinates(path: &PathData) -> bool {
+    path.subpaths.iter().flat_map(|sp| &sp.anchors).any(|a| [a.p, a.h_in, a.h_out].iter().any(|q| !(q.x.is_finite() && q.y.is_finite())))
+}
+
+/// A Pathfinder operation's leaf shape ([`leaves`]) with the region its clip groups show it
+/// through, `None` outside any clip group.
+type ClippedLeaf = (Node, Option<Arc<Clip>>);
+
+/// [`leaves`], each with the region the clip groups it is in show it through (#8093). A clip
+/// group's clipping path is not a leaf, and the members of one whose clipping path clips by nothing
+/// are hidden, as on the canvas: their region is empty.
+fn clipped_pf_leaves(n: &Node, clip: Option<&Arc<Clip>>, precision: f64, out: &mut Vec<ClippedLeaf>) -> Result<()> {
+    let (NodeKind::Group { children, clip: clips } | NodeKind::Layer { children, clip: clips, .. }) = &n.kind else {
+        let mut lv = vec![];
+        leaves(n, &mut lv);
+        out.extend(lv.into_iter().map(|l| (l, clip.cloned())));
+        return Ok(());
+    };
+    if !*clips {
+        return children.iter().try_for_each(|c| clipped_pf_leaves(c, clip, precision, out));
+    }
+    let Some((first, rest)) = children.split_first() else { return Ok(()) };
+    let mut region = match vectnor_render::effects::clip_outline(first) {
+        Some((outline, rule)) => Clip { path: PathData::from_bezpath(&outline), rule },
+        None => Clip { path: PathData::default(), rule: FillRule::NonZero },
+    };
+    if has_invalid_coordinates(&region.path) {
+        return Err(EngineError::Other("paths contain invalid coordinates".into()));
+    }
+    if let Some(outer) = clip.filter(|_| !region.path.is_empty()) {
+        let path = po::try_boolean(&region.path, region.rule, &outer.path, outer.rule, BoolOp::Intersect, precision)
+            .map_err(|e| EngineError::Other(e.to_string()))?;
+        region = Clip { path, rule: FillRule::NonZero };
+    }
+    let region = Arc::new(region);
+    rest.iter().try_for_each(|c| clipped_pf_leaves(c, Some(&region), precision, out))
+}
+
+/// `path`, filled by `rule`, where `clip` shows it: its area intersected with the region, filled
+/// non-zero, and with `lines` (Divide, whose open contours cut) its open contours' parts inside the
+/// region, so their hidden parts cut nothing.
+fn clipped(path: PathData, rule: FillRule, clip: &Clip, lines: bool, precision: f64) -> Result<(PathData, FillRule)> {
+    if has_invalid_coordinates(&path) {
+        return Err(EngineError::Other("paths contain invalid coordinates".into()));
+    }
+    let (Some(within), Some(bounds)) = (clip.path.control_bounds(), path.control_bounds()) else { return Ok((PathData::default(), rule)) };
+    if within.intersect(bounds).is_zero_area() && !bounds.is_zero_area() {
+        // Wholly outside the region (a line's bounds may be flat, so only an area's are trusted).
+        return Ok((PathData::default(), rule));
+    }
+    let (open, closed): (Vec<SubPath>, Vec<SubPath>) =
+        if lines { path.subpaths.into_iter().partition(|sp| !sp.closed) } else { (vec![], path.subpaths) };
+    let mut subs = vec![];
+    if !closed.is_empty() {
+        let area = po::try_boolean(&PathData::new(closed), rule, &clip.path, clip.rule, BoolOp::Intersect, precision)
+            .map_err(|e| EngineError::Other(e.to_string()))?;
+        subs.extend(area.subpaths);
+    }
+    if !open.is_empty() {
+        let open = PathData::new(open);
+        // Samples target 1/16 of the region's shorter side, with a 24-sample minimum and a
+        // 4096-sample cap per segment,
+        // and the crossings found are refined: a part of the region narrower than that, which a
+        // line crosses between two samples, can be missed.
+        let step = (within.width().min(within.height()) / 16.0).max(precision);
+        let outline = clip.path.to_bezpath();
+        let outside = |q| !vectnor_geom::hit::fill_contains(&outline, clip.rule, q);
+        match super::draw2::erase_outline_with_step(&open, step, &outside) {
+            Some(pieces) => subs.extend(pieces.into_iter().flat_map(|p| p.subpaths)),
+            None => subs.extend(open.subpaths),
+        }
+    }
+    Ok((PathData::new(subs), FillRule::NonZero))
+}
+
+fn invalid_pf_coordinates(n: &Node) -> bool {
+    match &n.kind {
+        NodeKind::Path { path, .. } => has_invalid_coordinates(path),
+        NodeKind::Group { children, .. } | NodeKind::Layer { children, .. } | NodeKind::Compound { children, .. } => {
+            children.iter().any(|c| invalid_pf_coordinates(c))
+        }
+        _ => false,
+    }
+}
+
 /// How many shapes a Pathfinder operation takes from `n` selected alone: its leaf shapes, however
 /// deep its groups nest (an expanded stroke is a group inside the group, #1635).
 pub fn shape_count(n: &Node) -> usize {
     match &n.kind {
         NodeKind::Path { guide: true, .. } | NodeKind::Path { clipping: true, .. } => 0,
         NodeKind::Path { .. } | NodeKind::Compound { .. } | NodeKind::Text(_) => 1,
-        NodeKind::Group { children, .. } | NodeKind::Layer { children, .. } => children.iter().map(|n| shape_count(n)).sum(),
+        NodeKind::Group { children, .. } | NodeKind::Layer { children, .. } => {
+            children.iter().skip(usize::from(n.clips())).fold(0usize, |total, child| total.saturating_add(shape_count(child)))
+        }
         _ => 0,
     }
+}
+
+/// Crop needs two operand shapes, which may be the members of one selected group.
+fn has_two_pf_shapes(s: &Session) -> std::result::Result<(), String> {
+    let roots = selected_roots(s).map_err(|e| e.to_string())?;
+    let st = s.active().ok_or("no document open")?;
+    let count = roots.iter().filter_map(|id| st.doc.node(*id)).fold(0usize, |n, node| n.saturating_add(shape_count(node)));
+    if count >= 2 { Ok(()) } else { Err("select at least two shapes".into()) }
 }
 
 /// A node for `path`: a plain path for one subpath, else a compound path.
@@ -319,14 +422,31 @@ fn run_pf(s: &mut Session, op: PathfinderOp) -> Result<Value> {
     let Some(&top) = roots.last() else { return Err(EngineError::Other("nothing selected".into())) };
     let shape_mode =
         matches!(op, PathfinderOp::Unite | PathfinderOp::MinusFront | PathfinderOp::Intersect | PathfinderOp::Exclude | PathfinderOp::MinusBack);
+    let keeps_hidden = matches!(op, PathfinderOp::Intersect | PathfinderOp::MinusFront | PathfinderOp::MinusBack | PathfinderOp::Crop);
     let label = pf_label(op);
     let ids = s.edit(label, |d, sel| {
-        // Build the stack (back → front) with a style per entry.
         let mut styles: Vec<Style> = vec![];
         let mut shapes: Vec<po::Shape> = vec![];
-        let mut push = |path: PathData, rule: FillRule, st: Style| {
-            if path.is_empty() {
-                return;
+        let mut push = |mut path: PathData, mut rule: FillRule, st: Style, clip: Option<&Clip>, hidden: bool| -> Result<()> {
+            if has_invalid_coordinates(&path) {
+                return Err(EngineError::Other("paths contain invalid coordinates".into()));
+            }
+            if path.is_empty() && !(hidden && keeps_hidden) {
+                return Ok(());
+            }
+            if op == PathfinderOp::Divide
+                && st.appearance.items.iter().any(|i| matches!(i, AppearanceItem::Fill(f) if !f.paint.is_none() && f.visible))
+            {
+                // Filled open contours retain their implicit closing edge; zero-area lines cut.
+                for sub in path.subpaths.iter_mut().filter(|sp| !sp.closed) {
+                    sub.closed = po::encloses_area(sub) || po::area(&PathData::single(sub.clone()), rule) > 0.0;
+                }
+            }
+            if let Some(clip) = clip {
+                (path, rule) = clipped(path, rule, clip, op == PathfinderOp::Divide, po::DEFAULT_PRECISION)?;
+                if path.is_empty() && !keeps_hidden {
+                    return Ok(());
+                }
             }
             let key = match styles.iter().position(|x| *x == st) {
                 Some(k) => k,
@@ -336,38 +456,79 @@ fn run_pf(s: &mut Session, op: PathfinderOp) -> Result<Value> {
                 }
             };
             shapes.push(po::Shape::new(path, rule, key as u64));
+            Ok(())
         };
+        let mut masked = false;
         for id in &roots {
             let n = d.node(*id).ok_or(EngineError::NoNode(*id))?;
+            if invalid_pf_coordinates(n) {
+                return Err(EngineError::Other("paths contain invalid coordinates".into()));
+            }
             let mut lv = vec![];
-            leaves(n, &mut lv);
+            clipped_pf_leaves(n, None, po::DEFAULT_PRECISION, &mut lv)?;
+            masked |= lv.iter().any(|(_, clip)| clip.is_some());
             if lv.is_empty() {
                 continue;
             }
-            if shape_mode
-                && roots.len() > 1
-                && lv.len() > 1
-                && let Some(top) = lv.last()
-            {
-                // A group acts as one shape (the union of its leaves) with its top leaf's style.
-                let parts: Vec<(PathData, FillRule)> = lv.iter().filter_map(node_path).collect();
-                let refs: Vec<(&PathData, FillRule)> = parts.iter().map(|(p, r)| (p, *r)).collect();
-                push(po::unite_all(&refs), FillRule::NonZero, style_of(top));
+            if shape_mode && roots.len() > 1 && lv.len() > 1 {
+                // In a multi-object shape mode, a group is one union with its top visible paint.
+                let mut parts: Vec<(&Node, PathData, FillRule)> = vec![];
+                for (leaf, clip) in &lv {
+                    let Some((p, r)) = node_path(leaf) else { continue };
+                    if has_invalid_coordinates(&p) {
+                        return Err(EngineError::Other("paths contain invalid coordinates".into()));
+                    }
+                    let (p, r) = match clip {
+                        Some(clip) => clipped(p, r, clip, false, po::DEFAULT_PRECISION)?,
+                        None => (p, r),
+                    };
+                    if !p.is_empty() {
+                        parts.push((leaf, p, r));
+                    }
+                }
+                let Some((top, ..)) = parts.last() else {
+                    if let Some((top, _)) = lv.last() {
+                        push(PathData::default(), FillRule::NonZero, style_of(top), None, true)?;
+                    }
+                    continue;
+                };
+                let refs: Vec<(&PathData, FillRule)> = parts.iter().map(|(_, p, r)| (p, *r)).collect();
+                push(po::unite_all(&refs), FillRule::NonZero, style_of(top), None, false)?;
             } else {
-                for l in &lv {
-                    if let Some((p, r)) = node_path(l) {
-                        push(p, r, style_of(l));
+                for (leaf, clip) in &lv {
+                    if let Some((p, r)) = node_path(leaf) {
+                        push(p, r, style_of(leaf), clip.as_deref(), clip.is_some())?;
                     }
                 }
             }
         }
+        if shapes.is_empty() && masked {
+            return Err(EngineError::Other(format!("{label}: the clipping masks hide the selected art")));
+        }
         if shapes.is_empty() {
             return Err(EngineError::Other(format!("{label}: select paths, compound paths, groups or text")));
         }
-        if shapes.iter().any(|s| s.path.subpaths.iter().any(|sp| sp.anchors.iter().any(|a| !(a.p.x.is_finite() && a.p.y.is_finite())))) {
-            return Err(EngineError::Other("paths contain invalid coordinates".into()));
-        }
-        let results = po::pathfinder(op, &shapes);
+        let results = if op == PathfinderOp::Divide && shapes.iter().flat_map(|s| &s.path.subpaths).any(|sp| !sp.closed && sp.anchors.len() >= 2) {
+            let segments = shapes.iter().flat_map(|s| &s.path.subpaths).fold(0usize, |n, sp| n.saturating_add(sp.segment_count()));
+            if segments > po::SHAPE_BUILDER_MAX_SEGMENTS {
+                return Err(EngineError::Other(format!("Divide with open cutters supports at most {} segments", po::SHAPE_BUILDER_MAX_SEGMENTS)));
+            }
+            // The existing planar map retains open edges and identifies each face's fill owner.
+            // A map that cannot be built is refused rather than silently dropping cutters.
+            let (regions, edges) = po::live_paint(&shapes);
+            if edges.is_empty() {
+                return Err(EngineError::Other("Divide could not build the open-cutting-path map".into()));
+            }
+            regions
+                .into_iter()
+                .filter_map(|r| {
+                    let source = shapes.get(r.top()?)?;
+                    Some(po::Shape::new(r.path, FillRule::NonZero, source.key))
+                })
+                .collect()
+        } else {
+            po::pathfinder(op, &shapes)
+        };
         if results.iter().all(|r| r.path.is_empty()) {
             return Err(EngineError::Other(format!("{label} produced an empty result")));
         }
@@ -383,10 +544,9 @@ fn run_pf(s: &mut Session, op: PathfinderOp) -> Result<Value> {
                 if r.path.is_empty() {
                     continue;
                 }
-                let st = &styles[r.key as usize];
+                let st = styles.get(r.key as usize).ok_or_else(|| EngineError::Other(format!("{label}: lost track of a shape's style")))?;
                 let mut n = shape_node_styled(d, r.path, st);
                 if op == PathfinderOp::Outline {
-                    // Outline: open edges stroked with the face's former fill.
                     n.appearance = Appearance {
                         items: vec![AppearanceItem::Stroke(vectnor_render::effects::pathfinder_outline_stroke(&st.appearance))],
                         ..Default::default()
@@ -394,8 +554,7 @@ fn run_pf(s: &mut Session, op: PathfinderOp) -> Result<Value> {
                 }
                 children.push(Arc::new(n));
             }
-            let gid = d.alloc_id();
-            Node::group(gid, children)
+            Node::group(d.alloc_id(), children)
         };
         let nid = new_node.id;
         d.insert(par, idx + 1, new_node)?;

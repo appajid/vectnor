@@ -598,3 +598,6 @@ fn a_group_selected_alone_is_combined_member_by_member() {
     let bounds = s.doc().unwrap().doc.node(NodeId(id)).unwrap().geometric_bounds().unwrap();
     assert_eq!((bounds.x0, bounds.x1), (0.0, 10.0), "the back member less the front one");
 }
+
+#[path = "tests_pathfinderclip.rs"]
+mod pathfinder_clip;

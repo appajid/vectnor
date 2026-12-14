@@ -1,17 +1,17 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 233,
+  "pending_count": 232,
   "priority_counts": {
-    "P1": 80,
+    "P1": 79,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 208,
+    "merged": 207,
     "open": 25
   },
-  "candidate_status": "Remaining candidates are metadata-based suitability; twenty-nine catalog scopes have source-verified local adaptations.",
+  "candidate_status": "Remaining candidates are metadata-based suitability; thirty catalog scopes have source-verified local adaptations.",
   "already_adapted_this_round": [
     11450,
     11584,
@@ -505,9 +505,7 @@
       "area": "Drawing, canvas, performance and hardware",
       "priority": "P1",
       "label": "Pathfinder and clipping correctness",
-      "numbers": [
-        8102
-      ],
+      "numbers": [],
       "why": "Preserve clipping/transparency during cleanup and path operations.",
       "needs": "Clipping/compound operations need geometry and Undo tests."
     },
@@ -3282,7 +3280,7 @@
       "chain": "Pathfinder and clipping correctness",
       "benefit": "Enable single-path Unite and preserve clipping/transparency during cleanup and path operations.",
       "prerequisites": "Unite UI is a direct candidate; clipping/compound operations need geometry and Undo tests.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M6.pathfinder-clipping; destructive operations and bounded open-Divide prerequisites; source audit upstream-pathfinder-clipping-2026-12-15.json"
     },
     {
       "number": 7956,
@@ -4495,6 +4493,13 @@
         10189
       ],
       "audit": "upstream-compound-transparency-2026-12-15.json"
+    },
+    {
+      "task": "M6.pathfinder-clipping",
+      "numbers": [
+        8102
+      ],
+      "audit": "upstream-pathfinder-clipping-2026-12-15.json"
     }
   ],
   "last_implementation_date": "2026-12-15"
