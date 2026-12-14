@@ -1,6 +1,6 @@
 # File format parity
 
-> **Last reviewed:** 2026-12-13 · **Last updated:** 2026-12-13 · **Change:** minor (grouped AI compound clipping #8129; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (finite type proportions #4952 and native I/O prerequisites; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every format Illustrator opens, places, saves or exports, against Vectnor's format table (`FORMATS`,
 `OPEN_EXTS`, `PLACE_EXTS` in `crates/engine/src/cmd/fileio/mod.rs`). Illustrator's list comes from its public
@@ -84,7 +84,7 @@ No Adobe application, installation or embedded prolog was used as implementation
 
 | Format | Illustrator | Ours: open/place | Ours: save/export | Fidelity and tests |
 |---|---|---|---|---|
-| Vectnor `.vcnr` / `.vctemplate` | — | yes | yes | lossless JSON, versioned, save down to v1; property-tested round trips (`format/tests/prop_format.rs`) |
+| Vectnor `.vcnr` / `.vctemplate` | — | yes | yes | Native type-default normalization on a saved copy and on load: [scope](vectnor/type-proportions-safety.md); lossless JSON, versioned, save down to v1; property-tested round trips (`format/tests/prop_format.rs`) |
 | Illustrator `.ai` | open, save | yes (PDF-compatible + editing-data structure) | PDF-compatible only | see above; no real-file corpus |
 | Illustrator template `.ait` | open, save | yes | no (save as `.vctemplate`) | |
 | PDF | open, place, save | yes (layers, masks, editable text, security) | yes (presets, PDF/X-1a/3/4, layers, marks and bleed, ICC, fast web view, 1.3+) | fuzzed import; source pair placement and document-owned embedded fonts (#4569); AI text caching/owned extraction (#8262/#8379); ambiguous mappings still conservative; Indic mapped-text appearance check and per-glyph stroke/transparency preservation (#6906/#6957). |
@@ -147,6 +147,7 @@ and native payload restores avoid spurious notes; bounded checks report incomple
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-15 | minor | #4952 and required current native I/O boundaries: type proportions use finite defaults and documented ranges, saved on a copy; valid settings and language metadata retained. Scores unchanged. |
 | 2026-12-13 | minor | #8129: clipping paths grouped inside compounds become editable mask subpaths; scores unchanged. |
 | 2026-12-12 | minor | #8262/#8379 reuse AI text reads and move parsed text parts; behavior and scores unchanged. |
 | 2026-12-12 | minor | #4569 embedded font preservation: document-owned resources, native/clipboard lifecycle, edit/undo and export flags. Scores unchanged. |
@@ -197,3 +198,7 @@ Locally adapted #8262/#8379: an import-scoped editing-data context reuses decode
 ## Grouped compound clipping paths — 2026-12-13
 
 Clipping paths held in ordinary groups inside an AI compound path become that compound’s editable subpaths. Nested ordinary groups preserve the clipping indexes, so art is clipped with the compound’s fill rule instead of painting outside the mask. Current painted-clip compatibility checks and groups outside compounds retain their existing behavior. Scores and hours are unchanged. [Scope and verification](vectnor/grouped-compound-clips.md).
+
+## Finite type proportions — 2026-12-15
+
+Document Setup keeps superscript/subscript sizes and positions and small caps finite and within the existing ranges. Native save normalizes its copy before JSON serialization; native load bounds older settings. Valid settings, unrelated fields, source documents and language mappings are retained. This shared prerequisite does not add AI type-proportion import or editing-data save. [Scope and verification](vectnor/type-proportions-safety.md).

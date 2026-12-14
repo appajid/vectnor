@@ -2,7 +2,7 @@
 
 **Stage: alpha** · next: beta, ~13 points (ready for real work ~62% → ~75%, and reliable `.ai` exchange) and ~170–270 h away
 
-> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (Pathfinder clipping regions #8102; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (finite type proportions #4952 and native I/O prerequisites; scores unchanged) · **Target:** public documentation and owner requirements
 
 Vectnor is a clean-room, open-source, pure-Rust reimplementation of the Adobe Illustrator workflow. It runs
 on macOS, Windows, Linux, FreeBSD and the web (WASM), and agents can drive all of it over MCP, the CLI and a JSON
@@ -116,6 +116,7 @@ Ranked; detail in [docs/roadmap.md](docs/roadmap.md) and [docs/gaps.md](docs/gap
 
 | Date | What landed |
 |---|---|
+| 2026-12-15 | M7.type-proportions-safety: finite document type defaults and native save/load integration (#4952), retaining valid data. |
 | 2026-12-15 | M6.pathfinder-clipping: destructive operations follow clipping masks, with visible paint ownership and bounded open-Divide prerequisites (#8102). |
 | 2026-12-15 | M6.compound-transparency: compound Make/Release, whole-member Copy/Cut and nested-mask cloning retain effective appearance and ownership (#10189). |
 | 2026-12-15 | M6.cleanup-clipping-masks: Clean Up protects group/layer masks and their descendants (#9793); ordinary removal and Undo retained. |
@@ -151,6 +152,7 @@ The full pre-standard record of what landed is kept in [docs/roadmap.md](docs/ro
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-15 | minor | #4952 and required current native I/O boundaries: type proportions use finite defaults and documented ranges, saved on a copy; valid settings and language metadata retained. Scores unchanged. |
 | 2026-12-15 | minor | #8102: destructive Pathfinder uses visible clipped geometry, nested mask regions and visible source paint; bounded open-Divide prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #10189: compound Make/Release retain effective transparency and opacity masks; whole-member Copy/Cut and nested-mask identity prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #9793: Clean Up preserves the complete clipping-mask subtree in groups and layers while removing ordinary junk. Source copyright wording restored; scores unchanged. |
@@ -260,3 +262,7 @@ Compound Make takes the effective backmost object’s paint and inherited transp
 ## Pathfinder clipping — 2026-12-15
 
 Destructive Pathfinder uses the renderer’s clipping outlines, including nested Group/Layer masks, compound holes and even-odd rules. Mask paths add no shapes; hidden operands retain their role where needed. Open Divide reuses the existing bounded planar map, retains filled open contours and clips cutters with capped sampling. Layers remain excluded as operation roots; live effects and newer Compound Shape/Trap systems remain outside this adaptation. [Scope, verification and limits](vectnor/pathfinder-clipping.md).
+
+## Finite type proportions — 2026-12-15
+
+Document Setup keeps superscript/subscript sizes and positions and small caps finite and within the existing ranges. Native save normalizes its copy before JSON serialization; native load bounds older settings. Valid settings, unrelated fields, source documents and language mappings are retained. This shared prerequisite does not add AI type-proportion import or editing-data save. [Scope and verification](vectnor/type-proportions-safety.md).

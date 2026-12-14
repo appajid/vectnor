@@ -229,6 +229,17 @@ impl Background {
 /// Largest bleed on any side, in points (1 inch).
 pub const MAX_BLEED: f64 = 72.0;
 
+/// Largest superscript or subscript size, and the farthest its baseline moves either way, in
+/// percent of the font size.
+pub const MAX_SCRIPT: f64 = 500.0;
+/// Largest synthesized small capitals size, in percent of the font size.
+pub const MAX_SMALL_CAPS: f64 = 200.0;
+
+/// Returns `bleed` with each side kept to 0–[`MAX_BLEED`] points; a side that isn't finite becomes 0.
+pub fn bleed_in_range(bleed: [f64; 4]) -> [f64; 4] {
+    bleed.map(|b| if b.is_finite() { b.clamp(0.0, MAX_BLEED) } else { 0.0 })
+}
+
 /// File → Document Setup.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -291,6 +302,27 @@ impl Default for DocSetup {
 }
 
 impl DocSetup {
+    /// Keep numeric setup values finite and within the Document Setup ranges.
+    /// Invalid type proportions use their defaults before clamping; unrelated settings stay intact.
+    pub fn keep_in_range(&mut self) {
+        self.bleed = bleed_in_range(self.bleed);
+        for m in [&mut self.superscript, &mut self.subscript] {
+            // `clamp` passes NaN through, so a non-finite value falls back to the default first.
+            if !m.size.is_finite() {
+                m.size = ScriptMetrics::DEFAULT.size;
+            }
+            if !m.position.is_finite() {
+                m.position = ScriptMetrics::DEFAULT.position;
+            }
+            m.size = m.size.clamp(1.0, MAX_SCRIPT);
+            m.position = m.position.clamp(-MAX_SCRIPT, MAX_SCRIPT);
+        }
+        if !self.small_caps_size.is_finite() {
+            self.small_caps_size = DocSetup::default().small_caps_size;
+        }
+        self.small_caps_size = self.small_caps_size.clamp(1.0, MAX_SMALL_CAPS);
+    }
+
     /// `artboard` grown by the bleed.
     pub fn bleed_rect(&self, artboard: Rect) -> Rect {
         crate::marks::outset(artboard, self.bleed)
@@ -315,6 +347,81 @@ impl DocSetup {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keep_in_range_replaces_non_finite_type_values() {
+        let mut s = DocSetup::default();
+        s.superscript.size = f64::NAN;
+        s.superscript.position = f64::INFINITY;
+        s.subscript.size = f64::NEG_INFINITY;
+        s.subscript.position = f64::NAN;
+        s.small_caps_size = f64::NAN;
+        s.keep_in_range();
+        for v in [s.superscript.size, s.superscript.position, s.subscript.size, s.subscript.position, s.small_caps_size] {
+            assert!(v.is_finite(), "{v}");
+        }
+    }
+
+    #[test]
+    fn type_proportions_all_non_finite_slots_use_defaults_and_keep_other_settings() {
+        let valid = DocSetup {
+            bleed: [0.0, 72.0, 18.0, 1.0],
+            language: "telugu".into(),
+            outline_images: true,
+            highlight_substituted_glyphs: true,
+            simulate_paper: true,
+            background: Background::White,
+            ..DocSetup::default()
+        };
+        for field in 0..5 {
+            for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+                let mut setup = valid.clone();
+                let slot = match field {
+                    0 => &mut setup.superscript.size,
+                    1 => &mut setup.superscript.position,
+                    2 => &mut setup.subscript.size,
+                    3 => &mut setup.subscript.position,
+                    _ => &mut setup.small_caps_size,
+                };
+                *slot = bad;
+                setup.keep_in_range();
+                assert_eq!(setup, valid, "slot {field}: {bad}");
+                setup.keep_in_range();
+                assert_eq!(setup, valid, "idempotent slot {field}: {bad}");
+            }
+        }
+    }
+
+    #[test]
+    fn type_proportions_finite_bounds_bleed_and_valid_controls_are_stable() {
+        let mut setup = DocSetup {
+            bleed: [f64::NAN, f64::INFINITY, -3.0, 1000.0],
+            superscript: ScriptMetrics { size: -1.0, position: -800.0 },
+            subscript: ScriptMetrics { size: 999.0, position: 800.0 },
+            small_caps_size: 0.0,
+            ..DocSetup::default()
+        };
+        setup.keep_in_range();
+        assert_eq!(setup.bleed, [0.0, 0.0, 0.0, 72.0]);
+        assert_eq!(setup.superscript, ScriptMetrics { size: 1.0, position: -500.0 });
+        assert_eq!(setup.subscript, ScriptMetrics { size: 500.0, position: 500.0 });
+        assert_eq!(setup.small_caps_size, 1.0);
+        assert_eq!(bleed_in_range([f64::NEG_INFINITY, 0.0, 14.0, 72.0]), [0.0, 0.0, 14.0, 72.0]);
+        let stable = setup.clone();
+        setup.keep_in_range();
+        assert_eq!(setup, stable);
+        let mut valid = DocSetup {
+            bleed: [0.0, 72.0, 18.0, 1.0],
+            superscript: ScriptMetrics { size: 123.456789, position: -0.0 },
+            subscript: ScriptMetrics { size: 500.0, position: 500.0 },
+            small_caps_size: 200.0,
+            ..DocSetup::default()
+        };
+        let original = valid.clone();
+        valid.keep_in_range();
+        assert_eq!(valid, original);
+        assert_eq!(valid.superscript.position.to_bits(), (-0.0f64).to_bits());
+    }
 
     #[test]
     fn quotes_open_and_close_by_context() {

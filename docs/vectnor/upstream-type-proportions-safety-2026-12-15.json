@@ -1,0 +1,426 @@
+{
+  "date": "2026-12-15",
+  "verified_at": "2026-12-15T04:45:15.761834+05:30",
+  "task": "M7.type-proportions-safety",
+  "baseline": "853efaa5356d924986675d2fccce851302d08fea",
+  "selected": [
+    {
+      "number": 4952,
+      "title": "Replace non-finite type values in DocSetup::keep_in_range",
+      "url": "https://github.com/storytold/vectorcraft/pull/4952",
+      "head_sha": "34563945a127dc2adf43e343a5b99fd671cc6cee",
+      "base_sha": "77a8b9770be1cbca72fe0e5279ace0887ad7f661",
+      "merge_commit_sha": "51c3d6e10ac2cfe2bf55ff09e68baefae610f309",
+      "merged": true,
+      "head_repo_full_name": "Silvertree2010/vectorcraft"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "path": "crates/doc/src/setup.rs",
+      "blob_sha1": "4ab8553298470f9dc253e9d5fceff2d6718850de",
+      "sha256": "f4c5ab67e3c12ec1bc9c618da65345681b734c5ea13eff4b7686dfc925850441",
+      "url": "https://github.com/Silvertree2010/vectorcraft/blob/34563945a127dc2adf43e343a5b99fd671cc6cee/crates/doc/src/setup.rs"
+    }
+  ],
+  "source_licence": {
+    "url": "https://github.com/Silvertree2010/vectorcraft/blob/34563945a127dc2adf43e343a5b99fd671cc6cee/LICENSE-MIT",
+    "blob_sha1": "ac0ca44a4bfdf33240b8a5bcc76ae3b8df5ac388",
+    "sha256": "8b6025dc4b707e0fb08b9c2054096f1be3ae61529399aa2c348dec676562dc71",
+    "existing_project_mit_notice_matches_exactly": true
+  },
+  "adaptation": [
+    "Added the missing current-model DocSetup::keep_in_range API and range helpers. Non-finite superscript/subscript sizes or positions use ScriptMetrics::DEFAULT before clamps; non-finite small caps use default70. Sizes1..500%, positions-500..500%, small caps1..200%; non-finite bleed becomes0, finite bleed0..72pt.",
+    "Native save normalizes a cloned document before JSON serialization, preventing NaN/infinity from becoming null and making the saved file unreadable; original programmatic values remain bit-exact. Native load bounds older finite settings before existing repairs.",
+    "Preserved the complete current setup structure, language mappings, valid data and unrelated settings. Existing command-side validation remains; no new field, format version, dependency, asset, font or UI translation.",
+    "This shared prerequisite prepares later AI type-proportion import but does not itself implement #11262 import or the absent AI editing-data writer."
+  ],
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5613,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_test_functions": 6,
+      "named_tests": [
+        "keep_in_range_replaces_non_finite_type_values",
+        "type_proportions_all_non_finite_slots_use_defaults_and_keep_other_settings",
+        "type_proportions_finite_bounds_bleed_and_valid_controls_are_stable",
+        "type_proportions_native_save_reopens_non_finite_settings_without_mutating_source",
+        "type_proportions_native_load_bounds_old_settings_and_keeps_valid_controls",
+        "type_proportions_native_valid_settings_are_exact_controls"
+      ]
+    },
+    "baseline": {
+      "exit_code": 101,
+      "passed_control": 1,
+      "failed_regressions": 2,
+      "compile_errors": 0,
+      "existing_api_only": true,
+      "native_runtime": {
+        "bounded_case_fails": true,
+        "valid_and_default_controls_pass": true
+      }
+    },
+    "focused_after": {
+      "status": "passed",
+      "test_functions": 6,
+      "checks": [
+        {
+          "crate": "vectnor_doc",
+          "filter": "keep_in_range_replaces_non_finite_type_values",
+          "passed": 1,
+          "failed": 0,
+          "binary_sha256": "f949a8845d6272d1fbfddbc055a444839298ac2e59fa8b98fd5643f28f97af53",
+          "fresh_binary": true
+        },
+        {
+          "crate": "vectnor_doc",
+          "filter": "type_proportions_",
+          "passed": 2,
+          "failed": 0,
+          "binary_sha256": "f949a8845d6272d1fbfddbc055a444839298ac2e59fa8b98fd5643f28f97af53",
+          "fresh_binary": true
+        },
+        {
+          "crate": "vectnor_format",
+          "filter": "type_proportions_native",
+          "passed": 3,
+          "failed": 0,
+          "binary_sha256": "7296295dc89f63006ff981ac99e3867dafb7ae83c93e54763b61c2d57763a73d",
+          "fresh_binary": true
+        }
+      ]
+    },
+    "baseline_detail": "Through existing save/load APIs, NaN saved as JSON null and could not reopen; older finite settings exceeded public ranges. Both regressions fail, separate valid-settings control passes. No absent-method stub/compile error counted. The upstream helper regression is added after its previously absent API, not represented as a pre-fix local test.",
+    "coverage": "All five numeric type slots across NaN/positive infinity/negative infinity; default values, finite limits, bleed, signed zero, idempotence, unrelated fields/language preservation, saved-copy source bits, compressed/uncompressed native files, valid/default controls.",
+    "original_runtime_fixtures": {
+      "phase": "after",
+      "cli_sha256": "42935458c331fd993df7fd5bfd4013aac107466d5bb8a8171893d97ef770cba3",
+      "cases": [
+        {
+          "case": "bounded",
+          "setup_exact": true,
+          "styled_node_exact_including_ids": true,
+          "literal_expected_png_equal": true,
+          "source_unchanged": true,
+          "passed": true
+        },
+        {
+          "case": "valid",
+          "setup_exact": true,
+          "styled_node_exact_including_ids": true,
+          "literal_expected_png_equal": true,
+          "source_unchanged": true,
+          "passed": true
+        },
+        {
+          "case": "defaults",
+          "setup_exact": true,
+          "styled_node_exact_including_ids": true,
+          "literal_expected_png_equal": true,
+          "source_unchanged": true,
+          "passed": true
+        }
+      ],
+      "passed": 3,
+      "comparison": "Literal bounded/default setup and full styled-node equality including IDs, plus exact rendered PNG from the unchanged old CLI on the expected valid settings. Original sources are untouched."
+    },
+    "native": {
+      "status": "passed",
+      "native_binary_sha256": "aba677d421044166209f6e5bf71cda89dd7fd54484ce13689d37020fa776a5d0",
+      "checks": [
+        {
+          "case": "bounded",
+          "setup_literal_exact": true,
+          "superscript_full_node_exact_including_ids": true,
+          "literal_expected_png_equal": true,
+          "undo_redo_source_exact": true,
+          "disk_close_reopen_exact": true,
+          "source_unchanged": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-type-proportions-safety-2026-12-15/native-bounded-screen.png"
+          }
+        },
+        {
+          "case": "valid",
+          "setup_literal_exact": true,
+          "superscript_full_node_exact_including_ids": true,
+          "literal_expected_png_equal": true,
+          "undo_redo_source_exact": true,
+          "disk_close_reopen_exact": true,
+          "source_unchanged": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-type-proportions-safety-2026-12-15/native-valid-screen.png"
+          }
+        },
+        {
+          "case": "defaults",
+          "setup_literal_exact": true,
+          "superscript_full_node_exact_including_ids": true,
+          "literal_expected_png_equal": true,
+          "undo_redo_source_exact": true,
+          "disk_close_reopen_exact": true,
+          "source_unchanged": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-type-proportions-safety-2026-12-15/native-defaults-screen.png"
+          }
+        }
+      ],
+      "preferences_saved": false,
+      "input_qualification": "Explicit commands on generated files, no OS input claimed. Non-finite programmatic settings are covered by format/model tests; JSON files cover finite bounds and valid controls.",
+      "visual_inspection": {
+        "status": "passed",
+        "real_app_screenshots": [
+          "bounded",
+          "valid",
+          "defaults"
+        ],
+        "cpu_before_after_expected": [
+          "before-bounded",
+          "after-bounded",
+          "expected-bounded",
+          "after-valid"
+        ],
+        "observed": "The synthetic bounded case uses the explicit 500% size and -500% position, so its x2 becomes smaller and higher than the raw 900%/-900% baseline and matches expected artwork. Valid/default text keeps the same small superscript appearance. The blue rectangle remains unchanged; Source Sans 3 and the base 20pt setting remain visible in the native Character properties.",
+        "qualification": "Generated documents and explicit native commands only; no OS pointer/keyboard input claim."
+      }
+    },
+    "fresh_supplied_ai": {
+      "status": "passed",
+      "comparison": "Exact JSON equality, without canonicalization or ignored fields",
+      "equal_results": {
+        "document.inspect": true,
+        "document.node": true,
+        "text.thread.info": true,
+        "paraStyle.list": true,
+        "document.setup": true
+      },
+      "open_result_and_warnings_unchanged": true,
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "artboards": [
+        {
+          "artboard": 0,
+          "before_sha256": "225ad4915734d2c1133cd8eb11c2f8871497fadddbb818785adbc361d4eefaa3",
+          "after_sha256": "225ad4915734d2c1133cd8eb11c2f8871497fadddbb818785adbc361d4eefaa3"
+        },
+        {
+          "artboard": 1,
+          "before_sha256": "8d2ad1a4c8fde059d8b5550ba7653ae7249eeb20dbe716545333c5aa8445fec0",
+          "after_sha256": "8d2ad1a4c8fde059d8b5550ba7653ae7249eeb20dbe716545333c5aa8445fec0"
+        }
+      ],
+      "source_sha256": "3e01d6b49c2e42291bc979d0e0812534ff6465c839584942745a7791f96b44e4",
+      "source_unchanged": true,
+      "cli_sha256": "42935458c331fd993df7fd5bfd4013aac107466d5bb8a8171893d97ef770cba3"
+    },
+    "performance": {
+      "before": {
+        "rows": [
+          {
+            "metric": "render: fit page, 2880×1800",
+            "measured_ms": 77.11,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: background refresh after a pan",
+            "measured_ms": 77.35,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: 400% zoom, 2880×1800",
+            "measured_ms": 22.01,
+            "budget_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "hit test (per click)",
+            "measured_ms": 1.04,
+            "budget_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "metric": "save .vcnr",
+            "measured_ms": 110.14,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "open .vcnr",
+            "measured_ms": 291.33,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "export SVG",
+            "measured_ms": 276.0,
+            "budget_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "metric": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 55.36,
+            "budget_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "metric": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.58,
+            "budget_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "metric": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.31,
+            "budget_ms": 8.0,
+            "status": "ok"
+          }
+        ],
+        "passed_budgets": 9,
+        "reported_environment": "Vectnor performance budgets — 50000 paths, 12 cores, load average 3.8",
+        "busy_warning": false,
+        "timing_claim": "Own builds/apps completed before measurement; no speed claim"
+      },
+      "after": {
+        "rows": [
+          {
+            "metric": "render: fit page, 2880×1800",
+            "measured_ms": 77.58,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: background refresh after a pan",
+            "measured_ms": 76.94,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: 400% zoom, 2880×1800",
+            "measured_ms": 21.5,
+            "budget_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "hit test (per click)",
+            "measured_ms": 1.04,
+            "budget_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "metric": "save .vcnr",
+            "measured_ms": 109.86,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "open .vcnr",
+            "measured_ms": 291.58,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "export SVG",
+            "measured_ms": 273.42,
+            "budget_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "metric": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 56.38,
+            "budget_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "metric": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.61,
+            "budget_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "metric": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.31,
+            "budget_ms": 8.0,
+            "status": "ok"
+          }
+        ],
+        "passed_budgets": 9,
+        "reported_environment": "Vectnor performance budgets — 50000 paths, 12 cores, load average 3.7",
+        "busy_warning": false,
+        "timing_claim": "Own builds/apps completed before measurement; no speed claim"
+      },
+      "claim": "General performance observations, not a claimed speed improvement; remaining budget misses retained."
+    },
+    "builds": [
+      {
+        "name": "ci",
+        "exit_code": 0,
+        "elapsed_seconds": 1546.27
+      },
+      {
+        "name": "native-build",
+        "exit_code": 0,
+        "elapsed_seconds": 301.21
+      },
+      {
+        "name": "web-build",
+        "exit_code": 0,
+        "elapsed_seconds": 232.42
+      }
+    ],
+    "local_bundle": [
+      {
+        "name": "Vectnor",
+        "before": "9fd6c8cee6f5cea8f653e210a4c17b6e53bf55a10d8fa098d4e3061df6239ecb",
+        "after": "aba677d421044166209f6e5bf71cda89dd7fd54484ce13689d37020fa776a5d0"
+      },
+      {
+        "name": "vectnor-cli",
+        "before": "89468d15255afba36e9e2a5126e0cb8b9294d8e1ae55e9b5043e6857fce43c8d",
+        "after": "42935458c331fd993df7fd5bfd4013aac107466d5bb8a8171893d97ef770cba3"
+      }
+    ],
+    "rust_source_sha256": {
+      "crates/doc/src/setup.rs": "15e1d0b98e0e03ef9a62717fbc2ea008ee135c3f12125fdeed0c1d91e3861238",
+      "crates/format/src/lib.rs": "f34ac268750e7c8d3bd2c372f6423a57b31e783a294a5a6a60a440207fca1869"
+    },
+    "environment": {
+      "reusable_rust_cache": "/Volumes/Seagate/Vectnor-Development-Cache/2026-12-14-single-path-unite/target",
+      "ci_temp_apfs_guest": "/private/tmp/vectnor-ci-apfs-2026-12-15",
+      "normal_build_temp": "external HFS",
+      "shared_owned_apfs_image": "Preserved from earlier cleanup scope; no physical disk formatted"
+    },
+    "owner_instruction_files": "pre-existing edits preserved and excluded"
+  },
+  "limits": [
+    "Only document-level type proportions and bleed are normalized. Other numeric fields and existing character-level metrics retain their current validation.",
+    "Malformed serialized null/non-numeric values still fail schema decoding; the save boundary prevents new nulls from programmatic non-finite settings. Existing damaged files are not automatically repaired.",
+    "Normalization changes saved copies and loaded settings; the public shared API is available to future importers. AI document-proportion import (#11262) and editing-data writing (#4968) remain separate pending scopes.",
+    "Native files exercise finite out-of-range values, valid controls and actual superscript editing/rendering. Non-finite JSON literals are not treated as valid input; programmatic non-finite values are covered in model/format tests.",
+    "Exact supplied-AI inspect/root/threads/styles/setup/warnings/pixels equality; its bytes, decoded dumps and artwork remain outside repository evidence. Native automation uses explicit commands, not OS input.",
+    "Scores and hour estimates unchanged; general performance budgets and other previously recorded gaps remain open."
+  ],
+  "catalog": {
+    "adapted": 31,
+    "pending": 231,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-15-type-proportions-safety (gitignored)",
+  "upload": "none"
+}

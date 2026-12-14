@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Thirty catalog scopes have since been adapted locally, leaving **232 pending**: **207 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Thirty-one catalog scopes have since been adapted locally, leaving **231 pending**: **206 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **79**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **78**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -95,6 +95,10 @@ Appaji Ambarisha requested implementation of the full 262-item shortlist, includ
 ## Pathfinder clipping — 2026-12-15
 
 [#8102](https://github.com/storytold/vectorcraft/pull/8102): destructive Pathfinder uses visible clipped geometry, nested masks and visible source paint, with bounded open-Divide prerequisites. [Scope](pathfinder-clipping.md), [pinned verification](upstream-pathfinder-clipping-2026-12-15.json). Full CI/native/web, seven original geometry/PNG cases, exact Undo/Redo and disk reload pass; supplied-AI comparison remains strict. Thirty scopes adapted; 232 pending. No upload.
+
+## Safe document type proportions — 2026-12-15
+
+[#4952](https://github.com/storytold/vectorcraft/pull/4952): shared finite/default/range normalization plus current native save-copy/load boundaries. [Scope](type-proportions-safety.md), [pinned verification](upstream-type-proportions-safety-2026-12-15.json). Six regression functions, full CI/native/web, exact valid controls, native superscript persistence and strict supplied-AI comparison pass. Later AI import/writer work remains separate. Thirty-one scopes adapted; 231 pending. No upload.
 
 ## Complete pending list
 
@@ -505,7 +509,6 @@ Prerequisites: Some target APIs are absent; add validation with the feature, not
 | [#11445](https://github.com/storytold/vectorcraft/pull/11445) | Open proposal | path.create: read `d` with a bounded reader, arcs as bounded cubics | <!-- brand-ok: upstream PR title -->
 | [#5035](https://github.com/storytold/vectorcraft/pull/5035) | Merged | Undo: the history keeps steps within a quarter of installed memory on every desktop OS
  | <!-- brand-ok: upstream PR title -->
-| [#4952](https://github.com/storytold/vectorcraft/pull/4952) | Merged | Replace non-finite type values in DocSetup::keep_in_range | <!-- brand-ok: upstream PR title -->
 | [#6240](https://github.com/storytold/vectorcraft/pull/6240) | Merged | Reject a plus sign in type.insert unicode hex digits | <!-- brand-ok: upstream PR title -->
 
 **P1 — Crash/hang diagnostics and placement jobs.** Improve diagnostics and make failed/panicked placement work release the queue.

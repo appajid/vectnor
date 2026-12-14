@@ -1,6 +1,6 @@
 # UI and interaction parity
 
-> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (Pathfinder clipping regions #8102; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (finite type proportions #4952 and native I/O prerequisites; scores unchanged) · **Target:** public documentation and owner requirements
 
 How Vectnor's tools, handles, snapping and panels behave next to Illustrator's. A vector illustrator's
 trust is in the details: where a handle lands, what Shift and Alt do mid-drag, what a smart guide snaps to,
@@ -162,6 +162,8 @@ Layers panel. Eligible parameter-free panel commands and Duplicate can now recei
 
 ## Reviewed correctness fixes
 
+- Native documents open with bounded Document Setup type defaults; valid values and existing language mappings remain exact. Saving normalizes a copy, preserving source state (#4952). [Evidence](vectnor/type-proportions-safety.md).
+
 - Destructive Pathfinder follows visible nested mask regions, visible source paint and empty-operand roles; bounded open Divide retains source fills, with atomic limit/error handling and exact history (#8102). [Evidence and sampling limits](vectnor/pathfinder-clipping.md).
 
 - Compound Make/Release and whole-member Copy/Cut retain effective paint/transparency/masks; Cut keeps unselected siblings, Copy pins inherited gradients and nested mask copies have independent stored IDs (#10189). [Evidence](vectnor/compound-transparency.md).
@@ -200,6 +202,7 @@ Exact-size rectangle/ellipse Alt-click uses the click as its centre; Polygon/Sta
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-15 | minor | #4952 and required current native I/O boundaries: type proportions use finite defaults and documented ranges, saved on a copy; valid settings and language metadata retained. Scores unchanged. |
 | 2026-12-15 | minor | #8102: destructive Pathfinder uses visible clipped geometry, nested mask regions and visible source paint; bounded open-Divide prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #10189: compound Make/Release retain effective transparency and opacity masks; whole-member Copy/Cut and nested-mask identity prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #9793: Clean Up preserves the complete clipping-mask subtree in groups and layers while removing ordinary junk. Source copyright wording restored; scores unchanged. |
@@ -241,3 +244,7 @@ Compound Make takes the effective backmost object’s paint and inherited transp
 ## Pathfinder clipping — 2026-12-15
 
 Destructive Pathfinder uses the renderer’s clipping outlines, including nested Group/Layer masks, compound holes and even-odd rules. Mask paths add no shapes; hidden operands retain their role where needed. Open Divide reuses the existing bounded planar map, retains filled open contours and clips cutters with capped sampling. Layers remain excluded as operation roots; live effects and newer Compound Shape/Trap systems remain outside this adaptation. [Scope, verification and limits](vectnor/pathfinder-clipping.md).
+
+## Finite type proportions — 2026-12-15
+
+Document Setup keeps superscript/subscript sizes and positions and small caps finite and within the existing ranges. Native save normalizes its copy before JSON serialization; native load bounds older settings. Valid settings, unrelated fields, source documents and language mappings are retained. This shared prerequisite does not add AI type-proportion import or editing-data save. [Scope and verification](vectnor/type-proportions-safety.md).

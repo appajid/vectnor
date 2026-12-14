@@ -238,6 +238,8 @@ pub fn save_with(doc: &Document, o: &SaveOptions) -> Result<Vec<u8>, FormatError
     o.check()?;
     let pretty = o.pretty && !o.compress;
     let mut d = doc.without_edit_modes().into_owned();
+    // Normalize the saved copy: non-finite type settings must not become unreadable JSON nulls.
+    d.setup.keep_in_range();
     // Older apps don't know placed documents: they get the art the objects show, with its
     // resources. Otherwise resources only exporting adds are never saved.
     if o.version < VERSION && d.has_placed() {
@@ -442,6 +444,8 @@ pub fn load_file(bytes: &[u8]) -> Result<NativeFile, FormatError> {
         return Err(FormatError::TooNew(f.version));
     }
     let mut doc = f.document;
+    // Older/programmatic files can carry finite settings outside the public setup ranges.
+    doc.setup.keep_in_range();
     for (k, img) in f.images {
         let bytes = img.bytes(tail).ok_or_else(|| FormatError::BadImage(k.clone()))?;
         let mut blob = ImageBlob::new(img.mime, bytes);
@@ -553,6 +557,104 @@ pub fn base64_decode(s: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Original regression through existing public APIs: no missing-normalizer stub is needed.
+    #[test]
+    fn type_proportions_native_save_reopens_non_finite_settings_without_mutating_source() {
+        use vectnor_doc::{DocSetup, ScriptMetrics};
+        for field in 0..5 {
+            for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+                for compressed in [false, true] {
+                    let mut d = Document::new(100.0, 80.0);
+                    d.title = "Type proportion safety".into();
+                    let mut expected = DocSetup::default();
+                    let (value, wanted) = match field {
+                        0 => (&mut d.setup.superscript.size, &mut expected.superscript.size),
+                        1 => (&mut d.setup.superscript.position, &mut expected.superscript.position),
+                        2 => (&mut d.setup.subscript.size, &mut expected.subscript.size),
+                        3 => (&mut d.setup.subscript.position, &mut expected.subscript.position),
+                        _ => (&mut d.setup.small_caps_size, &mut expected.small_caps_size),
+                    };
+                    *value = bad;
+                    *wanted = if field == 4 {
+                        70.0
+                    } else if field % 2 == 0 {
+                        ScriptMetrics::DEFAULT.size
+                    } else {
+                        ScriptMetrics::DEFAULT.position
+                    };
+                    let bits = [
+                        d.setup.superscript.size,
+                        d.setup.superscript.position,
+                        d.setup.subscript.size,
+                        d.setup.subscript.position,
+                        d.setup.small_caps_size,
+                    ]
+                    .map(f64::to_bits);
+                    let source_layers = d.layers.clone();
+                    let bytes = save_with(&d, &SaveOptions { compress: compressed, ..SaveOptions::default() }).unwrap();
+                    let back = load(&bytes).unwrap_or_else(|e| panic!("field={field} bad={bad} compressed={compressed}: {e}"));
+                    assert_eq!(back.setup, expected);
+                    assert_eq!(back.layers, source_layers);
+                    assert_eq!(back.title, d.title);
+                    assert_eq!(
+                        [
+                            d.setup.superscript.size,
+                            d.setup.superscript.position,
+                            d.setup.subscript.size,
+                            d.setup.subscript.position,
+                            d.setup.small_caps_size
+                        ]
+                        .map(f64::to_bits),
+                        bits
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn type_proportions_native_load_bounds_old_settings_and_keeps_valid_controls() {
+        use vectnor_doc::DocSetup;
+        let d = Document::new(100.0, 80.0);
+        let bytes = save(&d, false);
+        let mut file: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        let original_layers = file["document"]["layers"].clone();
+        file["document"]["setup"]["superscript"] = serde_json::json!({"size": 0.0, "position": -900.0});
+        file["document"]["setup"]["subscript"] = serde_json::json!({"size": 900.0, "position": 900.0});
+        file["document"]["setup"]["smallCapsSize"] = serde_json::json!(0.0);
+        file["document"]["setup"]["bleed"] = serde_json::json!([-5.0, 100.0, 30.0, 0.0]);
+        let source = serde_json::to_vec(&file).unwrap();
+        let back = load(&source).unwrap();
+        let mut expected = DocSetup::default();
+        expected.superscript.size = 1.0;
+        expected.superscript.position = -500.0;
+        expected.subscript.size = 500.0;
+        expected.subscript.position = 500.0;
+        expected.small_caps_size = 1.0;
+        expected.bleed = [0.0, 72.0, 30.0, 0.0];
+        assert_eq!(back.setup, expected);
+        assert_eq!(serde_json::to_value(&back).unwrap()["layers"], original_layers);
+        assert_eq!(serde_json::to_vec(&file).unwrap(), source, "the supplied bytes stay untouched");
+        let stable = load(&save_with(&back, &SaveOptions { compress: true, ..SaveOptions::default() }).unwrap()).unwrap();
+        assert_eq!(stable.setup, expected);
+    }
+
+    #[test]
+    fn type_proportions_native_valid_settings_are_exact_controls() {
+        let mut valid = Document::new(100.0, 80.0);
+        valid.setup.superscript = vectnor_doc::ScriptMetrics { size: 500.0, position: -500.0 };
+        valid.setup.subscript = vectnor_doc::ScriptMetrics { size: 1.0, position: 500.0 };
+        valid.setup.small_caps_size = 200.0;
+        valid.setup.bleed = [0.0, 72.0, 14.0, 30.0];
+        valid.setup.language = "telugu".into();
+        for compressed in [false, true] {
+            assert_eq!(
+                load(&save_with(&valid, &SaveOptions { compress: compressed, ..SaveOptions::default() }).unwrap()).unwrap().setup,
+                valid.setup
+            );
+        }
+    }
 
     #[test]
     fn file_info_tells_old_files() {
