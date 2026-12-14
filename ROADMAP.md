@@ -2,7 +2,7 @@
 
 **Stage: alpha** · next: beta, ~13 points (ready for real work ~62% → ~75%, and reliable `.ai` exchange) and ~170–270 h away
 
-> **Last reviewed:** 2026-12-14 · **Last updated:** 2026-12-14 · **Change:** minor (middle-click document tabs #6568; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-14 · **Last updated:** 2026-12-14 · **Change:** minor (Pathfinder Outline appearance #7956; scores unchanged) · **Target:** public documentation and owner requirements
 
 Vectnor is a clean-room, open-source, pure-Rust reimplementation of the Adobe Illustrator workflow. It runs
 on macOS, Windows, Linux, FreeBSD and the web (WASM), and agents can drive all of it over MCP, the CLI and a JSON
@@ -116,6 +116,7 @@ Ranked; detail in [docs/roadmap.md](docs/roadmap.md) and [docs/gaps.md](docs/gap
 
 | Date | What landed |
 |---|---|
+| 2026-12-14 | M9.outline-paint-style: live and panel Outline preserve layer transparency, blend and overprint (#7956); source and Undo retained. |
 | 2026-12-13 | #6480 plus vertical character controls, manual blocks and upright cluster layout; scores unchanged. |
 | 2026-12-12 | #8262/#8379 reuse AI text reads and move parsed text parts; behavior and scores unchanged. |
 | 2026-10-22 | Supplied two-artboard AI recovers 10 original text objects from 143 fragments, including two linked-frame pairs. Local only; scores unchanged. |
@@ -147,6 +148,7 @@ The full pre-standard record of what landed is kept in [docs/roadmap.md](docs/ro
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-14 | minor | #7956: live and destructive Pathfinder Outline retain the selected fill/stroke paint, opacity, blend and overprint. Scores unchanged. |
 | 2026-12-14 | minor | #6568: middle-click tab closing uses the existing save prompt; Cancel/source and other views retained. Vectnor addition, not scored. |
 | 2026-12-14 | minor | #11663: Pathfinder Unite accepts one path/compound; Repeat uses each operation’s operand requirements. Scores unchanged. |
 | 2026-12-14 | minor | Telugu/Indic fallback prefers script shaping rules over nominal Unicode coverage; explicit font choices retained. Scores unchanged. |
@@ -236,3 +238,7 @@ The Pathfinder panel enables Unite for one contributing path or compound, matchi
 ## Middle-click document tabs — 2026-12-14
 
 A middle-click on a document tab or its close box follows the existing save/close flow. Modified documents ask first and Cancel retains their source. Closing another clean tab retains the active document and remaining view settings. This Vectnor addition is not scored; the current single-view model and broader window/view gaps remain. [Scope and verification](docs/vectnor/middle-click-tabs.md).
+
+## Pathfinder Outline appearance — 2026-12-14
+
+Outline takes the top visible non-None fill, otherwise the top visible painted stroke of positive width. The 1 pt edges retain that layer’s opacity, blend and overprint independently of object transparency. Hidden/None fills and hidden/zero-width strokes are skipped; zero-opacity layers retain zero opacity. Live effects and the destructive panel command share this rule. The newer Hard Mix/Soft Mix/Trap systems are absent and remain prerequisite work; their upstream helper changes are not claimed. No score or hours change. [Scope and verification](vectnor/outline-paint-style.md).

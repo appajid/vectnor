@@ -192,6 +192,66 @@ fn pathfinder_undo_restores() {
 }
 
 #[test]
+fn outline_edges_preserve_layer_style_in_commands_and_live_effects() {
+    use vectnor_color::BlendMode;
+    use vectnor_doc::{AppearanceItem, Effect, FillLayer, StrokeLayer};
+
+    let red = Paint::solid(Color::rgb(1.0, 0.0, 0.0));
+    let blue = Paint::solid(Color::rgb(0.0, 0.0, 1.0));
+    let mut fill = FillLayer::new(red.clone());
+    (fill.opacity, fill.blend, fill.overprint) = (0.375, BlendMode::Multiply, true);
+    let mut hidden = FillLayer::new(blue.clone());
+    hidden.visible = false;
+    let mut stroke = StrokeLayer::new(blue.clone(), 7.0);
+    (stroke.opacity, stroke.blend, stroke.overprint) = (0.625, BlendMode::Screen, true);
+    let mut transparent = fill.clone();
+    transparent.opacity = 0.0;
+    let f = AppearanceItem::Fill;
+    let t = AppearanceItem::Stroke;
+    let cases = [
+        (vec![f(fill.clone()), t(stroke.clone()), f(hidden.clone()), f(FillLayer::new(Paint::None))], red.clone(), 0.375, BlendMode::Multiply, true),
+        (vec![f(transparent), t(stroke.clone())], red, 0.0, BlendMode::Multiply, true),
+        (vec![t(stroke), f(hidden.clone())], blue.clone(), 0.625, BlendMode::Screen, true),
+        (vec![f(hidden), t(StrokeLayer::new(blue, 0.0))], Paint::None, 1.0, BlendMode::Normal, false),
+        (vec![], Paint::None, 1.0, BlendMode::Normal, false),
+    ];
+    for (items, paint, opacity, blend, overprint) in cases {
+        let mut s = session();
+        let a = rect(&mut s, 10.0, 10.0, 20.0, 20.0);
+        s.edit("Original appearance", |d, _| {
+            let n = d.node_mut(a).unwrap();
+            n.appearance = Appearance { items: items.clone(), ..Default::default() };
+            n.opacity = 0.75;
+            n.blend = BlendMode::Difference;
+            Ok(())
+        })
+        .unwrap();
+        let before = s.doc().unwrap().doc.clone();
+        let mut group = vectnor_doc::Node::group(NodeId(100), vec![Arc::new(node(&s, a))]);
+        group.appearance.effects.push(Effect { id: "pathfinder.outline".into(), params: json!({}), visible: true });
+        let live = vectnor_render::effects::pathfinder_children(&group, None).unwrap();
+        let result = ids(&s.execute("object.pathfinder.outline", &json!({})).unwrap());
+        let out = node(&s, result[0]);
+        let edges = out.children().unwrap();
+        assert!(!edges.is_empty());
+        assert_eq!(edges.len(), live.len());
+        for (edge, live_edge) in edges.iter().zip(&live) {
+            assert_eq!(edge.path_data(), live_edge.path_data());
+            assert_eq!(edge.appearance, live_edge.appearance);
+            assert_eq!((edge.opacity, edge.blend), (0.75, BlendMode::Difference));
+            let [AppearanceItem::Stroke(st)] = edge.appearance.items.as_slice() else { panic!("one stroke") };
+            assert_eq!((&st.paint, st.opacity, st.blend, st.overprint, st.width), (&paint, opacity, blend, overprint, 1.0));
+        }
+        let after = s.doc().unwrap().doc.clone();
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert_eq!(*s.doc().unwrap().doc, *before);
+        assert!(s.doc().unwrap().selection.contains(a));
+        s.execute("edit.redo", &json!({})).unwrap();
+        assert_eq!(*s.doc().unwrap().doc, *after);
+    }
+}
+
+#[test]
 fn unite_with_group() {
     let mut s = session();
     let a = rect(&mut s, 0.0, 0.0, 10.0, 10.0);

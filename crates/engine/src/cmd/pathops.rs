@@ -387,9 +387,10 @@ fn run_pf(s: &mut Session, op: PathfinderOp) -> Result<Value> {
                 let mut n = shape_node_styled(d, r.path, st);
                 if op == PathfinderOp::Outline {
                     // Outline: open edges stroked with the face's former fill.
-                    let fill = st.appearance.fill_paint();
-                    let paint = if fill.is_none() { st.appearance.stroke_paint() } else { fill };
-                    n.appearance = Appearance { items: vec![AppearanceItem::Stroke(StrokeLayer::new(paint, 1.0))], ..Default::default() };
+                    n.appearance = Appearance {
+                        items: vec![AppearanceItem::Stroke(vectnor_render::effects::pathfinder_outline_stroke(&st.appearance))],
+                        ..Default::default()
+                    };
                 }
                 children.push(Arc::new(n));
             }

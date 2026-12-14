@@ -1,17 +1,17 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 236,
+  "pending_count": 235,
   "priority_counts": {
-    "P1": 83,
+    "P1": 82,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 211,
+    "merged": 210,
     "open": 25
   },
-  "candidate_status": "Remaining candidates are metadata-based suitability; twenty-six catalog scopes have source-verified local adaptations.",
+  "candidate_status": "Remaining candidates are metadata-based suitability; twenty-seven catalog scopes have source-verified local adaptations.",
   "already_adapted_this_round": [
     11450,
     11584,
@@ -507,7 +507,6 @@
       "label": "Pathfinder and clipping correctness",
       "numbers": [
         8102,
-        7956,
         9793,
         10189
       ],
@@ -3299,7 +3298,7 @@
       "chain": "Pathfinder and clipping correctness",
       "benefit": "Enable single-path Unite and preserve clipping/transparency during cleanup and path operations.",
       "prerequisites": "Unite UI is a direct candidate; clipping/compound operations need geometry and Undo tests.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M9.outline-paint-style (supported Outline paths; Mix/Trap foundations remain absent); source audit upstream-outline-paint-style-2026-12-14.json"
     },
     {
       "number": 9793,
@@ -4477,6 +4476,13 @@
         6568
       ],
       "audit": "upstream-middle-click-tabs-2026-12-14.json"
+    },
+    {
+      "task": "M9.outline-paint-style",
+      "numbers": [
+        7956
+      ],
+      "audit": "upstream-outline-paint-style-2026-12-14.json"
     }
   ],
   "last_implementation_date": "2026-12-14"
