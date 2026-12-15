@@ -142,8 +142,13 @@ fn choice<T: Choice + Default>(cmd: &str, key: &str, id: Option<&str>) -> Result
 
 /// Import the pages `o` pick → the document and import notes.
 pub(super) fn import(bytes: &[u8], o: &LoadOptions) -> Result<(Document, Vec<String>)> {
-    let r = vectnor_pdf::import_with_report(bytes, &o.import_options(bytes)?).map_err(err)?;
+    let r = import_report(bytes, o)?;
     Ok((r.document, r.warnings))
+}
+
+/// Keep page metadata for AI recovery; callers that only need the artwork use [`import`].
+pub(super) fn import_report(bytes: &[u8], o: &LoadOptions) -> Result<vectnor_pdf::ImportReport> {
+    vectnor_pdf::import_with_report(bytes, &o.import_options(bytes)?).map_err(err)
 }
 
 /// Page `page` (0-based) of a PDF as a document of one artboard (its `o.crop` box) and one

@@ -1,14 +1,14 @@
 {
   "review_date": "2026-12-11",
   "metadata_records": 4851,
-  "pending_count": 231,
+  "pending_count": 230,
   "priority_counts": {
-    "P1": 78,
+    "P1": 77,
     "P2": 127,
     "P3": 26
   },
   "upstream_status_counts": {
-    "merged": 206,
+    "merged": 205,
     "open": 25
   },
   "candidate_status": "Remaining candidates are metadata-based suitability; thirty-one catalog scopes have source-verified local adaptations.",
@@ -46,7 +46,6 @@
       "priority": "P1",
       "label": "Bounding crop and complex clipping",
       "numbers": [
-        11533,
         11537,
         8107,
         5990,
@@ -927,7 +926,7 @@
       "chain": "Bounding crop and complex clipping",
       "benefit": "Improve crop-aware native-art checking and preserve compound, text and opacity masks.",
       "prerequisites": "Port the geometry/comparison chain conservatively; retain original text frames and fallback behavior.",
-      "local_status": "candidate: not recorded as backported; existing behavior may overlap"
+      "local_status": "adapted locally: M4.ai-bounding-crop; original-page metadata and import-owned comparison; source audit upstream-ai-bounding-crop-2026-12-15.json"
     },
     {
       "number": 11537,
@@ -4506,6 +4505,13 @@
         4952
       ],
       "audit": "upstream-type-proportions-safety-2026-12-15.json"
+    },
+    {
+      "task": "M4.ai-bounding-crop",
+      "numbers": [
+        11533
+      ],
+      "audit": "upstream-ai-bounding-crop-2026-12-15.json"
     }
   ],
   "last_implementation_date": "2026-12-15"

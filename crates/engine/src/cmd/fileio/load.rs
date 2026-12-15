@@ -158,7 +158,14 @@ thread_local! {
 /// A PDF-compatible `.ai` read through the editor's own copy of its art, which it carries: its
 /// layers and hidden objects as they were, and the art outside its artboard (its PDF part has
 /// only what is on the artboards), as an EPS of the editor is read. Anything else as it was.
-fn through_editing_data(bytes: &[u8], opts: &LoadOptions, doc: Document, warnings: Vec<String>, cache: &mut AiCache) -> (Document, Vec<String>) {
+fn through_editing_data(
+    bytes: &[u8],
+    opts: &LoadOptions,
+    doc: Document,
+    warnings: Vec<String>,
+    bounding_source: Option<vectnor_geom::Rect>,
+    cache: &mut AiCache,
+) -> (Document, Vec<String>) {
     if opts.pages.is_some() || !opts.layers || !opts.editing_data {
         return (doc, warnings);
     }
@@ -167,7 +174,7 @@ fn through_editing_data(bytes: &[u8], opts: &LoadOptions, doc: Document, warning
     }
     let Some(layers) = cache.take().flatten() else { return (doc, warnings) };
     let outlined = opts.text_as == vectnor_pdf::TextAs::Outlines;
-    let (doc, mut warnings) = layers.layered(doc, warnings, outlined);
+    let (doc, mut warnings) = layers.with_bounding_source(bounding_source).layered(doc, warnings, outlined);
     // The note that the art outside the artboard is lost is the reason the layers weren't read.
     if warnings.iter().any(|w| w.starts_with("the file's layers weren't read from its editing data")) {
         return (doc, warnings);
@@ -286,8 +293,8 @@ pub fn load_with(name: &str, bytes: &[u8], opts: &LoadOptions) -> Result<Loaded>
                 {
                     return Ok(document);
                 }
-                match super::pdfimport::import(bytes, opts) {
-                    Ok((doc, warnings)) => Ok(through_editing_data(bytes, opts, doc, warnings, &mut ai_cache)),
+                match super::pdfimport::import_report(bytes, opts) {
+                    Ok(r) => Ok(through_editing_data(bytes, opts, r.document, r.warnings, r.bounding_source, &mut ai_cache)),
                     // Saved without its PDF part: the editing copy is all the file has.
                     Err(e) if is_placeholder(&e) => {
                         let whole = LoadOptions { pages: None, ..opts.clone() };

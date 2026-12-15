@@ -2,7 +2,7 @@
 
 **Stage: alpha** · next: beta, ~13 points (ready for real work ~62% → ~75%, and reliable `.ai` exchange) and ~170–270 h away
 
-> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (finite type proportions #4952 and native I/O prerequisites; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (AI Bounding Box crop #11533; scores unchanged) · **Target:** public documentation and owner requirements
 
 Vectnor is a clean-room, open-source, pure-Rust reimplementation of the Adobe Illustrator workflow. It runs
 on macOS, Windows, Linux, FreeBSD and the web (WASM), and agents can drive all of it over MCP, the CLI and a JSON
@@ -116,6 +116,7 @@ Ranked; detail in [docs/roadmap.md](docs/roadmap.md) and [docs/gaps.md](docs/gap
 
 | Date | What landed |
 |---|---|
+| 2026-12-15 | M4.ai-bounding-crop: AI Bounding Box imports retain editable pasteboard artwork after original-page validation (#11533). |
 | 2026-12-15 | M7.type-proportions-safety: finite document type defaults and native save/load integration (#4952), retaining valid data. |
 | 2026-12-15 | M6.pathfinder-clipping: destructive operations follow clipping masks, with visible paint ownership and bounded open-Divide prerequisites (#8102). |
 | 2026-12-15 | M6.compound-transparency: compound Make/Release, whole-member Copy/Cut and nested-mask cloning retain effective appearance and ownership (#10189). |
@@ -152,6 +153,7 @@ The full pre-standard record of what landed is kept in [docs/roadmap.md](docs/ro
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-15 | minor | #11533: a single-page AI Bounding Box crop validates editing data against the original page, keeps editable pasteboard artwork, and applies the crop after validation. Explicit page/PDF options and mismatched-data fallback retained; scores and hours unchanged. |
 | 2026-12-15 | minor | #4952 and required current native I/O boundaries: type proportions use finite defaults and documented ranges, saved on a copy; valid settings and language metadata retained. Scores unchanged. |
 | 2026-12-15 | minor | #8102: destructive Pathfinder uses visible clipped geometry, nested mask regions and visible source paint; bounded open-Divide prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #10189: compound Make/Release retain effective transparency and opacity masks; whole-member Copy/Cut and nested-mask identity prerequisites verified. Scores unchanged. |
@@ -266,3 +268,7 @@ Destructive Pathfinder uses the renderer’s clipping outlines, including nested
 ## Finite type proportions — 2026-12-15
 
 Document Setup keeps superscript/subscript sizes and positions and small caps finite and within the existing ranges. Native save normalizes its copy before JSON serialization; native load bounds older settings. Valid settings, unrelated fields, source documents and language mappings are retained. This shared prerequisite does not add AI type-proportion import or editing-data save. [Scope and verification](vectnor/type-proportions-safety.md).
+
+## AI Bounding Box crop — 2026-12-15
+
+Single-page AI/AI-template Bounding Box imports keep original editable paths beyond the page. Page dimensions are checked before cropping and the requested output frame is applied after successful native comparison. Explicit page, layer and editing-data choices retain their meaning; stale dimensions retain the cropped-PDF fallback. Broader multi-artboard crop recovery, complex masks and editable AI export remain separate. [Scope and verification](docs/vectnor/ai-bounding-crop.md).

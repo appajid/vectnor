@@ -81,6 +81,87 @@ fn an_illustrator_ai_file_opens_from_its_editing_data() {
     assert_ne!(names(&s.doc().unwrap().doc.layers), ["Art", "Hidden"]);
 }
 
+/// Original paths and container, written by the testkit; the PDF draws only the inside path.
+fn bounding_fixture(board: [f64; 4]) -> Vec<u8> {
+    let rect = |x0, y0, x1, y1| ai::rect(x0 + board[0], y0 + board[1], x1 + board[0], y1 + board[1]);
+    let art = format!("0 g\n{}f\n{}f\n", rect(20.0, 28.0, 60.0, 60.0), rect(220.0, 28.0, 245.0, 60.0));
+    let crop = format!("%AI3_Cropmarks: {} {} {} {}", board[0], board[1], board[2], board[3]);
+    let data = ai::editing_data(200.0, 100.0, &ai::layer("Art", &art))
+        .replace("%%BoundingBox: 0 0 200 100", "%%BoundingBox: 20 28 245 60")
+        .replace("%%HiResBoundingBox: 0 0 200 100", "%%HiResBoundingBox: 20 28 245 60")
+        .replace("%AI3_Cropmarks: 0 0 200 100", &crop);
+    ai::ai(&compressed(data.as_bytes()), "0 g 20 28 40 32 re f")
+}
+
+#[test]
+fn ai_bounding_crop_keeps_editable_pasteboard_art() {
+    let file = bounding_fixture([0.0, 0.0, 200.0, 100.0]);
+    let mut s = Session::new();
+    let crop = vectnor_geom::Rect::new(20.0, 40.0, 60.0, 72.0);
+    let art = vectnor_geom::Rect::new(20.0, 40.0, 245.0, 72.0);
+    for name in ["pasteboard.ai", "template.ait"] {
+        open(&mut s, name, &file, json!({})).unwrap();
+        let before = s.doc().unwrap().doc.clone();
+        assert_eq!(before.artboards[0].rect, vectnor_geom::Rect::new(0.0, 0.0, 200.0, 100.0));
+        assert_eq!(before.art_bounds(), Some(art));
+        let r = open(&mut s, name, &file, json!({"cropTo": "bounding"})).unwrap();
+        let doc = &s.doc().unwrap().doc;
+        assert_eq!(names(&doc.layers), ["Art"], "{name}: {r}");
+        assert_eq!(doc.layers, before.layers, "the crop changes the frame, never the editable paths");
+        assert_eq!(doc.artboards[0].rect, crop);
+        assert_eq!(doc.art_bounds(), Some(art));
+        assert!(r["warnings"].as_array().unwrap().iter().all(|w| !w.as_str().unwrap().contains("weren't read")), "{r}");
+    }
+}
+
+#[test]
+fn ai_bounding_crop_translates_into_the_editing_documents_coordinates() {
+    let file = bounding_fixture([10.0, 20.0, 210.0, 120.0]);
+    let mut s = Session::new();
+    open(&mut s, "shift.ai", &file, json!({})).unwrap();
+    let before = s.doc().unwrap().doc.clone();
+    let r = open(&mut s, "shift.ai", &file, json!({"cropTo": "bounding"})).unwrap();
+    let doc = &s.doc().unwrap().doc;
+    assert_eq!(names(&doc.layers), ["Art"], "{r}");
+    assert_eq!(doc.layers, before.layers);
+    let shift = before.artboards[0].rect.origin() - vectnor_geom::Point::ORIGIN;
+    assert_eq!(doc.artboards[0].rect, vectnor_geom::Rect::new(20.0, 40.0, 60.0, 72.0) + shift);
+}
+
+#[test]
+fn ai_bounding_crop_keeps_explicit_page_options_and_stale_fallback() {
+    let mut s = Session::new();
+    let crop = vectnor_geom::Rect::new(20.0, 40.0, 60.0, 72.0);
+    let file = bounding_fixture([0.0, 0.0, 200.0, 100.0]);
+    for extra in [json!({"editingData": false}), json!({"layers": false}), json!({"page": 1})] {
+        let mut opts = extra;
+        opts["cropTo"] = json!("bounding");
+        open(&mut s, "page.ai", &file, opts).unwrap();
+        let doc = &s.doc().unwrap().doc;
+        assert_eq!(names(&doc.layers), ["Page 1"]);
+        assert_eq!(doc.artboards[0].rect, crop);
+        assert_eq!(doc.art_bounds(), Some(crop));
+    }
+    for board in [[0.0, 0.0, 180.0, 100.0], [0.0, 0.0, 200.0, 80.0]] {
+        let r = open(&mut s, "stale.ai", &bounding_fixture(board), json!({"cropTo": "bounding"})).unwrap();
+        let doc = &s.doc().unwrap().doc;
+        assert_eq!(names(&doc.layers), ["Page 1"], "{r}");
+        assert_eq!(doc.artboards[0].rect, crop);
+        assert_eq!(doc.art_bounds(), Some(crop));
+        assert!(r["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("different page")), "{r}");
+    }
+    // Matching page dimensions never excuse stale artwork or damaged editing bytes.
+    let private = vectnor_pdf::illustrator_data(&file, None).unwrap();
+    for private in [private, b"%AI12_CompressedData not zlib".to_vec()] {
+        let changed = ai::ai(&private, "1 0 0 rg 20 28 40 32 re f");
+        let r = open(&mut s, "changed.ai", &changed, json!({"cropTo": "bounding"})).unwrap();
+        let doc = &s.doc().unwrap().doc;
+        assert_eq!(names(&doc.layers), ["Page 1"], "{r}");
+        assert_eq!(doc.artboards[0].rect, crop);
+        assert_eq!(doc.art_bounds(), Some(crop));
+    }
+}
+
 /// A `.ai` file opens with the swatches its palette holds, spot colours the art doesn't use and colour
 /// groups included, in place of the default swatches; art painted with Registration (`XZ`) still
 /// opens from the editing data.

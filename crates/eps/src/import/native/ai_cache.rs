@@ -41,13 +41,20 @@ pub struct AiLayers {
     text: ReadText,
     // A structural parse failure depends only on these bytes, not the visible page.
     unread: Option<String>,
+    bounding_source: Option<Rect>,
 }
 
 impl AiLayers {
     pub fn new(private: &[u8]) -> Self {
         #[cfg(test)]
         PRIVATE_DECODES.set(PRIVATE_DECODES.get() + 1);
-        Self { data: ai::decode_private(private), text: ReadText::default(), unread: None }
+        Self { data: ai::decode_private(private), text: ReadText::default(), unread: None, bounding_source: None }
+    }
+
+    /// Original PDF page frame when the requested output uses the painted bounds instead.
+    pub fn with_bounding_source(mut self, source: Option<Rect>) -> Self {
+        self.bounding_source = source;
+        self
     }
 
     fn build(&mut self, visible: Option<&Document>, outlined: bool) -> Result<(Document, Vec<String>), String> {
@@ -66,7 +73,30 @@ impl AiLayers {
                 return Err(why);
             }
         };
-        build_structure(data, structure, visible, Page::Artboard, outlined, &mut self.text)
+        // Compare against the original page, not the requested output crop. Only a sole
+        // declared board matching that page can use this path; fallback keeps the cropped PDF.
+        let comparison = self.bounding_source.and_then(|source| {
+            let visible = visible?;
+            let [board] = structure.doc.artboards.as_slice() else { return None };
+            let [page] = visible.artboards.as_slice() else { return None };
+            let declared = structure.to_doc.transform_rect_bbox(structure.artboard?);
+            let matches = |rect: Rect| (rect.width() - source.width()).abs() <= 0.5 && (rect.height() - source.height()).abs() <= 0.5;
+            if !matches(declared) || !matches(board.rect) {
+                return None;
+            }
+            let crop = page.rect + (board.rect.origin() - source.origin());
+            let mut uncropped = visible.clone();
+            uncropped.artboards.first_mut()?.rect = source;
+            Some((uncropped, crop))
+        });
+        let page = comparison.as_ref().map(|(uncropped, _)| uncropped).or(visible);
+        let (mut done, notes) = build_structure(data, structure, page, Page::Artboard, outlined, &mut self.text)?;
+        if let Some((_, crop)) = comparison
+            && let [board] = done.artboards.as_mut_slice()
+        {
+            board.rect = crop;
+        }
+        Ok((done, notes))
     }
 
     /// Build from native data alone. As before, partial native data returns its loss notes;

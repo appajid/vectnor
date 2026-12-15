@@ -179,6 +179,8 @@ pub struct ImportReport {
     pub warnings: Vec<String>,
     /// The native document the PDF carries (written with Preserve Editing), if any.
     pub native: Option<Editing>,
+    /// Original single-page AI frame, before a Bounding Box crop changes its output frame.
+    pub bounding_source: Option<kurbo::Rect>,
 }
 
 /// Result of an export with non-fatal warnings (features approximated or dropped).

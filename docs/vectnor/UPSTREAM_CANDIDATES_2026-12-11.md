@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Thirty-one catalog scopes have since been adapted locally, leaving **231 pending**: **206 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Thirty-two catalog scopes have since been adapted locally, leaving **230 pending**: **205 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **78**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **77**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -100,6 +100,10 @@ Appaji Ambarisha requested implementation of the full 262-item shortlist, includ
 
 [#4952](https://github.com/storytold/vectorcraft/pull/4952): shared finite/default/range normalization plus current native save-copy/load boundaries. [Scope](type-proportions-safety.md), [pinned verification](upstream-type-proportions-safety-2026-12-15.json). Six regression functions, full CI/native/web, exact valid controls, native superscript persistence and strict supplied-AI comparison pass. Later AI import/writer work remains separate. Thirty-one scopes adapted; 231 pending. No upload.
 
+## AI Bounding Box crop — 2026-12-15
+
+[#11533](https://github.com/storytold/vectorcraft/pull/11533): validate a single-artboard editing copy against the original page before applying Bounding Box, retaining editable pasteboard paths and cropped-PDF fallback. [Scope](ai-bounding-crop.md), [pinned verification](upstream-ai-bounding-crop-2026-12-15.json). Full CI/native/web, original layer/frame/PNG controls, native path editing/history/disk reopen and strict supplied-AI comparison pass. Thirty-two scopes adapted; 230 pending. No upload.
+
 ## Complete pending list
 
 ### AI import and editable AI export
@@ -129,7 +133,6 @@ Prerequisites: Port the geometry/comparison chain conservatively; retain origina
 
 | PR | Upstream state | Title |
 |---|---|---|
-| [#11533](https://github.com/storytold/vectorcraft/pull/11533) | Merged | AI import: keep editing data with a Bounding Box crop | <!-- brand-ok: upstream PR title -->
 | [#11537](https://github.com/storytold/vectorcraft/pull/11537) | Open proposal | .ai import: recover deep plain clipping masks with checked geometry | <!-- brand-ok: upstream PR title -->
 | [#8107](https://github.com/storytold/vectorcraft/pull/8107) | Merged | .ai import: type that ends a clipping group without a clipping path clips it | <!-- brand-ok: upstream PR title -->
 | [#5990](https://github.com/storytold/vectorcraft/pull/5990) | Merged | .ai import: opacity mask art of one object opens as that object | <!-- brand-ok: upstream PR title -->

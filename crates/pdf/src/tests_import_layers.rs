@@ -165,6 +165,30 @@ fn an_ai_file_notes_that_its_art_off_the_artboards_is_not_read() {
     }
 }
 
+#[test]
+fn bounding_crop_report_keeps_only_the_original_single_ai_page_frame() {
+    for ai in [false, true] {
+        for rotate in [0, 90] {
+            let page = PdfPage {
+                rotate,
+                entries: if ai { "/PieceInfo << /Illustrator << /Private << /AIPrivateData1 7 /NumBlock 1 >> >> >>".into() } else { String::new() },
+                ..PdfPage::new(200.0, 100.0, "0 g 20 28 40 32 re f")
+            };
+            for crop in [CropTo::Crop, CropTo::Bounding] {
+                for pages in [vec![page.clone()], vec![page.clone(), page.clone()]] {
+                    let source = if rotate == 0 { kurbo::Rect::new(0.0, 0.0, 200.0, 100.0) } else { kurbo::Rect::new(0.0, 0.0, 100.0, 200.0) };
+                    let expected = (ai && crop == CropTo::Bounding && pages.len() == 1).then_some(source);
+                    let r = import_with_report(&pdf_with_catalog(&pages, &[], "", None), &ImportOptions { crop, ..Default::default() }).unwrap();
+                    assert_eq!(r.bounding_source, expected, "ai={ai}, rotate={rotate}, crop={crop:?}, pages={}", pages.len());
+                    if crop == CropTo::Bounding {
+                        assert_ne!(r.document.artboards[0].rect, source, "metadata must not undo the requested output crop");
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn path_count(d: &Document) -> usize {
     let mut n = 0;
     d.walk(|c| n += usize::from(matches!(c.kind, NodeKind::Path { .. })));
