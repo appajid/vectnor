@@ -1526,12 +1526,18 @@ impl FontDb {
     }
 
     fn new(font_paths: FontPaths) -> Self {
+        Self::with_extra_fonts(font_paths, crate::craft_fonts::document_fonts().into_iter().map(|f| f.bytes))
+    }
+
+    /// Keep synthetic fallback tests independent of optional release fonts.
+    #[cfg(test)]
+    pub(crate) fn without_craft_fonts(font_dirs: Vec<PathBuf>) -> Self {
+        Self::with_extra_fonts(FontPaths::Fixed(font_dirs), std::iter::empty())
+    }
+
+    fn with_extra_fonts(font_paths: FontPaths, extra: impl Iterator<Item = &'static [u8]>) -> Self {
         let mut faces = Vec::new();
-        // The bundled fonts, then the craft-fonts faces (when built with them): Japanese, Mincho
-        // first, then Arabic with Noto Sans Arabic first. They are fallbacks for those scripts
-        // after the requested and bundled fonts, and families users can pick by name.
-        let craft = crate::craft_fonts::document_fonts().into_iter().map(|f| f.bytes);
-        for data in BUNDLED.iter().copied().chain(craft) {
+        for data in BUNDLED.iter().copied().chain(extra) {
             for (i, spec) in enumerate_faces(data) {
                 if let Some(f) = make_face(FontBytes::Static(data), i, spec, None) {
                     faces.push(Arc::new(f));

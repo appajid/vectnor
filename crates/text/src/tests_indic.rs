@@ -28,12 +28,30 @@ const FALLBACK_SAMPLES: &[(&str, &[u8; 4], &[u8; 4])] = &[
     ("ක්ෂ", b"sinh", b"sinh"),
 ];
 
+#[test]
+fn bundled_indic_families_work_without_installed_fonts() {
+    let db = FontDb::with_font_dirs(vec![]);
+    db.set_system_fallback(false);
+    for &(script, sample, families) in SAMPLES {
+        let family = families[0];
+        if !CRAFT_FONTS.iter().any(|f| f.family == family && f.style == "Regular") {
+            continue;
+        }
+        let face = db.face(family, "Regular").unwrap_or_else(|| panic!("{script}: {family} missing"));
+        let style = CharStyle { font_family: family.into(), ..Default::default() };
+        let shaped = layout(&db, &TextObject::point(Point::ZERO, sample, style));
+        assert!(!shaped.glyphs.is_empty());
+        assert!(shaped.glyphs.iter().all(|g| g.font_id == face.id() && g.gid != 0), "{script}: wrong face or missing glyph");
+        assert!(shaped.glyphs.iter().any(|g| g.len > 3), "{script}: no joined cluster");
+    }
+}
+
 /// A cmap is insufficient: generic Unicode faces may have no shaping rules for this script.
 #[test]
 fn indic_fallback_prefers_script_layout_over_nominal_coverage() {
     for &(sample, modern, legacy) in FALLBACK_SAMPLES {
         for script in [modern, legacy] {
-            let db = FontDb::with_font_dirs(vec![]);
+            let db = FontDb::without_craft_fonts(vec![]);
             db.set_system_fallback(false);
             db.add_font(crate::test_fonts::indic_fallback_font("Nominal Coverage", sample, b"latn").unwrap());
             db.add_font(crate::test_fonts::indic_fallback_font("Script Layout", sample, script).unwrap());
@@ -61,7 +79,7 @@ fn indic_fallback_searches_installed_layout_before_loaded_nominal_coverage() {
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("scripted.ttf");
     std::fs::write(&path, crate::test_fonts::indic_fallback_font("Installed Telugu Layout", "క్ష", b"tel2").unwrap()).unwrap();
-    let db = FontDb::with_font_dirs(vec![dir.clone()]);
+    let db = FontDb::without_craft_fonts(vec![dir.clone()]);
     db.add_font(crate::test_fonts::indic_fallback_font("Loaded Nominal Coverage", "క్ష", b"latn").unwrap());
     let chosen = db.face_covering('క').unwrap();
     assert_eq!(chosen.family, "Installed Telugu Layout");
@@ -72,7 +90,7 @@ fn indic_fallback_searches_installed_layout_before_loaded_nominal_coverage() {
 
 #[test]
 fn indic_fallback_keeps_last_resort_and_explicit_font_choice() {
-    let db = FontDb::with_font_dirs(vec![]);
+    let db = FontDb::without_craft_fonts(vec![]);
     db.set_system_fallback(false);
     db.add_font(crate::test_fonts::indic_fallback_font("Nominal Only", "క్ష", b"latn").unwrap());
     let nominal = db.face("Nominal Only", "Regular").unwrap();
