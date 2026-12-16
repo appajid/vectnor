@@ -8,6 +8,185 @@ use vectnor_text::FontDb;
 use crate::VectnorApp;
 use crate::font_menu::{FontPick, MenuLook, font_menu};
 
+fn preview_range_story(width: u32) -> (VectnorApp, [vectnor_doc::NodeId; 2]) {
+    use vectnor_doc::NodeId;
+    let mut app = VectnorApp::new(Session::new(), Default::default());
+    app.run("file.new", json!({"width":600,"height":400})).unwrap();
+    let text = "Words that fill more than the frame holds. ".repeat(10);
+    let a = NodeId(
+        app.run("text.create", json!({"x":20,"y":20,"text":text,"font":"Source Sans 3","size":12,"area":{"width":width,"height":60}})).unwrap()["id"]
+            .as_u64()
+            .unwrap(),
+    );
+    let b = NodeId(
+        app.run("text.create", json!({"x":300,"y":200,"text":"","font":"Source Sans 3","size":12,"area":{"width":250,"height":180}})).unwrap()["id"]
+            .as_u64()
+            .unwrap(),
+    );
+    app.run("select.set", json!({"ids":[a,b]})).unwrap();
+    app.run("text.thread.create", json!({})).unwrap();
+    app.run("select.set", json!({"ids":[a]})).unwrap();
+    app.select_tool("type");
+    for kind in [vectnor_tools::PointerKind::Down, vectnor_tools::PointerKind::Up] {
+        app.session.pointer(&vectnor_tools::PointerEvent::new(kind, 24.0, 30.0), Default::default()).unwrap();
+    }
+    assert_eq!(app.session.tool_options()["editing"], json!(a));
+    (app, [a, b])
+}
+
+fn preview_range_text(app: &VectnorApp, id: vectnor_doc::NodeId) -> String {
+    let NodeKind::Text(t) = &app.session.active().unwrap().doc.node(id).unwrap().kind else { panic!("text") };
+    t.plain_text()
+}
+
+fn preview_range_families(app: &VectnorApp, ids: &[vectnor_doc::NodeId]) -> Vec<String> {
+    let doc = &app.session.active().unwrap().doc;
+    ids.iter()
+        .flat_map(|id| {
+            let NodeKind::Text(t) = &doc.node(*id).unwrap().kind else { panic!("text") };
+            t.runs.iter().flat_map(|r| std::iter::repeat_n(r.style.font_family.clone(), r.text.len()))
+        })
+        .collect()
+}
+
+#[test]
+fn font_preview_range_second_family_reaches_characters_moved_into_the_next_frame() {
+    let ctx = egui::Context::default();
+    let (mut app, frames) = preview_range_story(150);
+    let len = preview_range_text(&app, frames[0]).len();
+    let start = len / 2;
+    app.session.set_tool_option("select", &json!({"start":start,"end":len}));
+    let before = app.session.active().unwrap().doc.clone();
+    let undo = app.session.active().unwrap().history.undo.len();
+    crate::font_menu::apply(&mut app, &ctx, FontPick::Preview("JetBrains Mono".into(), None));
+    assert!(preview_range_text(&app, frames[0]).len() < len, "the first preview genuinely reflows the selected frame");
+    assert_eq!(crate::panels::character::text_editing(&app).unwrap().2, preview_range_text(&app, frames[0]).len());
+    assert_eq!(crate::panels::character::text_editing_for_preview(&app).unwrap().2, len);
+    crate::font_menu::apply(&mut app, &ctx, FontPick::Preview("Source Serif 4".into(), None));
+    let families = preview_range_families(&app, &frames);
+    assert!(families[start..len].iter().all(|f| f == "Source Serif 4"), "the second preview edits the entire original range");
+    assert!(families[..start].iter().chain(&families[len..]).all(|f| f == "Source Sans 3"));
+    assert_eq!(app.session.active().unwrap().history.undo.len(), undo);
+    crate::font_menu::apply(&mut app, &ctx, FontPick::EndPreview);
+    assert_eq!(app.session.active().unwrap().doc, before);
+}
+
+fn preview_range_moved_word(styled: bool) -> (VectnorApp, egui::Context, [vectnor_doc::NodeId; 2], usize, usize, String) {
+    (150..=260)
+        .find_map(|width| {
+            let (mut app, frames) = preview_range_story(width);
+            let text = preview_range_text(&app, frames[0]);
+            let start = text.trim_end().rfind(' ').map_or(0, |i| i + 1);
+            if styled {
+                app.run("text.setRangeStyle", json!({"id":frames[0],"start":start,"end":text.len(),"font":"Source Serif 4"})).unwrap();
+                if preview_range_text(&app, frames[0]) != text {
+                    return None;
+                }
+            }
+            app.session.set_tool_option("select", &json!({"start":start,"end":text.len()}));
+            let ctx = egui::Context::default();
+            crate::font_menu::apply(&mut app, &ctx, FontPick::Preview("JetBrains Mono".into(), None));
+            (preview_range_text(&app, frames[0]).len() <= start).then_some((
+                app,
+                ctx,
+                frames,
+                start,
+                text.len(),
+                text[start..].trim().chars().take(12).collect(),
+            ))
+        })
+        .expect("an original bundled-font fixture moves the selected final word completely into its successor")
+}
+
+#[test]
+fn font_preview_range_sample_keeps_the_word_moved_out_of_its_original_frame() {
+    let (mut app, ctx, frames, start, len, word) = preview_range_moved_word(false);
+    assert_eq!(crate::font_menu::sample_text(&app).as_deref(), Some(word.as_str()));
+    crate::font_menu::apply(&mut app, &ctx, FontPick::Preview("Source Serif 4".into(), None));
+    let families = preview_range_families(&app, &frames);
+    assert!(families[..start].iter().chain(&families[len..]).all(|f| f == "Source Sans 3"));
+    assert!(families[start..len].iter().all(|f| f == "Source Serif 4"));
+}
+
+#[test]
+fn font_preview_range_committed_style_uses_the_original_selected_word() {
+    let (app, _, _, _, _, _) = preview_range_moved_word(true);
+    assert_eq!(crate::panels::character::text_style(&app).unwrap().0.font_family, "Source Serif 4");
+    assert_eq!(crate::panels::character::font_picker_shared(&app, |s| s.font_family.clone()).as_deref(), Some("Source Serif 4"));
+}
+
+#[test]
+fn font_preview_range_mixed_fields_keep_the_original_style_runs() {
+    let ctx = egui::Context::default();
+    let mut app = VectnorApp::new(Session::new(), Default::default());
+    assert!(crate::panels::character::preview_base(&app).is_none());
+    assert!(crate::panels::character::font_picker_shared(&app, |s| s.font_family.clone()).is_none());
+    app.run("file.new", json!({})).unwrap();
+    let id = app.run("text.create", json!({"x":20,"y":30,"text":"Alpha Beta","font":"Source Sans 3"})).unwrap()["id"].as_u64().unwrap();
+    app.run("text.setRangeStyle", json!({"id":id,"start":6,"end":10,"font":"Source Serif 4"})).unwrap();
+    app.run("select.set", json!({"ids":[id]})).unwrap();
+    app.select_tool("type");
+    for kind in [vectnor_tools::PointerKind::Down, vectnor_tools::PointerKind::Up] {
+        app.session.pointer(&vectnor_tools::PointerEvent::new(kind, 22.0, 24.0), Default::default()).unwrap();
+    }
+    assert_eq!(app.session.tool_options()["editing"], json!(id));
+    app.session.set_tool_option("select", &json!({"start":0,"end":10}));
+    let before = app.session.active().unwrap().doc.clone();
+    assert!(crate::panels::character::font_picker_shared(&app, |s| s.font_family.clone()).is_none());
+    crate::font_menu::apply(&mut app, &ctx, FontPick::Preview("JetBrains Mono".into(), None));
+    assert_eq!(crate::panels::character::shared(&app, |s| s.font_family.clone()).as_deref(), Some("JetBrains Mono"));
+    assert!(crate::panels::character::font_picker_shared(&app, |s| s.font_family.clone()).is_none());
+    assert_eq!(crate::panels::character::font_picker_shared(&app, |s| s.font_style.clone()).as_deref(), Some("Regular"));
+    crate::font_menu::apply(&mut app, &ctx, FontPick::EndPreview);
+    assert_eq!(app.session.active().unwrap().doc, before);
+}
+
+#[test]
+fn font_preview_range_caret_keeps_the_existing_whole_frame_target() {
+    let ctx = egui::Context::default();
+    let (mut app, frames) = preview_range_story(150);
+    let len = preview_range_text(&app, frames[0]).len();
+    app.session.set_tool_option("select", &json!({"start":15,"end":15}));
+    let before = app.session.active().unwrap().doc.clone();
+    crate::font_menu::apply(&mut app, &ctx, FontPick::Preview("JetBrains Mono".into(), None));
+    crate::font_menu::apply(&mut app, &ctx, FontPick::Preview("Source Serif 4".into(), None));
+    let families = preview_range_families(&app, &frames);
+    assert!(families[..len].iter().all(|f| f == "Source Serif 4"));
+    assert!(families[len..].iter().all(|f| f == "Source Sans 3"));
+    crate::font_menu::apply(&mut app, &ctx, FontPick::EndPreview);
+    assert_eq!(app.session.active().unwrap().doc, before);
+}
+
+#[test]
+fn font_preview_range_pick_cancel_and_undo_keep_standalone_utf8_selection_scope() {
+    let ctx = egui::Context::default();
+    let mut app = VectnorApp::new(Session::new(), Default::default());
+    app.run("file.new", json!({})).unwrap();
+    let id = app.run("text.create", json!({"x":20,"y":30,"text":"Aక\u{200d}షZ","font":"Source Sans 3"})).unwrap()["id"].as_u64().unwrap();
+    app.run("select.set", json!({"ids":[id]})).unwrap();
+    app.select_tool("type");
+    for kind in [vectnor_tools::PointerKind::Down, vectnor_tools::PointerKind::Up] {
+        app.session.pointer(&vectnor_tools::PointerEvent::new(kind, 22.0, 24.0), Default::default()).unwrap();
+    }
+    assert_eq!(app.session.tool_options()["editing"], json!(id));
+    let end = "Aక\u{200d}ష".len();
+    app.session.set_tool_option("select", &json!({"start":1,"end":end}));
+    let before = app.session.active().unwrap().doc.clone();
+    let undo = app.session.active().unwrap().history.undo.len();
+    crate::font_menu::apply(&mut app, &ctx, FontPick::Preview("JetBrains Mono".into(), None));
+    crate::font_menu::apply(&mut app, &ctx, FontPick::EndPreview);
+    assert_eq!(app.session.active().unwrap().doc, before);
+    crate::font_menu::apply(&mut app, &ctx, FontPick::Preview("JetBrains Mono".into(), None));
+    crate::font_menu::apply(&mut app, &ctx, FontPick::Chosen("Source Serif 4".into(), None));
+    assert_eq!(app.session.active().unwrap().history.undo.len(), undo + 1);
+    let families = preview_range_families(&app, &[vectnor_doc::NodeId(id)]);
+    assert!(families[1..end].iter().all(|f| f == "Source Serif 4"));
+    assert_eq!((&families[0], families.last().unwrap()), (&"Source Sans 3".to_string(), &"Source Sans 3".to_string()));
+    assert_eq!(preview_range_text(&app, vectnor_doc::NodeId(id)), "Aక\u{200d}షZ");
+    app.run("edit.undo", json!({})).unwrap();
+    assert_eq!(app.session.active().unwrap().doc, before);
+}
+
 fn key(k: egui::Key) -> Vec<egui::Event> {
     [true, false].map(|pressed| egui::Event::Key { key: k, physical_key: None, pressed, repeat: false, modifiers: Default::default() }).to_vec()
 }

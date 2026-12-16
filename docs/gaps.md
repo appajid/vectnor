@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (AI Bounding Box crop #11533; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-16 · **Last updated:** 2026-12-16 · **Change:** minor (font-preview selection range #11599; scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -143,6 +143,8 @@ Bounding Box crops and the broader AI exchange gap remain. [Review](vectnor/UPST
 
 ## G4 Advanced type
 
+- **Completed locally (2026-12-16):** #11599 keeps the original range during current font-picker previews across linked frames, with snapshot samples and committed mixed fields. [Evidence](vectnor/font-preview-range.md). Newer wheel gestures and broader type gaps remain separate.
+
 Telugu fallback correction: a generic font’s character coverage no longer outranks available script shaping rules. Ten-script current/legacy-tag regressions cover canvas/UI fallback and lazy installed-font lookup. Explicit covering fonts remain the user’s choice; no fonts are bundled by this fix. Existing IME/export/composition gaps remain. [Scope](vectnor/telugu-fallback-layout.md).
 
 - **Completed locally (2026-12-13):** Font samples use visible ink bounds for row centering, with clipping that preserves scale (#11674). [Evidence](vectnor/font-sample-rows.md).
@@ -275,6 +277,7 @@ Telugu fallback correction: a generic font’s character coverage no longer outr
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-16 | minor | #11599: current font-picker previews keep the original Type selection across linked-frame reflow; samples and committed mixed font fields use the matching snapshot. Cancel, choice, undo and persistence verified. Scores and hours unchanged. |
 | 2026-12-15 | minor | #11533: a single-page AI Bounding Box crop validates editing data against the original page, keeps editable pasteboard artwork, and applies the crop after validation. Explicit page/PDF options and mismatched-data fallback retained; scores and hours unchanged. |
 | 2026-12-15 | minor | #4952 and required current native I/O boundaries: type proportions use finite defaults and documented ranges, saved on a copy; valid settings and language metadata retained. Scores unchanged. |
 | 2026-12-15 | minor | #8102: destructive Pathfinder uses visible clipped geometry, nested mask regions and visible source paint; bounded open-Divide prerequisites verified. Scores unchanged. |
@@ -401,3 +404,7 @@ Document Setup keeps superscript/subscript sizes and positions and small caps fi
 ## AI Bounding Box crop — 2026-12-15
 
 Single-page AI/AI-template Bounding Box imports keep original editable paths beyond the page. Page dimensions are checked before cropping and the requested output frame is applied after successful native comparison. Explicit page, layer and editing-data choices retain their meaning; stale dimensions retain the cropped-PDF fallback. Broader multi-artboard crop recovery, complex masks and editable AI export remain separate. [Scope and verification](vectnor/ai-bounding-crop.md).
+
+## Font-preview selection ranges — 2026-12-16
+
+Successive font-picker hover/arrow previews edit the original selected byte range even after an earlier font moves characters into another linked frame. The sample, committed style and mixed family/style fields read that same original document; other Type-tool range reads keep their live-document scope. Current caret behavior, selected-story formatting, cancel and one-step choice/undo are retained. The newer upstream wheel-preview framework is absent and remains outside this adaptation. [Scope and verification](vectnor/font-preview-range.md).

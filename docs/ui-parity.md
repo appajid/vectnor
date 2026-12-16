@@ -1,6 +1,6 @@
 # UI and interaction parity
 
-> **Last reviewed:** 2026-12-15 · **Last updated:** 2026-12-15 · **Change:** minor (finite type proportions #4952 and native I/O prerequisites; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-16 · **Last updated:** 2026-12-16 · **Change:** minor (font-preview selection range #11599; scores unchanged) · **Target:** public documentation and owner requirements
 
 How Vectnor's tools, handles, snapping and panels behave next to Illustrator's. A vector illustrator's
 trust is in the details: where a handle lands, what Shift and Alt do mid-drag, what a smart guide snaps to,
@@ -162,6 +162,8 @@ Layers panel. Eligible parameter-free panel commands and Duplicate can now recei
 
 ## Reviewed correctness fixes
 
+- Current font-picker previews, samples and mixed family/style reads retain the original Type selection across linked-frame reflow (#11599). [Evidence](vectnor/font-preview-range.md).
+
 - Native documents open with bounded Document Setup type defaults; valid values and existing language mappings remain exact. Saving normalizes a copy, preserving source state (#4952). [Evidence](vectnor/type-proportions-safety.md).
 
 - Destructive Pathfinder follows visible nested mask regions, visible source paint and empty-operand roles; bounded open Divide retains source fills, with atomic limit/error handling and exact history (#8102). [Evidence and sampling limits](vectnor/pathfinder-clipping.md).
@@ -202,6 +204,7 @@ Exact-size rectangle/ellipse Alt-click uses the click as its centre; Polygon/Sta
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-16 | minor | #11599: current font-picker previews keep the original Type selection across linked-frame reflow; samples and committed mixed font fields use the matching snapshot. Cancel, choice, undo and persistence verified. Scores and hours unchanged. |
 | 2026-12-15 | minor | #4952 and required current native I/O boundaries: type proportions use finite defaults and documented ranges, saved on a copy; valid settings and language metadata retained. Scores unchanged. |
 | 2026-12-15 | minor | #8102: destructive Pathfinder uses visible clipped geometry, nested mask regions and visible source paint; bounded open-Divide prerequisites verified. Scores unchanged. |
 | 2026-12-15 | minor | #10189: compound Make/Release retain effective transparency and opacity masks; whole-member Copy/Cut and nested-mask identity prerequisites verified. Scores unchanged. |
@@ -248,3 +251,7 @@ Destructive Pathfinder uses the renderer’s clipping outlines, including nested
 ## Finite type proportions — 2026-12-15
 
 Document Setup keeps superscript/subscript sizes and positions and small caps finite and within the existing ranges. Native save normalizes its copy before JSON serialization; native load bounds older settings. Valid settings, unrelated fields, source documents and language mappings are retained. This shared prerequisite does not add AI type-proportion import or editing-data save. [Scope and verification](vectnor/type-proportions-safety.md).
+
+## Font-preview selection ranges — 2026-12-16
+
+Successive font-picker hover/arrow previews edit the original selected byte range even after an earlier font moves characters into another linked frame. The sample, committed style and mixed family/style fields read that same original document; other Type-tool range reads keep their live-document scope. Current caret behavior, selected-story formatting, cancel and one-step choice/undo are retained. The newer upstream wheel-preview framework is absent and remains outside this adaptation. [Scope and verification](vectnor/font-preview-range.md).

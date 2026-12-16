@@ -26,31 +26,47 @@ pub const SCALE_PRESETS: [f64; 8] = [25.0, 50.0, 75.0, 90.0, 100.0, 110.0, 125.0
 /// tool edits text, else the first selected text object's first run. With it, the paragraph
 /// attributes of the paragraph the selection starts in (else of the first paragraph).
 pub(crate) fn text_style(app: &VectnorApp) -> Option<(CharStyle, vectnor_doc::ParaStyle)> {
-    if let Some((id, a, b)) = text_editing(app)
-        && let Some(NodeKind::Text(t)) = app.session.active().and_then(|d| d.doc.node(id)).map(|n| &n.kind)
+    let doc = font_picker_document(app)?;
+    if let Some((id, a, b)) = editing_in(app, doc)
+        && let Some(NodeKind::Text(t)) = doc.node(id).map(|n| &n.kind)
     {
         return Some((vectnor_text::edit::insertion_style(&t.runs, a, b), t.para_at(t.paragraphs_in(a, a).start).clone()));
     }
-    if let Some(n) = first_selected(app)
+    if let Some(n) = first_selected(app).and_then(|n| doc.node(n.id))
         && let NodeKind::Text(t) = &n.kind
     {
         return Some((t.first_style(), t.para_at(0).clone()));
     }
-    let texts = selected_story_texts(app);
-    texts.first().map(|t| (t.first_style(), t.para_at(0).clone()))
+    let scope = selected_scope_in(app, doc);
+    let Some(NodeKind::Text(t)) = scope.frames.first().and_then(|id| scope.nodes.get(id)).map(|n| &n.kind) else { return None };
+    Some((t.first_style(), t.para_at(0).clone()))
+}
+
+/// Font rows compare against the committed family while their hover preview is on screen.
+fn font_picker_document(app: &VectnorApp) -> Option<&vectnor_doc::Document> {
+    let st = app.session.active()?;
+    Some(st.interaction.as_ref().filter(|it| it.label == crate::font_menu::PREVIEW_LABEL).map_or(&*st.doc, |it| &*it.doc))
 }
 
 /// `f` of the character styles the panels act on: the runs the Type tool's selection covers (the
 /// caret's style at a caret), else every run of the selected stories, groups' included. `None` (a
 /// blank field) where they differ, or with no type.
 pub(crate) fn shared<T: PartialEq>(app: &VectnorApp, f: impl Fn(&CharStyle) -> T) -> Option<T> {
-    let st = app.session.active()?;
-    let text = |id: NodeId| match st.doc.node(id).map(|n| &n.kind) {
+    shared_in(app, &app.session.active()?.doc, f)
+}
+
+/// Preserve mixed font fields over the original range, even after all of it reflows away.
+pub(crate) fn font_picker_shared<T: PartialEq>(app: &VectnorApp, f: impl Fn(&CharStyle) -> T) -> Option<T> {
+    shared_in(app, font_picker_document(app)?, f)
+}
+
+fn shared_in<T: PartialEq>(app: &VectnorApp, doc: &vectnor_doc::Document, f: impl Fn(&CharStyle) -> T) -> Option<T> {
+    let text = |id: NodeId| match doc.node(id).map(|n| &n.kind) {
         Some(NodeKind::Text(t)) => Some(t),
         _ => None,
     };
     let mut acc = Shared::None;
-    if let Some((id, a, b)) = text_editing(app) {
+    if let Some((id, a, b)) = editing_in(app, doc) {
         let t = text(id)?;
         if b <= a {
             return Some(f(&vectnor_text::edit::insertion_style(&t.runs, a, b)));
@@ -64,8 +80,11 @@ pub(crate) fn shared<T: PartialEq>(app: &VectnorApp, f: impl Fn(&CharStyle) -> T
             }
         }
     } else {
-        for t in selected_story_texts(app) {
-            t.runs.iter().for_each(|r| acc.add(f(&r.style)));
+        let scope = selected_scope_in(app, doc);
+        for id in &scope.frames {
+            if let Some(NodeKind::Text(t)) = scope.nodes.get(id).map(|n| &n.kind) {
+                t.runs.iter().for_each(|r| acc.add(f(&r.style)));
+            }
         }
     }
     acc.value()
@@ -80,13 +99,18 @@ struct StoryScope<'a> {
 
 fn selected_scope(app: &VectnorApp) -> StoryScope<'_> {
     let Some(st) = app.session.active() else { return StoryScope::default() };
+    selected_scope_in(app, &st.doc)
+}
+
+fn selected_scope_in<'a>(app: &VectnorApp, doc: &'a vectnor_doc::Document) -> StoryScope<'a> {
+    let Some(st) = app.session.active() else { return StoryScope::default() };
     let mut nodes = HashMap::new();
-    st.doc.walk(|node| {
+    doc.walk(|node| {
         nodes.insert(node.id, node);
     });
     let area = |id: &NodeId| matches!(nodes.get(id).map(|n| &n.kind), Some(NodeKind::Text(t)) if matches!(t.kind, TextKind::Area { .. }));
     let mut threads = HashMap::new();
-    for thread in &st.doc.text_threads {
+    for thread in &doc.text_threads {
         for id in thread.iter().filter(|id| area(id)) {
             threads.entry(*id).or_insert(thread);
         }
@@ -286,9 +310,25 @@ pub(crate) fn range_style(app: &mut VectnorApp, p: Value) {
 
 /// The text object the Type tool is editing and its selection (clamped to the text).
 pub(crate) fn text_editing(app: &VectnorApp) -> Option<(NodeId, usize, usize)> {
+    editing_in(app, &app.session.active()?.doc)
+}
+
+/// The range in the document the next live font preview will edit.
+pub(crate) fn text_editing_for_preview(app: &VectnorApp) -> Option<(NodeId, usize, usize)> {
+    editing_in(app, preview_base(app)?)
+}
+
+/// Previews restart on their interaction snapshot. Typing itself still reads the live text;
+/// the font picker commits typing before it begins its own interaction.
+pub(crate) fn preview_base(app: &VectnorApp) -> Option<&vectnor_doc::Document> {
+    let st = app.session.active()?;
+    Some(st.interaction.as_ref().filter(|it| it.label != "Typing").map_or(&*st.doc, |it| &*it.doc))
+}
+
+fn editing_in(app: &VectnorApp, doc: &vectnor_doc::Document) -> Option<(NodeId, usize, usize)> {
     let o = app.session.tool_options();
     let id = NodeId(o.get("editing")?.as_u64()?);
-    let len = match &app.session.active()?.doc.node(id)?.kind {
+    let len = match &doc.node(id)?.kind {
         NodeKind::Text(t) => t.plain_text().len(),
         _ => return None,
     };
@@ -565,8 +605,8 @@ pub(crate) fn size_field(app: &mut VectnorApp, ui: &mut Ui, id: &str, width: f32
 /// Control bar), with their `ids` and `widths`.
 pub(crate) fn font_pickers(app: &mut VectnorApp, ui: &mut Ui, s: &CharStyle, ids: (&str, &str), widths: (f32, f32)) {
     let sample = crate::font_menu::sample_text(app);
-    let family = shared(app, |s| s.font_family.clone()).unwrap_or_default();
-    let font_style = shared(app, |s| s.font_style.clone()).unwrap_or_default();
+    let family = font_picker_shared(app, |s| s.font_family.clone()).unwrap_or_default();
+    let font_style = font_picker_shared(app, |s| s.font_style.clone()).unwrap_or_default();
     if let Some(pick) = crate::font_menu::font_menu(ui, ids.0, &family, widths.0, sample.as_deref(), crate::font_menu::MenuLook::of(app)) {
         crate::font_menu::apply(app, ui.ctx(), pick);
     }

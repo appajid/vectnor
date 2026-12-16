@@ -616,6 +616,8 @@ pub(crate) fn render_sample_for_test(family: &str, text: &str, px: u32) -> Optio
 
 /// Is a font previewed on the text (an interaction is open for it)?
 const PREVIEWING: &str = "font-previewing";
+/// The existing font preview's interaction and undo label.
+pub(crate) const PREVIEW_LABEL: &str = "Font";
 
 /// Where the open font menu was drawn last: (pass, its popup's layer).
 fn open_id() -> egui::Id {
@@ -652,7 +654,7 @@ pub(crate) fn apply(app: &mut VectnorApp, ctx: &egui::Context, pick: FontPick) {
         FontPick::Preview(f, style) => {
             if !previewing {
                 crate::panels::character::end_typing(app);
-                if app.session.begin_interaction("Font").is_err() {
+                if app.session.begin_interaction(PREVIEW_LABEL).is_err() {
                     return;
                 }
                 crate::panels::set_pstate(ctx, PREVIEWING, true);
@@ -715,7 +717,8 @@ fn font_command(app: &VectnorApp, family: &str, style: Option<&str>) -> (&'stati
     if let Some(s) = style {
         p["style"] = json!(s);
     }
-    match crate::panels::character::text_editing(app) {
+    // Each preview restarts on the interaction snapshot, before the previous font reflowed it.
+    match crate::panels::character::text_editing_for_preview(app) {
         Some((id, a, b)) => {
             p["id"] = json!(id.0);
             if b > a {
@@ -732,10 +735,11 @@ fn font_command(app: &VectnorApp, family: &str, style: Option<&str>) -> (&'stati
 }
 
 /// The text the menus sample: the Type tool's selected characters, else the first line of the
-/// first selected text object, at most a dozen characters.
+/// first selected text object, at most a dozen characters. A live font preview samples the
+/// original selection in the same snapshot its next preview will edit.
 pub(crate) fn sample_text(app: &VectnorApp) -> Option<String> {
-    let doc = &app.session.active()?.doc;
-    let text = match crate::panels::character::text_editing(app) {
+    let doc = crate::panels::character::preview_base(app)?;
+    let text = match crate::panels::character::text_editing_for_preview(app) {
         Some((id, a, b)) if b > a => match &doc.node(id)?.kind {
             vectnor_doc::NodeKind::Text(t) => t.plain_text().get(a..b).map(str::to_string),
             _ => None,

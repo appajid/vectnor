@@ -1,6 +1,6 @@
 # Suitable upstream PR candidates — 2026-12-11
 
-The complete recommendation list from this review contains **262 suitable PR candidates**. Thirty-two catalog scopes have since been adapted locally, leaving **230 pending**: **205 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
+The complete recommendation list from this review contains **262 suitable PR candidates**. Thirty-three catalog scopes have since been adapted locally, leaving **229 pending**: **204 merged upstream** and **25 open proposals**. It includes useful work whose supporting systems are not yet implemented in Vectnor.
 
 The date-partitioned scan returned **4,851 distinct PR metadata records** updated from November 11 through December 11, plus separately checked older foundation/deferred PRs. Metadata suitability is not a source-code approval: seven immutable postimages were verified for the earlier three fixes, followed by 22 postimages for this eight-scope AI/Indic batch. Remaining candidates need a source/dependency/behavior check before implementation.
 
@@ -8,7 +8,7 @@ English UI, Indic document text, original AI text frames/linked stories, `.vcnr`
 
 Priority: **P1** = strongest correctness/workflow value; **P2** = important feature/performance work or dependency chains; **P3** = useful later additions. These are priorities, not effort estimates.
 
-Pending priorities: P1 **77**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
+Pending priorities: P1 **76**, P2 **127**, P3 **26**. Source patches stay local unless the owner asks for upload.
 
 ## Already adapted in this round
 
@@ -103,6 +103,10 @@ Appaji Ambarisha requested implementation of the full 262-item shortlist, includ
 ## AI Bounding Box crop — 2026-12-15
 
 [#11533](https://github.com/storytold/vectorcraft/pull/11533): validate a single-artboard editing copy against the original page before applying Bounding Box, retaining editable pasteboard paths and cropped-PDF fallback. [Scope](ai-bounding-crop.md), [pinned verification](upstream-ai-bounding-crop-2026-12-15.json). Full CI/native/web, original layer/frame/PNG controls, native path editing/history/disk reopen and strict supplied-AI comparison pass. Thirty-two scopes adapted; 230 pending. No upload.
+
+## Font-preview selection ranges — 2026-12-16
+
+[#11599](https://github.com/storytold/vectorcraft/pull/11599): current hover/arrow previews keep the original range across linked-frame reflow, with stable samples/committed mixed fields. Newer wheel-preview controls remain absent. [Scope](font-preview-range.md), [pinned verification](upstream-font-preview-range-2026-12-16.json). Full CI/native/web, real baseline failures, native menu/cancel/pick/Undo/disk reopen and strict supplied-AI comparisons pass. Thirty-three scopes adapted; 229 pending. No upload.
 
 ## Complete pending list
 
@@ -246,7 +250,6 @@ Prerequisites: Use the local story/range API; verify existing story-wide behavio
 | PR | Upstream state | Title |
 |---|---|---|
 | [#7419](https://github.com/storytold/vectorcraft/pull/7419) | Merged | Type: Justification, OpenType, text styles and Convert to Text change every frame of a selected story | <!-- brand-ok: upstream PR title -->
-| [#11599](https://github.com/storytold/vectorcraft/pull/11599) | Merged | Type: a font preview over a threaded frame's end edits the whole selected range | <!-- brand-ok: upstream PR title -->
 | [#5542](https://github.com/storytold/vectorcraft/pull/5542) | Merged | Type: Select All in a threaded frame selects the whole story | <!-- brand-ok: upstream PR title -->
 
 **P1 — Thread layout and wrap efficiency.** Measure the needed paragraphs and reflow correctly after font-state changes.
