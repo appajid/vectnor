@@ -2,7 +2,7 @@
 
 **Stage: alpha** · next: beta, ~13 points (ready for real work ~62% → ~75%, and reliable `.ai` exchange) and ~170–270 h away
 
-> **Last reviewed:** 2026-12-16 · **Last updated:** 2026-12-16 · **Change:** minor (font-preview selection range #11599; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-16 · **Last updated:** 2026-12-16 · **Change:** minor (Smart Guides, stroke units and Properties controls, scores unchanged) · **Target:** public documentation and owner requirements
 
 Vectnor is a clean-room, open-source, pure-Rust reimplementation of the Adobe Illustrator workflow. It runs
 on macOS, Windows, Linux, FreeBSD and the web (WASM), and agents can drive all of it over MCP, the CLI and a JSON
@@ -116,6 +116,7 @@ Ranked; detail in [docs/roadmap.md](docs/roadmap.md) and [docs/gaps.md](docs/gap
 
 | Date | What landed |
 |---|---|
+| 2026-12-16 | M2.ui-refresh adds guide labels, stroke unit sizing and tool settings in Properties. [UI review](docs/vectnor/ui-review-2026-12-16.md) |
 | 2026-12-16 | M7.font-preview-range: repeated font previews preserve the whole original selection across linked-frame reflow (#11599). |
 | 2026-12-15 | M4.ai-bounding-crop: AI Bounding Box imports retain editable pasteboard artwork after original-page validation (#11533). |
 | 2026-12-15 | M7.type-proportions-safety: finite document type defaults and native save/load integration (#4952), retaining valid data. |
@@ -154,6 +155,7 @@ The full pre-standard record of what landed is kept in [docs/roadmap.md](docs/ro
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-16 | minor | [UI review](docs/vectnor/ui-review-2026-12-16.md) covers Smart Guide labels, readable stroke units and active tool controls in Properties. Estimates unchanged. |
 | 2026-12-16 | minor | #11599: current font-picker previews keep the original Type selection across linked-frame reflow; samples and committed mixed font fields use the matching snapshot. Cancel, choice, undo and persistence verified. Scores and hours unchanged. |
 | 2026-12-15 | minor | #11533: a single-page AI Bounding Box crop validates editing data against the original page, keeps editable pasteboard artwork, and applies the crop after validation. Explicit page/PDF options and mismatched-data fallback retained; scores and hours unchanged. |
 | 2026-12-15 | minor | #4952 and required current native I/O boundaries: type proportions use finite defaults and documented ranges, saved on a copy; valid settings and language metadata retained. Scores unchanged. |

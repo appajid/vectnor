@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-12-16 · **Last updated:** 2026-12-16 · **Change:** minor (font-preview selection range #11599; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-16 · **Last updated:** 2026-12-16 · **Change:** minor (Smart Guides, stroke units and Properties controls, scores unchanged) · **Target:** public documentation and owner requirements
 
 Every known shortfall against Illustrator, one entry each, **ranked by how much it stops a professional from
 switching**. This is the work list: unless you were given a task, pick the highest-ranked gap you can make
@@ -42,6 +42,8 @@ from G14 and the budget run of G15: **~170–270 h** one agent, ~50–80 h wall 
 
 ## G1 Interaction fidelity
 
+- **2026-12-16** — [UI review](vectnor/ui-review-2026-12-16.md). Selection labels reach nearby ordinary anchors and stroke-only centers. Narrow weight fields retain units. Properties exposes active tool controls. Additional Preview labels for effect-transformed paths still require evaluated geometry.
+
 - **Completed locally (2026-10-22):** Exact-size Alt-click origins and Polygon/Star count persistence, Pencil/Paintbrush zero-distance toggles, clipping arrangement, Recent tab reuse and panel scrollbar columns have focused regressions. Broader modifiers and interaction fidelity remain. [Audit](vectnor/UPSTREAM_AUDIT.md).
 
 - **Completed locally (2026-10-21):** Double-click Type/Escape restoration, keyboard dropdown closure, Transform reference flips, zero-area marquees and isolation guards corrected. Broader modifier/widget fidelity remains. [Audit](vectnor/UPSTREAM_AUDIT.md).
@@ -62,6 +64,8 @@ from G14 and the budget run of G15: **~170–270 h** one agent, ~50–80 h wall 
 - **Estimate:** 60–90 h; splits well by tool across agents.
 
 ## G9 Illustrator `.ai` and EPS files from real users
+
+- **2026-12-16** — The [UI review](vectnor/ui-review-2026-12-16.md) again saw different PNG hashes across sessions from the unchanged baseline CLI on the same AI source. Old and new builds matched exactly within this run. The cause remains open.
 
 - **Completed locally (2026-12-15):** #11533 retains editable single-artboard AI artwork for Bounding Box imports; original page validation and cropped fallback are preserved. [Evidence](vectnor/ai-bounding-crop.md). Broader crop/complex-art fidelity remains open.
 
@@ -277,6 +281,7 @@ Telugu fallback correction: a generic font’s character coverage no longer outr
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-16 | minor | [UI review](vectnor/ui-review-2026-12-16.md) covers Smart Guide labels, readable stroke units and active tool controls in Properties. Estimates unchanged. |
 | 2026-12-16 | minor | #11599: current font-picker previews keep the original Type selection across linked-frame reflow; samples and committed mixed font fields use the matching snapshot. Cancel, choice, undo and persistence verified. Scores and hours unchanged. |
 | 2026-12-15 | minor | #11533: a single-page AI Bounding Box crop validates editing data against the original page, keeps editable pasteboard artwork, and applies the crop after validation. Explicit page/PDF options and mismatched-data fallback retained; scores and hours unchanged. |
 | 2026-12-15 | minor | #4952 and required current native I/O boundaries: type proportions use finite defaults and documented ranges, saved on a copy; valid settings and language metadata retained. Scores unchanged. |

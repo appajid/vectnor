@@ -12,6 +12,8 @@
 //! along the objects' axes. A handle drag resizes area type's frame (the type area) instead of
 //! scaling its type: the text reflows at its size.
 
+mod labels;
+
 use serde_json::{Value, json};
 use vectnor_doc::hit::{hit_test, marquee, objects_at};
 use vectnor_doc::{NodeId, OrientedBox};
@@ -73,6 +75,8 @@ pub struct SelectionTool {
     guide: GuideEdit,
     /// Smart Guides: the centre or anchor under the pointer, and its label ([`Self::hover_point`]).
     hover: Option<(Point, &'static str)>,
+    /// Outside the painted hit, guide labels never provide the grab point for a drag.
+    label_only: Option<(Point, &'static str)>,
 }
 
 /// Snapping for the selection moved as a whole, its targets gathered when the move begins: View →
@@ -217,9 +221,13 @@ impl Tool for SelectionTool {
         let p = ev.pos;
         let m = ev.mods;
         // A press near the hovered centre or anchor grabs the object by it.
+        self.label_only = None;
         let grab = self.hover.take().map(|(q, _)| q).filter(|q| q.distance(p) <= cx.tol(HOVER_REACH)).unwrap_or(p);
         if matches!(ev.kind, PointerKind::Move) && matches!(self.state, State::Idle) {
             self.hover = Self::hover_point(cx, p);
+            if self.hover.is_none() && cx.smart_guides && crate::guides::GuideStyle::of(cx).labels {
+                self.label_only = labels::nearby(cx, p);
+            }
         }
         match (ev.kind, self.state.clone()) {
             (PointerKind::DoubleClick, _) => {
@@ -430,7 +438,7 @@ impl Tool for SelectionTool {
         }
         o.extend(self.guides.iter().cloned());
         o.extend(self.guide.overlays(cx));
-        if let (Some((q, label)), State::Idle) = (self.hover, &self.state) {
+        if let (Some((q, label)), State::Idle) = (self.hover.or(self.label_only), &self.state) {
             let style = crate::guides::GuideStyle::of(cx);
             if style.labels {
                 o.push(Overlay::Label { p: q, text: label.into(), color: style.color });
@@ -520,6 +528,76 @@ mod tests {
 
     fn ev(kind: PointerKind, x: f64, y: f64) -> PointerEvent {
         PointerEvent::new(kind, x, y)
+    }
+
+    fn guide_at(cx: &ToolContext, p: Point) -> Option<(Point, String)> {
+        let mut tool = SelectionTool::default();
+        tool.pointer(cx, &ev(PointerKind::Move, p.x, p.y));
+        tool.overlays(cx).into_iter().find_map(|o| match o {
+            Overlay::Label { p, text, .. } => Some((p, text)),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn ui_refresh_unfilled_center_labels_but_never_grabs() {
+        let (mut d, id) = doc_with_rect();
+        d.node_mut(id).unwrap().appearance.set_fill(vectnor_color::Paint::None);
+        let (s, paint) = (Selection::default(), paint());
+        let cx = cx(&d, &s, &paint);
+        let p = Point::new(153.0, 151.0);
+        assert_eq!(guide_at(&cx, p), Some((Point::new(150.0, 150.0), "center".into())));
+        let mut tool = SelectionTool::default();
+        tool.pointer(&cx, &ev(PointerKind::Move, p.x, p.y));
+        tool.pointer(&cx, &ev(PointerKind::Down, p.x, p.y));
+        assert!(matches!(tool.state, State::Marquee { start, .. } if start == p));
+        assert_eq!(guide_at(&ToolContext { path_only: true, ..cx }, p), None);
+        assert_eq!(guide_at(&ToolContext { outline: true, ..cx }, p), None);
+        assert_eq!(guide_at(&ToolContext { smart_guides: false, ..cx }, p), None);
+    }
+
+    #[test]
+    fn ui_refresh_anchor_reach_is_in_screen_points() {
+        let (d, _) = doc_with_rect();
+        let (s, paint) = (Selection::default(), paint());
+        for zoom in [0.75, 1.0, 2.0] {
+            let cx = ToolContext { zoom, ..cx(&d, &s, &paint) };
+            let p = Point::new(100.0 - 6.0 / zoom, 100.0);
+            assert!(hit_test(&d, p, cx.hit_options()).is_none());
+            assert_eq!(guide_at(&cx, p), Some((Point::new(100.0, 100.0), "anchor".into())));
+            assert_eq!(guide_at(&cx, Point::new(p.x - 0.1, p.y)), None);
+        }
+    }
+
+    #[test]
+    fn ui_refresh_lone_point_respects_clips_visibility_and_cover() {
+        use std::sync::Arc;
+        use vectnor_doc::{Appearance, Document, Node};
+        use vectnor_geom::{PathData, SubPath, shapes};
+        let mut d = Document::new(500.0, 500.0);
+        let layer = d.layers[0].id;
+        let point = Point::new(100.0, 100.0);
+        let (id, mask, group) = (d.alloc_id(), d.alloc_id(), d.alloc_id());
+        let dot = Node::path(id, PathData::new(vec![SubPath::polyline(&[point], false)]), Appearance::default_art());
+        let clip = Node::path(mask, shapes::rectangle(Rect::new(80.0, 80.0, 160.0, 160.0)), Appearance::default_art());
+        let mut g = Node::group(group, vec![Arc::new(clip), Arc::new(dot)]);
+        g.set_clips(true);
+        d.insert(Some(layer), 0, g).unwrap();
+        let (s, paint) = (Selection::default(), paint());
+        let label = |d: &Document| guide_at(&cx(d, &s, &paint), Point::new(95.0, 100.0));
+        assert_eq!(label(&d), Some((point, "anchor".into())));
+        d.node_mut(group).unwrap().locked = true;
+        assert_eq!(label(&d), None);
+        d.node_mut(group).unwrap().locked = false;
+        d.node_mut(id).unwrap().visible = false;
+        assert_eq!(label(&d), None);
+        d.node_mut(id).unwrap().visible = true;
+        let cover = d.alloc_id();
+        d.insert(Some(layer), 1, Node::path(cover, shapes::rectangle(Rect::new(98.0, 50.0, 160.0, 180.0)), Appearance::default_art())).unwrap();
+        assert_eq!(label(&d), None);
+        d.node_mut(cover).unwrap().visible = false;
+        *d.node_mut(mask).unwrap().path_data_mut().unwrap() = shapes::rectangle(Rect::new(120.0, 80.0, 160.0, 160.0));
+        assert_eq!(label(&d), None);
     }
 
     /// #812: with Smart Guides on, hovering near an object's centre or an anchor labels it, and a

@@ -1,6 +1,6 @@
 # UI and interaction parity
 
-> **Last reviewed:** 2026-12-16 · **Last updated:** 2026-12-16 · **Change:** minor (font-preview selection range #11599; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-16 · **Last updated:** 2026-12-16 · **Change:** minor (Smart Guides, stroke units and Properties controls, scores unchanged) · **Target:** public documentation and owner requirements
 
 How Vectnor's tools, handles, snapping and panels behave next to Illustrator's. A vector illustrator's
 trust is in the details: where a handle lands, what Shift and Alt do mid-drag, what a smart guide snaps to,
@@ -162,6 +162,8 @@ Layers panel. Eligible parameter-free panel commands and Duplicate can now recei
 
 ## Reviewed correctness fixes
 
+- [UI review](vectnor/ui-review-2026-12-16.md) covers six-point Selection guide labels (#12286, #12365), unit-aware stroke controls (#12340) and Properties tool dialogs and Liquify fields (#12325). Preview effects remain partial.
+
 - Current font-picker previews, samples and mixed family/style reads retain the original Type selection across linked-frame reflow (#11599). [Evidence](vectnor/font-preview-range.md).
 
 - Native documents open with bounded Document Setup type defaults; valid values and existing language mappings remain exact. Saving normalizes a copy, preserving source state (#4952). [Evidence](vectnor/type-proportions-safety.md).
@@ -204,6 +206,7 @@ Exact-size rectangle/ellipse Alt-click uses the click as its centre; Polygon/Sta
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-16 | minor | [UI review](vectnor/ui-review-2026-12-16.md) covers Smart Guide labels, readable stroke units and active tool controls in Properties. Estimates unchanged. |
 | 2026-12-16 | minor | #11599: current font-picker previews keep the original Type selection across linked-frame reflow; samples and committed mixed font fields use the matching snapshot. Cancel, choice, undo and persistence verified. Scores and hours unchanged. |
 | 2026-12-15 | minor | #4952 and required current native I/O boundaries: type proportions use finite defaults and documented ranges, saved on a copy; valid settings and language metadata retained. Scores unchanged. |
 | 2026-12-15 | minor | #8102: destructive Pathfinder uses visible clipped geometry, nested mask regions and visible source paint; bounded open-Divide prerequisites verified. Scores unchanged. |
