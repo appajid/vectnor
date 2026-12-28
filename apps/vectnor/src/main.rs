@@ -21,6 +21,7 @@ compile_error!("windows7 requires --target x86_64-win7-windows-msvc; the ordinar
 #[cfg(all(target_vendor = "win7", not(feature = "windows7")))]
 compile_error!("the win7 target requires --no-default-features --features windows7");
 
+mod args;
 mod clipboard;
 mod control_server;
 #[cfg(feature = "wgpu")]
@@ -440,28 +441,27 @@ fn main() -> std::process::ExitCode {
     mac_fonts::install();
     // Vectnor's own Fonts folder, which text.addFontFiles copies fonts into.
     prefs_dir::install_fonts();
-    let mut control_port: Option<u16> = std::env::var("VECTNOR_CONTROL_PORT").ok().and_then(|p| p.parse().ok());
     let root_env = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
-    let mut read_root = root_env("VECTNOR_AUTOMATION_READ_ROOT");
-    let mut write_root = root_env("VECTNOR_AUTOMATION_WRITE_ROOT");
-    let mut files = Vec::new();
-    let mut in_window_menus = std::env::var_os("VECTNOR_IN_WINDOW_MENUS").is_some_and(|v| !v.is_empty() && v != "0");
-    let mut args = std::env::args().skip(1);
-    while let Some(a) = args.next() {
-        match a.as_str() {
-            "--control" => control_port = args.next().and_then(|p| p.parse().ok()),
-            "--automation-read-root" => read_root = args.next().map(std::path::PathBuf::from),
-            "--automation-write-root" => write_root = args.next().map(std::path::PathBuf::from),
-            _ if a.starts_with("--automation-read-root=") => read_root = a.split_once('=').map(|(_, d)| d.into()),
-            _ if a.starts_with("--automation-write-root=") => write_root = a.split_once('=').map(|(_, d)| d.into()),
-            "--in-window-menus" => in_window_menus = true,
-            "--version" => {
-                println!("vectnor {}", env!("CARGO_PKG_VERSION"));
-                return std::process::ExitCode::SUCCESS;
-            }
-            _ => files.push(a),
+    let from_env = args::Args {
+        control_port: std::env::var("VECTNOR_CONTROL_PORT").ok().and_then(|p| p.parse().ok()),
+        read_root: root_env("VECTNOR_AUTOMATION_READ_ROOT"),
+        write_root: root_env("VECTNOR_AUTOMATION_WRITE_ROOT"),
+        in_window_menus: std::env::var_os("VECTNOR_IN_WINDOW_MENUS").is_some_and(|v| !v.is_empty() && v != "0"),
+        ..Default::default()
+    };
+    let args = match from_env.read(std::env::args_os().skip(1)) {
+        Ok(args) => args,
+        Err(e) => {
+            log::error!("{e}");
+            eprintln!("vectnor: {e}");
+            return std::process::ExitCode::FAILURE;
         }
+    };
+    if args.version {
+        println!("vectnor {}", env!("CARGO_PKG_VERSION"));
+        return std::process::ExitCode::SUCCESS;
     }
+    let args::Args { control_port, read_root, write_root, in_window_menus, files, unreadable, .. } = args;
     // The log file lives in the settings directory, next to the preferences; opened after the
     // arguments, so `--version` leaves no file behind. Records logged until now are written to it
     // first. Runs without preferences (agents' test runs) log to standard error only, so they
@@ -624,6 +624,14 @@ fn main() -> std::process::ExitCode {
                 #[cfg(not(target_os = "macos"))]
                 let _ = in_window_menus;
                 file_access::unconfined(|| open_files(&mut app, files));
+                for name in &unreadable {
+                    eprintln!("vectnor: {name}: the name isn't Unicode");
+                    vectnor_ui_egui::io::report_open_error(
+                        &mut app,
+                        name,
+                        "its name has characters that aren't Unicode: rename it and open it again",
+                    );
+                }
                 // The first frame is due from now (`gpu::watch_first_frame`).
                 #[cfg(feature = "wgpu")]
                 created.ready();
