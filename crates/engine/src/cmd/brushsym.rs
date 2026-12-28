@@ -681,6 +681,9 @@ fn symbol_update(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let ids = roots(s, p)?;
     let art = selection_art(s, p)?.ok_or_else(|| EngineError::Other("nothing selected".into()))?;
+    if s.doc()?.doc.art_draws_symbol(&art, &name) {
+        return Err(EngineError::Other(format!("`{name}` can't hold an instance of itself: break its link in the selected art first")));
+    }
     let (art, size, c) = normalize(art)?;
     let old = natural_size(&s.doc()?.doc, &name);
     let id = s.edit("Redefine Symbol", |d, sel| {

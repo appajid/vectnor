@@ -61,8 +61,25 @@ pub const PREVIEW_MAX: u32 = 256;
 pub const EXTENSION: &str = "vcnr";
 /// Stable identifier in the native JSON header, independent of its filename.
 pub const FORMAT_ID: &str = "vectnor";
-/// Most bytes a compressed file may unpack to (a guard against decompression bombs).
+/// Most bytes any compressed file may unpack to (a guard against decompression bombs); see
+/// [`most_unpacked`] for large ones.
 const MAX_UNPACKED: u64 = 512 << 20;
+
+/// Most bytes a compressed file of `packed` bytes may unpack to: [`MAX_UNPACKED`], and on the
+/// desktop up to 20 times its size (a document with large images packs far less than that, a bomb
+/// about 1000 times), 8 GB at most.
+fn most_unpacked(packed: usize) -> u64 {
+    let large = if cfg!(target_pointer_width = "64") { (packed as u64).saturating_mul(20).min(8 << 30) } else { 0 };
+    large.max(MAX_UNPACKED)
+}
+
+/// Most levels of JSON a file may nest, three for each level of objects. More than a document can
+/// have ([`vectnor_doc::depth::MAX_DEPTH`]): files saved before there was a limit open too.
+const MAX_JSON_DEPTH: usize = if cfg!(target_arch = "wasm32") { 320 } else { 3072 };
+
+/// The stack files that nest deeper than serde_json reads by itself are read with.
+#[cfg(not(target_arch = "wasm32"))]
+const DEEP_STACK: usize = 256 << 20;
 
 /// Is `ext` (without the dot, any case) a native document extension?
 pub fn is_native_ext(ext: &str) -> bool {
@@ -86,8 +103,10 @@ pub enum FormatError {
     BadVersion(u32),
     #[error("version {0} files can't be compressed: only version {COMPRESSED_SINCE} and later open compressed files")]
     CompressedTooOld(u32),
-    #[error("the compressed file unpacks to more than {} MB", MAX_UNPACKED >> 20)]
-    TooBig,
+    #[error("the compressed file unpacks to more than {} MB", .0 >> 20)]
+    TooBig(u64),
+    #[error("the objects in this file are nested too deep to read")]
+    TooDeep,
     #[error("can't encode the document: {0}")]
     Encode(String),
 }
@@ -233,7 +252,8 @@ pub fn save_file(doc: &Document) -> Vec<u8> {
 }
 
 /// Serialize a document as `o` says: the version, compression, layout and preview. Editing-mode
-/// working copies and images nothing uses are left out.
+/// working copies and images nothing uses are left out. One too large to open again compressed is
+/// written uncompressed.
 pub fn save_with(doc: &Document, o: &SaveOptions) -> Result<Vec<u8>, FormatError> {
     o.check()?;
     let pretty = o.pretty && !o.compress;
@@ -301,12 +321,16 @@ pub fn save_with(doc: &Document, o: &SaveOptions) -> Result<Vec<u8>, FormatError
         out.extend_from_slice(BLOB_MAGIC);
         out.extend_from_slice(&out_blobs.tail);
     }
-    if !o.compress {
-        return Ok(out);
-    }
+    if o.compress { pack(out, most_unpacked) } else { Ok(out) }
+}
+
+/// `out` compressed, or as it is when a compressed file of that size may not unpack to as much
+/// (`most`): what is saved must open again.
+fn pack(out: Vec<u8>, most: fn(usize) -> u64) -> Result<Vec<u8>, FormatError> {
     let mut gz = flate2::write::GzEncoder::new(Vec::with_capacity(out.len() / 4), flate2::Compression::default());
     gz.write_all(&out).map_err(encode_err)?;
-    gz.finish().map_err(encode_err)
+    let packed = gz.finish().map_err(encode_err)?;
+    Ok(if out.len() as u64 > most(packed.len()) { out } else { packed })
 }
 
 fn encode_err(e: impl std::fmt::Display) -> FormatError {
@@ -385,15 +409,69 @@ fn unpack(bytes: &[u8]) -> Result<Cow<'_, [u8]>, FormatError> {
     if !is_compressed(bytes) {
         return Ok(Cow::Borrowed(bytes));
     }
+    let most = most_unpacked(bytes.len());
     let mut raw = Vec::new();
     flate2::read::GzDecoder::new(bytes)
-        .take(MAX_UNPACKED + 1)
+        .take(most + 1)
         .read_to_end(&mut raw)
         .map_err(|e| FormatError::NotVectnor(format!("damaged compressed data: {e}")))?;
-    if raw.len() as u64 > MAX_UNPACKED {
-        return Err(FormatError::TooBig);
+    if raw.len() as u64 > most {
+        return Err(FormatError::TooBig(most));
     }
     Ok(Cow::Owned(raw))
+}
+
+/// The document file `json` holds, brought within the limits of nesting
+/// ([`Document::limit_nesting`]), with what that changed.
+fn read(json: &[u8]) -> Result<(File, Vec<String>), FormatError> {
+    let limited = |mut f: File| {
+        let notes = f.document.limit_nesting();
+        (f, notes)
+    };
+    let shallow = match serde_json::from_slice::<File>(json) {
+        Ok(f) => return Ok(limited(f)),
+        Err(e) => FormatError::NotVectnor(e.to_string()),
+    };
+    // serde_json stops at 128 levels, which about 38 nested groups reach.
+    match json_depth(json) {
+        ..=127 => return Err(shallow),
+        128..=MAX_JSON_DEPTH => {}
+        _ => return Err(FormatError::TooDeep),
+    }
+    let deep = || {
+        let mut de = serde_json::Deserializer::from_slice(json);
+        de.disable_recursion_limit();
+        let f = File::deserialize(&mut de).and_then(|f| de.end().map(|()| f)).map_err(|e| FormatError::NotVectnor(e.to_string()))?;
+        Ok(limited(f))
+    };
+    // Recursion needs room there: the main thread has 1 MB on Windows.
+    #[cfg(not(target_arch = "wasm32"))]
+    return std::thread::scope(|s| {
+        let thread = std::thread::Builder::new().stack_size(DEEP_STACK).spawn_scoped(s, deep).map_err(|_| FormatError::TooDeep)?;
+        thread.join().unwrap_or(Err(FormatError::TooDeep))
+    });
+    #[cfg(target_arch = "wasm32")]
+    deep()
+}
+
+/// How deep the objects and arrays of JSON text nest.
+fn json_depth(json: &[u8]) -> usize {
+    let (mut depth, mut deepest, mut string, mut escaped) = (0usize, 0, false, false);
+    for b in json {
+        match b {
+            _ if escaped => escaped = false,
+            b'\\' if string => escaped = true,
+            b'"' => string = !string,
+            _ if string => {}
+            b'{' | b'[' => {
+                depth += 1;
+                deepest = deepest.max(depth);
+            }
+            b'}' | b']' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    deepest
 }
 
 pub fn load(bytes: &[u8]) -> Result<Document, FormatError> {
@@ -407,6 +485,8 @@ pub struct NativeFile {
     pub info: FileInfo,
     /// ICC files by profile name (saved with Embed ICC Profiles; undecodable ones are left out).
     pub profiles: BTreeMap<String, Vec<u8>>,
+    /// What reading it had to change ([`Document::limit_nesting`]), as warnings.
+    pub notes: Vec<String>,
 }
 
 /// What a native file says about itself besides its document.
@@ -434,7 +514,7 @@ pub fn load_info(bytes: &[u8]) -> Result<(Document, FileInfo), FormatError> {
 pub fn load_file(bytes: &[u8]) -> Result<NativeFile, FormatError> {
     let text = unpack(bytes)?;
     let (json, tail) = split_tail(&text);
-    let f: File = serde_json::from_slice(json).map_err(|e| FormatError::NotVectnor(e.to_string()))?;
+    let (f, notes) = read(json)?;
     if f.format != FORMAT_ID {
         return Err(FormatError::NotVectnor(format!("format is `{}`", f.format)));
     }
@@ -461,7 +541,7 @@ pub fn load_file(bytes: &[u8]) -> Result<NativeFile, FormatError> {
     // Untrusted: capped, named and pointing at objects the file has.
     doc.tidy_saved_selections();
     let profiles = f.profiles.into_iter().filter_map(|(name, icc)| Some((name, icc.bytes(tail)?))).collect();
-    Ok(NativeFile { doc, info: FileInfo { version: f.version, legacy: false }, profiles })
+    Ok(NativeFile { doc, info: FileInfo { version: f.version, legacy: false }, profiles, notes })
 }
 
 /// The members of a native file besides its document (which is skipped, not decoded).
@@ -553,6 +633,22 @@ pub fn base64_decode(s: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_would_not_unpack_again_is_saved_as_it_is() {
+        let text = vec![b'x'; 100_000];
+        assert!(is_compressed(&pack(text.clone(), |_| 100_000).unwrap()));
+        assert_eq!(pack(text.clone(), |_| 99_999).unwrap(), text);
+        assert_eq!(most_unpacked(1000), MAX_UNPACKED, "a small file is held to the limit");
+        #[cfg(target_pointer_width = "64")]
+        assert_eq!(most_unpacked(100 << 20), 2000 << 20);
+    }
+
+    #[test]
+    fn json_depth_counts_brackets_outside_strings() {
+        assert_eq!(json_depth(br#"{"a": [[1], "[[[\\\"[[", {"b": 1}]}"#), 3);
+        assert_eq!(json_depth(b"]]]"), 0);
+    }
 
     #[test]
     fn file_info_tells_old_files() {

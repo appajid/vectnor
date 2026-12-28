@@ -1031,6 +1031,9 @@ impl Session {
     }
     /// Add a document and make it active.
     pub fn add_document(&mut self, mut doc: Document, path: Option<String>) -> usize {
+        // Files are brought within the limits as they are read, with a warning; this is for
+        // documents that come another way.
+        doc.limit_nesting();
         Self::refresh_text_bounds(&mut doc);
         // Guides from files saved before guides had layers go on a layer.
         doc.adopt_guides();
@@ -1048,6 +1051,7 @@ impl Session {
         if index >= self.docs.len() {
             return false;
         }
+        doc.limit_nesting();
         Self::refresh_text_bounds(&mut doc);
         doc.adopt_guides();
         if self.active == Some(index) {
@@ -1233,7 +1237,12 @@ impl Session {
                     if !st.doc.variables.bindings.is_empty() {
                         Arc::make_mut(&mut st.doc).prune_variable_bindings();
                     }
-                    if doc_sane(&st.doc, &st.selection) {
+                    // Deeper objects, or art drawn inside itself, would overflow the stack.
+                    if st.doc.nests_too_deep(Some(&before)) {
+                        Err(EngineError::Other(format!("objects can't be nested more than {} deep", vectnor_doc::depth::MAX_DEPTH)))
+                    } else if st.doc.draws_itself(Some(&before)) {
+                        Err(EngineError::Other("a symbol or pattern can't be drawn inside itself".into()))
+                    } else if doc_sane(&st.doc, &st.selection) {
                         Ok(v)
                     } else {
                         Err(EngineError::Other("result would exceed the canvas (coordinates out of range)".into()))
