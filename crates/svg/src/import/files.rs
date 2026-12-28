@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 use usvg::{ImageHrefResolver, ImageKind, roxmltree};
 use vectnor_doc::LinkInfo;
@@ -24,7 +24,17 @@ pub(in crate::import) struct Files {
     links: HashMap<usize, Linked>,
     /// An SVG image had text (which isn't imported).
     text: AtomicBool,
+    /// An SVG image was left out ([`Files::nested`]).
+    refused: AtomicBool,
+    /// How deep the SVG image being read is in others.
+    depth: AtomicUsize,
+    /// The bytes of the SVG images read, each as often as it was.
+    read: AtomicU64,
 }
+
+/// How deep SVG images may hold others, and most bytes of them read in all.
+const MAX_NESTED: usize = if cfg!(target_arch = "wasm32") { 2 } else { 8 };
+const MAX_NESTED_BYTES: u64 = 256 << 20;
 
 enum Source {
     /// A raster file of the kind usvg reads it as.
@@ -191,6 +201,31 @@ impl Files {
         self.text.load(Ordering::Relaxed)
     }
 
+    /// Was an SVG image left out?
+    pub(in crate::import) fn refused(&self) -> bool {
+        self.refused.load(Ordering::Relaxed)
+    }
+
+    /// Read an SVG image's `bytes` with `read`, without the circles in it ([`super::refs`]), unless
+    /// it can't be or there is too much of them.
+    fn nested(&self, bytes: &[u8], read: impl FnOnce(Vec<u8>) -> Option<ImageKind>) -> Option<ImageKind> {
+        self.note_text(bytes);
+        // Not an SVG, as usvg would find.
+        let text = crate::text_of(bytes).ok()?;
+        let total = self.read.fetch_add(text.len() as u64, Ordering::Relaxed).saturating_add(text.len() as u64);
+        let depth = self.depth.fetch_add(1, Ordering::Relaxed);
+        let mended = if depth < MAX_NESTED && total <= MAX_NESTED_BYTES { super::refs::mend(&text).ok() } else { None };
+        let image = match mended {
+            Some((svg, _)) => read(svg.into_owned().into_bytes()),
+            None => {
+                self.refused.store(true, Ordering::Relaxed);
+                None
+            }
+        };
+        self.depth.fetch_sub(1, Ordering::Relaxed);
+        image
+    }
+
     fn note_text(&self, svg: &[u8]) {
         if svg.windows(5).any(|w| w == b"<text") {
             self.text.store(true, Ordering::Relaxed);
@@ -202,17 +237,15 @@ impl Files {
         let data = ImageHrefResolver::default_data_resolver();
         ImageHrefResolver {
             resolve_data: Box::new(move |mime, bytes, opts| {
-                if mime == "image/svg+xml" {
-                    self.note_text(&bytes);
+                // usvg looks at what is in `text/plain`.
+                if mime == "image/svg+xml" || mime == "text/plain" && image::guess_format(&bytes).is_err() {
+                    return self.nested(&bytes, |svg| data(mime, Arc::new(svg), opts));
                 }
                 data(mime, bytes, opts)
             }),
             resolve_string: Box::new(move |h, opts| match self.sources.get(h).or_else(|| self.sources.get(h.trim()))? {
                 Source::Raster(kind, bytes) => Some(kind(bytes.clone())),
-                Source::Svg(bytes) => {
-                    self.note_text(bytes);
-                    usvg::Tree::from_data_nested(bytes, opts).ok().map(ImageKind::SVG)
-                }
+                Source::Svg(bytes) => self.nested(bytes, |svg| usvg::Tree::from_data_nested(&svg, opts).ok().map(ImageKind::SVG)),
             }),
         }
     }

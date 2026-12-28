@@ -23,19 +23,47 @@ pub(crate) use fx::BLEND;
 mod css;
 mod files;
 mod fx;
+mod refs;
 mod spread;
 mod text;
 mod vector_effect;
 
 pub(crate) fn import(svg: &str, opts: &ImportOptions) -> Result<(Document, Vec<String>), SvgError> {
     let (svg, found) = prepass(svg, opts);
-    let svg = svg.as_ref();
+    with_room(|| convert(&svg, found))
+}
+
+/// The stack SVGs are converted with: usvg and the conversion recurse for every element within
+/// another, and the main thread has 1 MB on Windows, which 150 nested groups fill.
+#[cfg(not(target_arch = "wasm32"))]
+const ROOM: usize = 256 << 20;
+
+/// Run `f` on a thread with [`ROOM`], or here where there are no threads (the web, which reads less
+/// deep files: [`refs`]).
+fn with_room<T: Send>(f: impl FnOnce() -> Result<T, SvgError> + Send) -> Result<T, SvgError> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return std::thread::scope(|s| {
+        let thread =
+            std::thread::Builder::new().stack_size(ROOM).spawn_scoped(s, f).map_err(|e| SvgError::Parse(format!("no thread to read it on: {e}")))?;
+        // A panic goes on to the caller, whose guard reports it.
+        thread.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    });
+    #[cfg(target_arch = "wasm32")]
+    f()
+}
+
+/// The document of `svg` after [`prepass`].
+fn convert(svg: &str, found: Found) -> Result<(Document, Vec<String>), SvgError> {
     let xml = roxmltree::Document::parse_with_options(svg, roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() })
         .map_err(|e| SvgError::Parse(e.to_string()))?;
     let units = RootUnits::of(xml.root_element());
     let root_name = root_layer_name(xml.root_element());
     let mut warnings = found.warnings;
     let (src, slots) = text::prepare(svg, &xml, units.dpi, &mut warnings);
+    let (src, circles) = refs::mend(&src)?;
+    if circles > 0 {
+        warnings.push("a mask, pattern, clip path, filter or marker used itself: it was left out there".into());
+    }
     let files = found.files;
     let tree = {
         let opt = usvg::Options {
@@ -72,6 +100,9 @@ pub(crate) fn import(svg: &str, opts: &ImportOptions) -> Result<(Document, Vec<S
     };
     if im.files.nested_text() {
         im.warn("text inside an SVG image isn't imported".into());
+    }
+    if im.files.refused() {
+        im.warn("an SVG image was left out: it is nested too deep, or holds too much".into());
     }
 
     // usvg wraps everything in an id-less group carrying the viewBox transform when needed.
@@ -160,6 +191,8 @@ pub(crate) fn import(svg: &str, opts: &ImportOptions) -> Result<(Document, Vec<S
             promote_sublayers(Arc::make_mut(l), &im.sublayer_groups);
         }
     }
+    // Here, where there is room for deep ones.
+    im.warnings.extend(im.doc.limit_nesting());
     Ok((im.doc, im.warnings))
 }
 

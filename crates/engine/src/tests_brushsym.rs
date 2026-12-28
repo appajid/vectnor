@@ -431,6 +431,74 @@ fn edit_then_update_redefines_all_instances() {
     assert!((bounds(&s, other).center().x - 300.0).abs() < 1e-6);
 }
 
+/// Art holding an instance of a symbol can't become that symbol's art (it would draw without end):
+/// the command fails and the document stays as it was.
+#[test]
+fn a_symbol_cannot_be_redefined_with_an_instance_of_itself() {
+    let mut s = session();
+    let (inst, name, _) = make_symbol(&mut s);
+    // In a group, and through another symbol that holds the group.
+    rect(&mut s, 0.0, 0.0, 20.0, 20.0);
+    let beside = s.doc().unwrap().selection.objects[0];
+    s.execute("select.set", &json!({"ids": [inst.0, beside.0]})).unwrap();
+    s.execute("object.group", &json!({})).unwrap();
+    let before = s.doc().unwrap().doc.clone();
+    let e = s.execute("symbol.update", &json!({"name": name})).unwrap_err().to_string();
+    assert!(e.contains("can't hold an instance of itself"), "{e}");
+    assert!(std::sync::Arc::ptr_eq(&before, &s.doc().unwrap().doc));
+    let outer = s.execute("symbol.new", &json!({"name": "Outer"})).unwrap();
+    assert!(s.execute("symbol.update", &json!({"name": name, "ids": [outer["id"]]})).is_err());
+    // Another symbol may hold it, and everything still draws and saves.
+    rect(&mut s, 0.0, 0.0, 30.0, 20.0);
+    s.execute("symbol.update", &json!({"name": "Outer"})).unwrap();
+    assert!(!s.doc().unwrap().doc.draws_itself(None));
+    s.execute("document.export", &json!({"format": "png"})).unwrap();
+    s.execute("document.export", &json!({"format": "pdf"})).unwrap();
+}
+
+/// Files saved with such a symbol, before it was refused, open with the instance left out.
+#[test]
+fn a_file_with_a_symbol_in_itself_opens() {
+    let mut s = session();
+    let (inst, name, _) = make_symbol(&mut s);
+    let mut doc = (*s.doc().unwrap().doc).clone();
+    let instance = doc.node(inst).unwrap().clone();
+    let sym = doc.symbols.iter_mut().find(|x| x.name == name).unwrap();
+    let art = Node::group(NodeId(77_000), vec![sym.art.clone(), std::sync::Arc::new(instance)]);
+    sym.art = std::sync::Arc::new(art);
+    let bytes = vectnor_format::save(&doc, false);
+    let r = s.execute("document.open", &json!({"name": "loop.vcnr", "dataBase64": vectnor_format::base64_encode(&bytes)})).unwrap();
+    assert!(r["warnings"].to_string().contains("drawn inside themselves"), "{r}");
+    s.execute("document.export", &json!({"format": "png"})).unwrap();
+}
+
+/// Grouping stops at the deepest nesting a saved file opens again with, and an SVG nested deeper
+/// opens merged.
+#[test]
+fn nesting_stops_where_files_still_open() {
+    let mut s = session();
+    rect(&mut s, 0.0, 0.0, 20.0, 20.0);
+    let refused = (0..200).find_map(|i| s.execute("object.group", &json!({})).err().map(|e| (i, e.to_string())));
+    let (made, why) = refused.expect("the limit is reached");
+    assert_eq!(made, vectnor_doc::depth::MAX_DEPTH - 2, "on a layer: {why}");
+    assert!(why.contains("nested"), "{why}");
+    let doc = &s.doc().unwrap().doc;
+    let back = vectnor_format::load_file(&vectnor_format::save(doc, true)).unwrap();
+    assert!(back.notes.is_empty());
+    assert_eq!(back.doc.node_count(), doc.node_count());
+    s.execute("document.export", &json!({"format": "png"})).unwrap();
+
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9">{}<rect width="5" height="5"/>{}</svg>"#,
+        (0..150).map(|i| format!(r#"<g id="g{i}">"#)).collect::<String>(),
+        "</g>".repeat(150)
+    );
+    let r = s.execute("document.open", &json!({"name": "deep.svg", "dataBase64": vectnor_format::base64_encode(svg.as_bytes())})).unwrap();
+    assert!(r["warnings"].to_string().contains("merged"), "{r}");
+    let doc = &s.doc().unwrap().doc;
+    assert!(vectnor_format::load_file(&vectnor_format::save(doc, true)).unwrap().notes.is_empty());
+}
+
 #[test]
 fn delete_duplicate_and_replace_symbols() {
     let mut s = session();

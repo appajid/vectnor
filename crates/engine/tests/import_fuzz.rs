@@ -515,6 +515,42 @@ proptest! {
         survive(&svg, || vectnor_svg::import(&svg).ok())?;
     }
 
+    /// Masks, patterns, clip paths, filters and markers that use one another at random: circles of
+    /// every length, and chains that double at each step.
+    #[test]
+    fn svg_resources_using_one_another_never_panic(
+        kinds in prop::collection::vec(0usize..5, 1..9),
+        links in prop::collection::vec((0usize..7, 0usize..9, any::<bool>()), 1..30),
+        units in any::<bool>(),
+    ) {
+        let use_of = |&(how, to, styled): &(usize, usize, bool)| {
+            let prop = ["mask", "fill", "stroke", "clip-path", "filter", "marker-mid", "href"][how];
+            match (prop, styled) {
+                ("href", _) => format!("<use xlink:href=\"#r{to}\"/><use xlink:href=\"#s{to}\"/>"),
+                (_, true) => format!("<path style=\"{prop}:url(#r{to})\" d=\"M0 0h9v9h-9z\"/>"),
+                (_, false) => format!("<g {prop}=\"url(#r{to})\"><path id=\"s{to}\" d=\"M0 0h9v9h-9z\"/></g>"),
+            }
+        };
+        let units = if units { " patternUnits=\"userSpaceOnUse\"" } else { "" };
+        let mut defs = String::new();
+        for (i, kind) in kinds.iter().enumerate() {
+            let art: String = links.iter().skip(i).step_by(kinds.len()).map(use_of).collect();
+            let next = (i + 1) % kinds.len();
+            defs += &match kind {
+                0 => format!("<mask id=\"r{i}\" mask=\"url(#r{next})\">{art}</mask>"),
+                1 => format!("<pattern id=\"r{i}\" width=\"5\" height=\"5\"{units}>{art}</pattern>"),
+                2 => format!("<clipPath id=\"r{i}\" clip-path=\"url(#r{next})\">{art}</clipPath>"),
+                3 => format!("<filter id=\"r{i}\"><feImage xlink:href=\"#s{next}\"/></filter>"),
+                _ => format!("<marker id=\"r{i}\" markerWidth=\"3\" markerHeight=\"3\">{art}</marker>"),
+            };
+        }
+        let art: String = links.iter().map(use_of).collect();
+        let svg = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"20\" height=\"20\"><defs>{defs}</defs>{art}</svg>"
+        );
+        survive(&svg, || vectnor_svg::import(&svg).ok())?;
+    }
+
     #[test]
     fn svg_mutated_export_never_panics(
         cut in 0usize..20_000,

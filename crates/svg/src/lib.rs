@@ -312,6 +312,8 @@ pub struct LinkedImage {
 pub enum SvgError {
     #[error("SVG parse error: {0}")]
     Parse(String),
+    #[error("this SVG can't be opened: {0}")]
+    TooComplex(&'static str),
 }
 
 /// Export a document as an SVG string (linked images are not returned: see [`export_full`]).

@@ -235,8 +235,12 @@ fn strip_comments(css: &str) -> String {
     text
 }
 
-/// Rules from every `<style>` element, in source order.
-fn parse_sheet(css: &str, out: &mut Vec<Rule>) {
+/// Declarations of a rule: `(name, value, important)`.
+type Decls = Rc<Vec<(String, String, bool)>>;
+
+/// Rules from every `<style>` element, in source order; `loose` gets the declarations of those whose
+/// selector isn't supported.
+fn parse_sheet(css: &str, out: &mut Vec<Rule>, loose: &mut Vec<Decls>) {
     let text = strip_comments(css);
     let mut s = text.as_str();
     loop {
@@ -276,6 +280,8 @@ fn parse_sheet(css: &str, out: &mut Vec<Rule>) {
         for sel in head.split(',') {
             if let Some(selector) = Selector::parse(sel) {
                 out.push(Rule { selector, decls: decls.clone() });
+            } else {
+                loose.push(decls.clone());
             }
         }
         s = s.get(close + 1..).unwrap_or("");
@@ -285,21 +291,26 @@ fn parse_sheet(css: &str, out: &mut Vec<Rule>) {
 /// The cascade over one parsed document.
 pub(super) struct Styles {
     rules: Vec<Rule>,
+    /// The declarations of rules with selectors not supported here ([`Self::possible`]).
+    loose: Vec<Decls>,
+    /// A rule has an `!important` declaration.
+    important: bool,
     /// Declared properties of each element queried so far.
     cache: RefCell<HashMap<roxmltree::NodeId, Rc<HashMap<String, String>>>>,
 }
 
 impl Styles {
     pub(super) fn new(doc: &roxmltree::Document) -> Self {
-        let mut rules = vec![];
+        let (mut rules, mut loose) = (vec![], vec![]);
         for st in doc.descendants().filter(|n| n.is_element() && n.tag_name().name() == "style") {
             if st.attribute("type").is_some_and(|t| !t.trim().is_empty() && t.trim() != "text/css") {
                 continue;
             }
             let css: String = st.children().filter_map(|c| c.text()).collect();
-            parse_sheet(&css, &mut rules);
+            parse_sheet(&css, &mut rules, &mut loose);
         }
-        Self { rules, cache: RefCell::default() }
+        let important = rules.iter().map(|r| &r.decls).chain(&loose).any(|d| d.iter().any(|(_, _, imp)| *imp));
+        Self { rules, loose, important, cache: RefCell::default() }
     }
 
     /// Properties set on `n` by rules and its `style` attribute, after the cascade.
@@ -336,6 +347,26 @@ impl Styles {
     /// A property specified on this element (rules and `style` beat the presentation attribute).
     pub(super) fn own(&self, n: XNode, name: &str) -> Option<String> {
         self.declared(n).get(name).cloned().or_else(|| n.attribute(name).map(|v| v.trim().to_string()))
+    }
+
+    /// Every value property `name` may have on this element in usvg, whose cascade differs from this
+    /// one in two ways: it knows more selectors (the rules not supported here count for every
+    /// element), and of several `!important` values the first wins.
+    pub(super) fn possible(&self, n: XNode, name: &str) -> Vec<String> {
+        let mut out: Vec<String> = self.loose.iter().flat_map(|d| d.iter()).filter(|(k, _, _)| k == name).map(|(_, v, _)| v.clone()).collect();
+        let important = |decls: &[(String, String, bool)]| decls.iter().find(|(k, _, imp)| *imp && k == name).map(|(_, v, _)| v.clone());
+        let rules = if self.important { self.rules.as_slice() } else { &[] };
+        let sheet: Vec<String> =
+            rules.iter().filter(|r| important(&r.decls).is_some() && r.selector.matches(n)).filter_map(|r| important(&r.decls)).collect();
+        let inline = n.attribute("style").filter(|s| s.contains('!')).and_then(|s| important(&parse_decls(s)));
+        match inline {
+            Some(v) if sheet.is_empty() && !self.loose.iter().any(|d| important(d).is_some()) => return vec![v],
+            Some(v) => out.push(v),
+            None => {}
+        }
+        out.extend(sheet);
+        out.extend(self.own(n, name));
+        out
     }
 
     /// An inherited property: the nearest specified value other than `inherit`.
