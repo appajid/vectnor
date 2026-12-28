@@ -18,8 +18,10 @@ pub trait SystemClipboard {
     fn write(&mut self, flavours: &[Flavour]) -> Result<(), String>;
     /// Does the clipboard still hold what [`Self::write`] last put there (nothing copied since)?
     fn holds_ours(&mut self) -> bool;
-    /// The first of `mimes` the clipboard holds; `image/*` is any bitmap (returned as PNG, BMP…).
-    fn read(&mut self, mimes: &[&'static str]) -> Option<Flavour>;
+    /// The first of `mimes` the clipboard holds that can be read; `image/*` is any bitmap (returned
+    /// as PNG, BMP…). `None` when it holds none of them; an error when what it holds can't be read
+    /// (a damaged picture, a clipboard another app keeps busy).
+    fn read(&mut self, mimes: &[&'static str]) -> Result<Option<Flavour>, String>;
     /// Does the clipboard hold one of `mimes`? Cheap enough to ask a few times a second.
     fn has(&mut self, mimes: &[&'static str]) -> bool;
 }
@@ -89,11 +91,24 @@ impl VectnorApp {
                 if cb.holds_ours() {
                     return Ok(());
                 }
-                let Some(f) = cb.read(&PASTE_ORDER) else { return Ok(()) };
+                // Something newer was copied, even if it can't be read: what was copied here
+                // before must not be pasted in its place.
+                let failed = |e| format!("Couldn't paste from the clipboard: {e}");
+                let Some(f) = cb.read(&PASTE_ORDER).map_err(failed)? else { return Ok(()) };
                 // Text that is only an address goes with a browser's copied picture: the picture.
                 let text = String::from_utf8_lossy(&f.data);
                 // Some clipboard hosts put blank text beside the copied picture.
-                let f = if f.mime == TEXT && (text.trim().is_empty() || is_address(&text)) { cb.read(&[BITMAP]).unwrap_or(f) } else { f };
+                let blank = text.trim().is_empty();
+                let f = if f.mime == TEXT && (blank || is_address(&text)) {
+                    match cb.read(&[BITMAP]) {
+                        Ok(picture) => picture.unwrap_or(f),
+                        // The address is still something to paste.
+                        Err(_) if !blank => f,
+                        Err(e) => return Err(failed(e)),
+                    }
+                } else {
+                    f
+                };
                 import_command(&f, center)
             }
             // Text only: SVG markup is art, other text is left alone.
@@ -117,7 +132,8 @@ impl VectnorApp {
     /// The text on the system clipboard, if any.
     pub(crate) fn system_clipboard_text(&mut self) -> Option<String> {
         match self.services.system_clipboard.as_mut() {
-            Some(cb) => cb.read(&[TEXT]).map(|f| String::from_utf8_lossy(&f.data).into_owned()),
+            // Text that can't be read is like none: there is nothing to put in.
+            Some(cb) => cb.read(&[TEXT]).ok().flatten().map(|f| String::from_utf8_lossy(&f.data).into_owned()),
             None => self.services.clipboard_read.as_mut().and_then(|read| read()),
         }
     }

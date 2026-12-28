@@ -105,6 +105,22 @@ fn dib_image(dib: &[u8]) -> Option<image::RgbaImage> {
     Some(img)
 }
 
+/// Why a picture on the clipboard can't be pasted.
+const DAMAGED: &str = "the copied picture can't be read";
+
+/// The first of `mimes` that `read` gives; when it gives none, the first error it had.
+fn first_read(mimes: &[&'static str], mut read: impl FnMut(&'static str) -> Result<Option<Flavour>, String>) -> Result<Option<Flavour>, String> {
+    let mut failed = None;
+    for m in mimes {
+        match read(m) {
+            Ok(Some(f)) => return Ok(Some(f)),
+            Ok(None) => {}
+            Err(e) => failed = failed.or(Some(e)),
+        }
+    }
+    failed.map_or(Ok(None), Err)
+}
+
 /// The first of `paths` (files copied in a file manager) that pastes as one of `mimes`, read
 /// whole. Only its first bytes are read to tell, so other files cost little.
 fn copied_file(paths: Vec<PathBuf>, mimes: &[&'static str]) -> Option<Flavour> {
@@ -216,21 +232,23 @@ mod win {
             // A clipboard manager may have copied our data again as its own.
             let Some(ours) = self.text.as_deref() else { return false };
             let Ok(_open) = clipboard_win::Clipboard::new_attempts(10) else { return false };
-            read_one(TEXT).is_some_and(|f| f.data == ours.as_bytes())
+            read_one(TEXT).is_ok_and(|f| f.is_some_and(|f| f.data == ours.as_bytes()))
         }
 
-        fn read(&mut self, mimes: &[&'static str]) -> Option<Flavour> {
+        fn read(&mut self, mimes: &[&'static str]) -> Result<Option<Flavour>, String> {
+            let open = || clipboard_win::Clipboard::new_attempts(10).map_err(|e| format!("another app is using it ({e})"));
             let mut files = vec![];
             {
-                let _open = clipboard_win::Clipboard::new_attempts(10).ok()?;
+                let _open = open()?;
                 // None copied when the clipboard holds no file list.
                 let _ = raw::get_file_list_path(&mut files);
             }
             // The files are read with the clipboard closed again, not keeping other apps waiting.
-            copied_file(files, mimes).or_else(|| {
-                let _open = clipboard_win::Clipboard::new_attempts(10).ok()?;
-                mimes.iter().find_map(|m| read_one(m))
-            })
+            if let Some(f) = copied_file(files, mimes) {
+                return Ok(Some(f));
+            }
+            let _open = open()?;
+            first_read(mimes, read_one)
         }
 
         fn has(&mut self, mimes: &[&'static str]) -> bool {
@@ -251,24 +269,28 @@ mod win {
         })
     }
 
-    /// One flavour, while the clipboard is open.
-    fn read_one(mime: &'static str) -> Option<Flavour> {
+    /// One flavour, while the clipboard is open: `None` when it isn't there (or empty), an error
+    /// when it is but can't be read.
+    fn read_one(mime: &'static str) -> Result<Option<Flavour>, String> {
+        let held = |ids: &[u32]| ids.iter().any(|id| raw::is_format_avail(*id));
         let mut data = vec![];
         let mime = match mime {
             BITMAP if read_registered(PNG, &mut data) => PNG,
             BITMAP => {
-                return DIBS.into_iter().find_map(|id| {
+                let picture = DIBS.into_iter().find_map(|id| {
                     data.clear();
                     raw::get_vec(id, &mut data).ok()?;
                     png_flavour(&dib_image(&data)?)
                 });
+                return if picture.is_none() && held(&DIBS) { Err(DAMAGED.into()) } else { Ok(picture) };
             }
+            TEXT if !held(&[formats::CF_UNICODETEXT]) => return Ok(None),
             TEXT => {
-                raw::get_string(&mut data).ok()?;
+                raw::get_string(&mut data).map_err(err)?;
                 TEXT
             }
             m if read_registered(m, &mut data) => m,
-            _ => return None,
+            _ => return Ok(None),
         };
         // Memory blocks can be longer than the data: SVG text ends at its first NUL.
         if mime == SVG
@@ -276,7 +298,7 @@ mod win {
         {
             data.truncate(end);
         }
-        (!data.is_empty()).then_some(Flavour { mime, data })
+        Ok((!data.is_empty()).then_some(Flavour { mime, data }))
     }
 }
 
@@ -307,6 +329,21 @@ mod portable {
             }
             self.cb.as_mut().ok_or_else(|| "no system clipboard".to_string())
         }
+    }
+
+    /// What the clipboard gave for one format: `None` when it doesn't hold it.
+    pub(super) fn held<T>(r: Result<T, arboard::Error>) -> Result<Option<T>, String> {
+        match r {
+            Ok(t) => Ok(Some(t)),
+            Err(arboard::Error::ContentNotAvailable | arboard::Error::ClipboardNotSupported) => Ok(None),
+            Err(arboard::Error::ConversionFailure) => Err("what was copied can't be read".into()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    fn picture(img: arboard::ImageData) -> Option<Flavour> {
+        let (w, h) = (u32::try_from(img.width).ok()?, u32::try_from(img.height).ok()?);
+        png_flavour(&image::RgbaImage::from_raw(w, h, img.bytes.into_owned())?)
     }
 
     impl SystemClipboard for Clipboard {
@@ -345,23 +382,23 @@ mod portable {
             }
         }
 
-        fn read(&mut self, mimes: &[&'static str]) -> Option<Flavour> {
-            let cb = self.cb().ok()?;
+        fn read(&mut self, mimes: &[&'static str]) -> Result<Option<Flavour>, String> {
+            // Without a system clipboard, copy and paste still work within the app.
+            let Ok(cb) = self.cb() else { return Ok(None) };
             if let Some(f) = cb.get().file_list().ok().and_then(|paths| copied_file(paths, mimes)) {
-                return Some(f);
+                return Ok(Some(f));
             }
-            mimes.iter().find_map(|m| match *m {
-                TEXT => cb.get_text().ok().filter(|t| !t.is_empty()).map(|t| Flavour { mime: TEXT, data: t.into_bytes() }),
+            first_read(mimes, |m| match m {
+                TEXT => Ok(held(cb.get_text())?.filter(|t| !t.is_empty()).map(|t| Flavour { mime: TEXT, data: t.into_bytes() })),
                 BITMAP => {
                     #[cfg(target_os = "macos")]
                     if let Some(f) = super::mac::bitmap() {
-                        return Some(f);
+                        return Ok(Some(f));
                     }
-                    let img = cb.get_image().ok()?;
-                    let rgba = image::RgbaImage::from_raw(u32::try_from(img.width).ok()?, u32::try_from(img.height).ok()?, img.bytes.into_owned())?;
-                    png_flavour(&rgba)
+                    let Some(img) = held(cb.get_image())? else { return Ok(None) };
+                    picture(img).ok_or_else(|| DAMAGED.to_string()).map(Some)
                 }
-                _ => None,
+                _ => Ok(None),
             })
         }
 
@@ -446,6 +483,20 @@ mod tests {
         assert!(copied_file(vec![red], &[TEXT]).is_none());
         assert!(copied_file(vec![notes], &PASTE_ORDER).is_none());
         assert!(copied_file(vec![], &PASTE_ORDER).is_none());
+    }
+
+    #[test]
+    fn a_format_that_cannot_be_read_is_an_error_only_when_nothing_else_can() {
+        let text = || Flavour { mime: TEXT, data: b"words".to_vec() };
+        let damaged = |m| if m == BITMAP { Err(DAMAGED.to_string()) } else { Ok(None) };
+        assert_eq!(first_read(&PASTE_ORDER, damaged), Err(DAMAGED.to_string()));
+        assert_eq!(first_read(&PASTE_ORDER, |m| if m == TEXT { Ok(Some(text())) } else { Err("no".into()) }), Ok(Some(text())));
+        assert_eq!(first_read(&PASTE_ORDER, |_| Ok(None)), Ok(None));
+        // What the clipboard library says: nothing of that kind isn't an error, a damaged picture is.
+        use arboard::Error;
+        assert_eq!(portable::held::<()>(Err(Error::ContentNotAvailable)), Ok(None));
+        assert!(portable::held::<()>(Err(Error::ConversionFailure)).is_err());
+        assert!(portable::held::<()>(Err(Error::ClipboardOccupied)).is_err());
     }
 
     #[test]
