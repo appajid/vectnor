@@ -2,6 +2,9 @@
 //! or interrupted write never leaves a damaged file behind (the old one stays as it was).
 //! [`write_new_with`] creates a file the same way without ever replacing one.
 //!
+//! On Unix a new name is only sure to survive a power cut once the folder is flushed too, so every
+//! save ends with that ([`flush_folder`]).
+//!
 //! On macOS `File::sync_all` is a full flush (`F_FULLFSYNC`), which SMB shares refuse with
 //! `ENOTSUP` while a plain `fsync` works: [`sync_file`] falls back to the plain one there (#1620).
 
@@ -34,7 +37,9 @@ pub fn write_atomic_with(path: &Path, fill: impl FnOnce(&mut File) -> io::Result
     filled.and_then(|()| keep_permissions(&target, &tmp)).and_then(|()| std::fs::rename(&tmp, &target)).inspect_err(|_| {
         // Best effort: the temporary file is all there is to clean up.
         let _ = std::fs::remove_file(&tmp);
-    })
+    })?;
+    flush_folder(&target);
+    Ok(())
 }
 
 /// Create `path` with the content `fill` writes, never replacing a file or a link of that name. The
@@ -63,7 +68,66 @@ fn write_new_linking(
     });
     // Best effort: the temporary file is all there is to clean up.
     let _ = std::fs::remove_file(&tmp);
-    placed
+    placed?;
+    flush_folder(path);
+    Ok(())
+}
+
+/// How long a save waits for its folder to be flushed.
+#[cfg(unix)]
+const FOLDER_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Flush the folder that holds `file` to stable storage, so the name just given to `file` survives a
+/// power cut (Unix; Windows has no such call). Best effort: `file` is written whole by now, and some
+/// file systems (network shares) can't flush a folder, so an error isn't a failed save. The flush
+/// runs on a thread of its own, since a share that doesn't answer would hold it forever: the save
+/// waits [`FOLDER_WAIT`] at most, and while an earlier flush hangs none is started.
+fn flush_folder(file: &Path) {
+    #[cfg(test)]
+    FLUSHED.with(|f| f.borrow_mut().push((file.to_path_buf(), file.is_file())));
+    #[cfg(unix)]
+    {
+        static HANGS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        let folder = match file.parent() {
+            Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+            _ => PathBuf::from("."),
+        };
+        if !HANGS.load(Ordering::Relaxed) {
+            finish_within(FOLDER_WAIT, &HANGS, move || {
+                // See above: an error isn't a failed save.
+                let _ = File::open(folder).and_then(|f| sync_file(&f));
+            });
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = file;
+}
+
+/// Run `work` on a thread of its own and wait for it at most `wait` → whether it was done by then.
+/// `hangs` is set while work that took longer is still running.
+#[cfg(unix)]
+fn finish_within(wait: std::time::Duration, hangs: &'static std::sync::atomic::AtomicBool, work: impl FnOnce() + Send + 'static) -> bool {
+    let (done, finished) = std::sync::mpsc::channel();
+    let spawned = std::thread::Builder::new().name("flush folder".into()).spawn(move || {
+        work();
+        // Nobody waits any more when this took too long.
+        let _ = done.send(());
+        // After the message: whichever of the two threads is last leaves the flag cleared.
+        hangs.store(false, Ordering::SeqCst);
+    });
+    if spawned.is_err() {
+        return false;
+    }
+    if finished.recv_timeout(wait).is_ok() {
+        return true;
+    }
+    hangs.store(true, Ordering::SeqCst);
+    // It may have finished just now, before the flag was set.
+    if finished.try_recv().is_ok() {
+        hangs.store(false, Ordering::SeqCst);
+        return true;
+    }
+    false
 }
 
 /// Create `path` (never replacing anything) with the content of the file `from`; a failed copy
@@ -128,6 +192,8 @@ const ENOTSUP: i32 = 95;
 
 #[cfg(test)]
 thread_local! {
+    /// Tests: the files whose folder was flushed on this thread, and whether each was in place.
+    static FLUSHED: std::cell::RefCell<Vec<(PathBuf, bool)>> = const { std::cell::RefCell::new(vec![]) };
     /// Tests: every full flush on this thread fails as on an SMB share mounted by macOS.
     static REFUSE_FULL_SYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Tests: the plain `fsync` fallback fails too, with this OS error.
@@ -254,6 +320,43 @@ mod tests {
         left.retain(|n| n != "new.otf");
         assert!(left.is_empty(), "no temporary file is left: {left:?}");
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_folder_is_flushed_once_the_file_is_in_place() {
+        let d = dir("folder");
+        let (saved, created) = (d.join("doc.vcnr"), d.join("new.otf"));
+        write_atomic(&saved, b"one").unwrap();
+        write_new_with(&created, |f| f.write_all(b"two")).unwrap();
+        // Failed ones have nothing to flush.
+        assert!(write_atomic_with(&saved, |_| Err(io::Error::other("disk full"))).is_err());
+        assert!(write_new_with(&created, |f| f.write_all(b"two")).is_err());
+        assert_eq!(FLUSHED.with(|f| f.borrow().clone()), [(saved, true), (created, true)]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A share that doesn't answer doesn't hold the save.
+    #[cfg(unix)]
+    #[test]
+    fn a_flush_that_hangs_is_not_waited_for() {
+        use std::sync::atomic::AtomicBool;
+        use std::time::Duration;
+        static HANGS: AtomicBool = AtomicBool::new(false);
+        assert!(finish_within(Duration::from_secs(20), &HANGS, || {}));
+        assert!(!HANGS.load(Ordering::Relaxed));
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        assert!(!finish_within(Duration::from_millis(20), &HANGS, move || {
+            let _ = wait.recv();
+        }));
+        assert!(HANGS.load(Ordering::Relaxed), "no other flush starts meanwhile");
+        go.send(()).unwrap();
+        for _ in 0..1000 {
+            if !HANGS.load(Ordering::Relaxed) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        panic!("still marked as hanging once it finished");
     }
 
     #[test]
