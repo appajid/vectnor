@@ -1,6 +1,33 @@
 # Upstream review
 
-> **Last reviewed:** 2026-11-11 · **Last updated:** 2026-11-11 · **Change:** minor (remaining deferred AI anchor/clip/tab and SVG sampling fixes; scores unchanged)
+> **Last reviewed:** 2026-12-28 · **Last updated:** 2026-12-28 · **Change:** minor (eleven data-loss and crash fixes; scores unchanged)
+
+## 2026-12-28 urgent fixes — M0.urgent-data-loss
+
+Eleven defects that upstream fixed and that were reproduced here, or read in the code, at `088e748`. The
+code is written for this tree; the upstream changes named were read for the behaviour (MIT OR Apache-2.0).
+
+| Defect | Upstream | What Vectnor does now |
+|---|---|---|
+| Data Recovery deleted folders and files that weren't its own when its folder was set to one in use | [#10318](https://github.com/storytold/vectorcraft/pull/10318) | Only sub-folders named and locked as recovery ones are looked at; only files it wrote are removed. |
+| About 38 or more nested groups saved but didn't open again | [#1852](https://github.com/storytold/vectorcraft/pull/1852) | Objects nest at most 64 deep: a deeper edit is refused, a deeper file opens merged with a warning. Files already saved deeper open. |
+| A compressed file that unpacks to more than 512 MB saved but didn't open again | [#4515](https://github.com/storytold/vectorcraft/pull/4515) | The limit grows with the file (20 times its size, up to 8 GB; 512 MB on the web), and what wouldn't open again is saved uncompressed. |
+| Redefine Symbol took art holding an instance of the same symbol: a stack overflow | [#5064](https://github.com/storytold/vectorcraft/pull/5064) | Refused, also through other symbols; files saved that way open with that instance left out. |
+| Masks, patterns, clip paths, filters or markers in an SVG that use one another in a circle: a stack overflow | [#14602](https://github.com/storytold/vectorcraft/pull/14602), #13797 | The link that closes the circle is left out, with a warning (`crates/svg/src/import/refs.rs`). |
+| A small SVG whose masks double at each step ran out of memory | [#14648](https://github.com/storytold/vectorcraft/pull/14648), [#7660](https://github.com/storytold/vectorcraft/pull/7660) | Refused above 2,000,000 elements made (500,000 on the web). SVGs are read with a stack that holds the deepest one accepted; SVG images inside are held to the same limits. |
+| Export for Screens and Asset Export replaced files without asking | [#11751](https://github.com/storytold/vectorcraft/pull/11751) | The app asks; the commands refuse and name the files unless `overwrite: true` is given. |
+| A file name that isn't Unicode crashed the app and `vectnor-cli` at start | [#12644](https://github.com/storytold/vectorcraft/pull/12644) | Reported; the other files open. An automation root is used as given. |
+| Paste gave the last copy made in Vectnor when a picture copied elsewhere couldn't be read | [#11295](https://github.com/storytold/vectorcraft/pull/11295), [#11299](https://github.com/storytold/vectorcraft/pull/11299) | An error; nothing is pasted. |
+| The folder wasn't flushed after a save on Unix | [#9474](https://github.com/storytold/vectorcraft/pull/9474), [#14212](https://github.com/storytold/vectorcraft/pull/14212) | Flushed after the rename, waiting at most two seconds. |
+
+Behaviour that changes for scripts: `document.exportForScreens` and `assets.export` into a folder that holds
+the files already need `overwrite: true`.
+
+Not covered: Package, Save for Web and CSS export still replace files beside the one picked. The clipboard on
+Windows and macOS was type-checked, not run.
+
+All eight CI gates pass on Linux: 5,379 tests passed, none failed, 4 existing ignored. The Windows and macOS
+targets type-check.
 
 ## 2026-11-11 remaining deferred review — M0.deferred-import-tabs
 
