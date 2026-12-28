@@ -97,6 +97,41 @@ fn checked_artboards_read_as_a_range() {
 }
 
 #[test]
+fn files_already_in_the_folder_are_asked_about_first() {
+    let (mut app, log) = app(2, false);
+    let dir = temp_folder("ask");
+    std::fs::create_dir_all(&dir).unwrap();
+    let folder = dir.to_string_lossy().replace('\\', "/");
+    let mine = dir.join("Artboard-2.png");
+    std::fs::write(&mine, "mine").unwrap();
+    open(&mut app);
+    set(&mut app, "folder", json!(folder));
+    let r = confirm(&mut app).unwrap();
+    assert_eq!(r, json!({"pending": super::confirm::KIND}));
+    assert_eq!(kind(&app), Some(super::confirm::KIND));
+    assert_eq!(field(&app, "message"), json!("Replace “Artboard-2.png”, which is already in the folder?"));
+    // Cancel: nothing is written.
+    cancel(&mut app);
+    assert_eq!((std::fs::read(&mine).unwrap().as_slice(), dir.join("Artboard-1.png").exists()), (b"mine".as_slice(), false));
+    assert!(log.borrow().is_empty());
+    // OK replaces it and shows the folder, as an export does.
+    open(&mut app);
+    set(&mut app, "folder", json!(folder));
+    confirm(&mut app).unwrap();
+    confirm(&mut app).unwrap();
+    assert!(app.ui.dialog.is_none());
+    assert_ne!(std::fs::read(&mine).unwrap(), b"mine");
+    assert_eq!(log.borrow().len(), 1);
+    assert!(app.ui.status.starts_with("Exported 2 file(s)"), "{}", app.ui.status);
+    // The next time it asks again, about both.
+    open(&mut app);
+    confirm(&mut app).unwrap();
+    assert_eq!(field(&app, "message"), json!("Replace 2 files that are already in the folder?"));
+    assert_eq!(field(&app, "detail"), json!("Artboard-1.png, Artboard-2.png"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn exports_into_the_folder_and_shows_it() {
     let (mut app, log) = app(2, false);
     let dir = temp_folder("desk");

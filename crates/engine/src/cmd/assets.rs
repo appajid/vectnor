@@ -48,7 +48,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Assets",
             [],
             None,
-            "{assets?: [asset id…] (default all), folder?, zip?, openLocation?, formats?, preset?, settings?, prefix?, subfolders?, antiAlias?} each asset's art alone, cropped to it, in every format row: document.exportForScreens {assets} at the document's export settings (document.exportSettings) under the ones given → what document.exportForScreens returns (no folder: the files, or one zip, as dataBase64). Leaves the remembered settings as they are (assets.settings.set changes them)",
+            "{assets?: [asset id…] (default all), folder?, zip?, openLocation?, formats?, preset?, settings?, prefix?, subfolders?, antiAlias?, overwrite?: false (as in document.exportForScreens)} each asset's art alone, cropped to it, in every format row: document.exportForScreens {assets} at the document's export settings (document.exportSettings) under the ones given → what document.exportForScreens returns (no folder: the files, or one zip, as dataBase64). Leaves the remembered settings as they are (assets.settings.set changes them)",
             has_doc,
             export
         ),
@@ -200,6 +200,13 @@ fn overlay(base: &mut Map<String, Value>, p: &Map<String, Value>) {
 
 fn export(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "assets.export";
+    let q = screen_params(s, p)?;
+    export_screens(s, &q).map_err(|e| of_cmd(C, e))
+}
+
+/// The `document.exportForScreens` params `assets.export` runs with params `p`.
+pub fn screen_params(s: &Session, p: &Value) -> Result<Value> {
+    const C: &str = "assets.export";
     let mut q = shared_settings(s)?;
     if let Some(o) = p.as_object() {
         overlay(&mut q, o);
@@ -211,7 +218,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         }
         q.insert("assets".into(), json!(all));
     }
-    export_screens(s, &Value::Object(q)).map_err(|e| of_cmd(C, e))
+    Ok(Value::Object(q))
 }
 
 fn settings_set(s: &mut Session, p: &Value) -> Result<Value> {

@@ -247,7 +247,8 @@ fn params(app: &VectnorApp, d: &Dialog) -> Result<Value, String> {
 fn confirm(app: &mut VectnorApp, d: &Dialog) -> Result<Value, String> {
     let p = params(app, d)?;
     let r = io::export_for_screens(app, p);
-    if r.is_ok() {
+    // While it asks about files already there, that question took this dialog's place.
+    if r.as_ref().is_ok_and(|r| r.get("pending").is_none()) {
         app.ui.dialog = None;
     }
     r

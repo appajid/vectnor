@@ -2089,7 +2089,9 @@ otherwise. `fullDocument` writes one file per row instead (a PDF of every artboa
 art), `includeBleed` grows each artboard by the document's bleed, `subfolders` puts each row's files in a sub-folder
 (its size or format, or its own `folder`), `preset: "mobile"` or `"density"` (Android-style ldpi…xxxhdpi
 sub-folders) replaces the rows, and `settings: {png: {…}, jpg: {…}, svg: {…}, pdf: {preset}}` gives every row of a
-format its options. The document remembers the last params: `document.exportSettings`.
+format its options. The document remembers the last params: `document.exportSettings`. When files it would write are
+already in `folder`, nothing is written and the error names them; `overwrite: true` replaces them (also for
+`assets.export`).
 
 ```json
 {"name":"run_command","arguments":{"command":"document.exportForScreens","params":{"preset":"density","zip":true}}}

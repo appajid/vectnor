@@ -15,7 +15,9 @@ use vectnor_geom::Rect;
 use super::super::*;
 use super::encode::single_artboard;
 use super::export::{isolated, without_artboards};
-use super::{ARTBOARD_PARAMS, ArtboardPick, Format, artboard_file_names, create_dir, encode, unique_file_names, writable, write_file};
+use super::{
+    ARTBOARD_PARAMS, ArtboardPick, Format, artboard_file_names, create_dir, encode, is_there, unique_file_names, writable, write_file, write_new_file,
+};
 
 const C: &str = "document.exportForScreens";
 
@@ -245,6 +247,8 @@ struct ScreenParams {
     prefix: Option<String>,
     /// Asset ids (Asset Export) to write instead of artboards.
     assets: Option<Vec<u64>>,
+    /// Replace files already in the folder; without it nothing is written when there are any.
+    overwrite: bool,
 }
 
 impl ScreenParams {
@@ -295,12 +299,22 @@ struct Output {
     kept: Vec<(String, Vec<u8>)>,
     /// The paths written.
     written: Vec<String>,
+    /// Only find out the names (in `names`): nothing is encoded or written.
+    planning: bool,
+    names: Vec<String>,
+    /// Replace files already there.
+    overwrite: bool,
 }
 
 impl Output {
-    /// Is `name` new (not written by an identical row already)?
+    /// Is `name` to be written now: new (not written by an identical row already), and not only
+    /// planned?
     fn claim(&mut self, name: &str) -> bool {
-        self.taken.insert(name.to_lowercase())
+        let new = self.taken.insert(name.to_lowercase());
+        if new && self.planning {
+            self.names.push(name.to_string());
+        }
+        new && !self.planning
     }
 
     /// Write `bytes` as `name` (relative) under `folder`, or keep them.
@@ -313,7 +327,12 @@ impl Output {
                     create_dir(&format!("{dir}/{sub}"))?;
                 }
                 let path = format!("{dir}/{name}");
-                write_file(&path, &bytes)?;
+                // One that appeared since the names were checked isn't replaced either.
+                if self.overwrite {
+                    write_file(&path, &bytes)?
+                } else {
+                    write_new_file(&path, &bytes)?
+                }
                 self.written.push(path);
             }
             _ => self.kept.push((name, bytes)),
@@ -333,125 +352,201 @@ pub(super) fn export_for_screens(s: &mut Session, p: &Value) -> Result<Value> {
 /// Every chosen artboard in every format row, one file each (a PDF holds its artboard alone), or
 /// with `fullDocument` one file per row (a PDF of every artboard, else the bounds of all art), or
 /// with `assets` each asset's art alone, cropped to it. Artboards (assets) that share a name get
-/// `-2`, `-3`… instead of overwriting.
+/// `-2`, `-3`… instead of overwriting. Files already in the folder are an error unless `overwrite`
+/// is given, before anything is written.
 pub(crate) fn export(s: &mut Session, p: &Value) -> Result<Value> {
-    let o = ScreenParams::of(p)?;
-    let rows = rows_of(s, p, o.preset.as_deref())?;
-    if o.full_document && o.assets.is_some() {
-        return Err(bad(C, "give assets or fullDocument, not both"));
+    let job = Job::of(s, p)?;
+    let there = job.replaced()?;
+    if !there.is_empty() {
+        let shown: Vec<&str> = there.iter().take(3).map(String::as_str).collect();
+        let more = there.len() - shown.len();
+        let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+        return Err(bad(C, format!("already in the folder: {}{more}. Nothing was exported; give overwrite: true to replace them", shown.join(", "))));
     }
-    let subfolders = o.subfolders || o.preset.is_some();
-    // A prefix names files, not folders.
-    let prefix = file_part(o.prefix.as_deref().unwrap_or(""));
-    let folder = o.folder.as_deref().filter(|f| !f.is_empty());
-    if let Some(dir) = folder {
-        create_dir(dir)?;
-    }
-    let doc = s.doc()?.doc.clone();
-    // Include Bleed: each artboard grown by the document's bleed.
-    let doc = if o.include_bleed && doc.setup.has_bleed() {
-        let mut d = (*doc).clone();
-        for a in &mut d.artboards {
-            a.rect = doc.setup.bleed_rect(a.rect);
+    job.write()
+}
+
+/// The files (relative names) already in the export folder that `document.exportForScreens` with
+/// params `p` would replace, whatever `overwrite` says; an app asks about them first.
+pub fn screens_replaced(s: &Session, p: &Value) -> Result<Vec<String>> {
+    let mut job = Job::of(s, p)?;
+    job.o.overwrite = false;
+    job.replaced()
+}
+
+/// An export ready to run.
+struct Job {
+    o: ScreenParams,
+    rows: Vec<Row>,
+    doc: Arc<Document>,
+}
+
+impl Job {
+    fn of(s: &Session, p: &Value) -> Result<Self> {
+        let o = ScreenParams::of(p)?;
+        let rows = rows_of(s, p, o.preset.as_deref())?;
+        if o.full_document && o.assets.is_some() {
+            return Err(bad(C, "give assets or fullDocument, not both"));
         }
-        Arc::new(d)
-    } else {
-        doc
-    };
-    let name_of = |r: &Row, stem: &str| {
-        let file = format!("{prefix}{stem}{}.{}", r.suffix, r.format.extensions[0]);
-        if subfolders { format!("{}/{file}", r.folder) } else { file }
-    };
-    let mut out = Output::default();
-    if o.full_document {
-        let stem = safe_name(&super::file_stem(&doc.title)).unwrap_or_else(|| "Untitled".into());
-        // The bounds of all visible art, as the one artboard of the files that aren't PDFs.
-        let mut whole: Option<Document> = None;
-        for r in &rows {
-            let name = name_of(r, &stem);
-            if !out.claim(&name) {
-                continue;
+        let doc = s.doc()?.doc.clone();
+        // Include Bleed: each artboard grown by the document's bleed.
+        let doc = if o.include_bleed && doc.setup.has_bleed() {
+            let mut d = (*doc).clone();
+            for a in &mut d.artboards {
+                a.rect = doc.setup.bleed_rect(a.rect);
             }
-            let bytes = if r.format.id == "pdf" {
-                // One page per artboard.
-                let mut options = r.options.clone();
-                options["range"] = json!("all");
-                encode(&doc, "pdf", &options)?
-            } else {
-                if whole.is_none() {
-                    let bounds =
-                        vectnor_render::encode::art_bounds(&doc).ok_or_else(|| bad(C, "nothing to export: the document has no visible art"))?;
-                    whole = Some(single_artboard(&doc, bounds, "Document"));
-                }
-                let Some(d) = whole.as_ref() else { continue };
-                let region = d.artboards.first().map_or(Rect::ZERO, |a| a.rect);
-                encode(d, r.format.id, &r.options_for(region, Some(0))?)?
-            };
-            out.put(folder, o.zip, name, bytes)?;
-        }
-    } else if let Some(ids) = &o.assets {
-        let assets =
-            ids.iter().map(|id| doc.asset(*id).ok_or_else(|| bad(C, format!("no asset {id} (see assets.list)")))).collect::<Result<Vec<_>>>()?;
-        if assets.is_empty() {
-            return Err(bad(C, "no assets to export"));
-        }
-        for (a, stem) in assets.iter().zip(unique_file_names(assets.iter().map(|a| (a.name.as_str(), "Asset".to_string())))) {
-            let (d, bounds) = isolated(&doc, &doc.paint_order(a.nodes.iter().copied()), &a.name)
-                .ok_or_else(|| bad(C, format!("asset `{}` has no art to export", a.name)))?;
-            for r in &rows {
+            Arc::new(d)
+        } else {
+            doc
+        };
+        Ok(Self { o, rows, doc })
+    }
+
+    fn folder(&self) -> Option<&str> {
+        self.o.folder.as_deref().filter(|f| !f.is_empty())
+    }
+
+    /// The files (relative names) the export would replace; none with `overwrite`.
+    fn replaced(&self) -> Result<Vec<String>> {
+        let Some(dir) = self.folder().filter(|_| !self.o.overwrite) else { return Ok(vec![]) };
+        let names = if self.o.zip {
+            vec![self.zip_name()]
+        } else {
+            let mut out = Output { planning: true, ..Default::default() };
+            self.each_file(&mut out)?;
+            out.names
+        };
+        Ok(names.into_iter().filter(|n| is_there(&format!("{dir}/{n}"))).collect())
+    }
+
+    /// What goes before every file name (a prefix names files, not folders).
+    fn prefix(&self) -> String {
+        file_part(self.o.prefix.as_deref().unwrap_or(""))
+    }
+
+    fn zip_name(&self) -> String {
+        format!("{}{}.zip", self.prefix(), safe_name(&super::file_stem(&self.doc.title)).unwrap_or_else(|| "Untitled".into()))
+    }
+
+    /// Encode every file into `out`.
+    fn each_file(&self, out: &mut Output) -> Result<()> {
+        let Self { o, rows, doc } = self;
+        let subfolders = o.subfolders || o.preset.is_some();
+        let prefix = self.prefix();
+        let folder = self.folder();
+        let name_of = |r: &Row, stem: &str| {
+            let file = format!("{prefix}{stem}{}.{}", r.suffix, r.format.extensions[0]);
+            if subfolders { format!("{}/{file}", r.folder) } else { file }
+        };
+        if o.full_document {
+            let stem = safe_name(&super::file_stem(&doc.title)).unwrap_or_else(|| "Untitled".into());
+            // The bounds of all visible art, as the one artboard of the files that aren't PDFs.
+            let mut whole: Option<Document> = None;
+            for r in rows {
                 let name = name_of(r, &stem);
                 if !out.claim(&name) {
                     continue;
                 }
-                let bytes = encode(&d, r.format.id, &r.options_for(bounds, Some(0))?)?;
+                let bytes = if r.format.id == "pdf" {
+                    // One page per artboard.
+                    let mut options = r.options.clone();
+                    options["range"] = json!("all");
+                    encode(doc, "pdf", &options)?
+                } else {
+                    if whole.is_none() {
+                        let bounds =
+                            vectnor_render::encode::art_bounds(doc).ok_or_else(|| bad(C, "nothing to export: the document has no visible art"))?;
+                        whole = Some(single_artboard(doc, bounds, "Document"));
+                    }
+                    let Some(d) = whole.as_ref() else { continue };
+                    let region = d.artboards.first().map_or(Rect::ZERO, |a| a.rect);
+                    encode(d, r.format.id, &r.options_for(region, Some(0))?)?
+                };
                 out.put(folder, o.zip, name, bytes)?;
             }
-        }
-    } else {
-        let n = doc.artboards.len();
-        let boards = o.boards.resolve(n).map_err(|e| bad(C, e))?.unwrap_or_else(|| (0..n).collect());
-        if boards.is_empty() {
-            return Err(bad(C, "the document has no artboard"));
-        }
-        for (b, stem) in boards.iter().copied().zip(artboard_file_names(&doc, &boards)) {
-            let region = doc.artboards.get(b).map_or(Rect::ZERO, |a| a.rect);
-            for r in &rows {
-                let name = name_of(r, &stem);
-                if !out.claim(&name) {
-                    continue; // the same file from two identical rows
+        } else if let Some(ids) = &o.assets {
+            let assets =
+                ids.iter().map(|id| doc.asset(*id).ok_or_else(|| bad(C, format!("no asset {id} (see assets.list)")))).collect::<Result<Vec<_>>>()?;
+            if assets.is_empty() {
+                return Err(bad(C, "no assets to export"));
+            }
+            for (a, stem) in assets.iter().zip(unique_file_names(assets.iter().map(|a| (a.name.as_str(), "Asset".to_string())))) {
+                let mut art = None;
+                for r in rows {
+                    let name = name_of(r, &stem);
+                    if !out.claim(&name) {
+                        continue;
+                    }
+                    if art.is_none() {
+                        art = isolated(doc, &doc.paint_order(a.nodes.iter().copied()), &a.name);
+                    }
+                    let Some((d, bounds)) = &art else { return Err(bad(C, format!("asset `{}` has no art to export", a.name))) };
+                    let bytes = encode(d, r.format.id, &r.options_for(*bounds, Some(0))?)?;
+                    out.put(folder, o.zip, name, bytes)?;
                 }
-                let bytes = encode(&doc, r.format.id, &r.options_for(region, Some(b))?)?;
-                out.put(folder, o.zip, name, bytes)?;
+            }
+        } else {
+            let n = doc.artboards.len();
+            let boards = o.boards.resolve(n).map_err(|e| bad(C, e))?.unwrap_or_else(|| (0..n).collect());
+            if boards.is_empty() {
+                return Err(bad(C, "the document has no artboard"));
+            }
+            for (b, stem) in boards.iter().copied().zip(artboard_file_names(doc, &boards)) {
+                let region = doc.artboards.get(b).map_or(Rect::ZERO, |a| a.rect);
+                for r in rows {
+                    let name = name_of(r, &stem);
+                    if !out.claim(&name) {
+                        continue; // the same file from two identical rows
+                    }
+                    let bytes = encode(doc, r.format.id, &r.options_for(region, Some(b))?)?;
+                    out.put(folder, o.zip, name, bytes)?;
+                }
             }
         }
+        Ok(())
     }
-    let names: Vec<&str> = out.kept.iter().map(|(n, _)| n.as_str()).collect();
-    if o.zip {
-        let zip = super::zip::store(&out.kept).map_err(|e| bad(C, e))?;
-        let zip_name = format!("{prefix}{}.zip", safe_name(&super::file_stem(&doc.title)).unwrap_or_else(|| "Untitled".into()));
-        return match folder {
-            Some(dir) => {
-                let path = format!("{dir}/{zip_name}");
-                write_file(&path, &zip)?;
-                Ok(json!({ "path": path, "bytes": zip.len(), "files": names }))
-            }
-            None => Ok(json!({ "name": zip_name, "dataBase64": vectnor_format::base64_encode(&zip), "bytes": zip.len(), "files": names })),
-        };
-    }
-    Ok(match folder {
-        Some(_) => json!({ "files": out.written }),
-        None => {
-            json!({ "files": out.kept.iter().map(|(name, bytes)| json!({ "name": name, "dataBase64": vectnor_format::base64_encode(bytes) })).collect::<Vec<_>>() })
+
+    /// Encode and write the files (or return them).
+    fn write(&self) -> Result<Value> {
+        let (o, folder) = (&self.o, self.folder());
+        if let Some(dir) = folder {
+            create_dir(dir)?;
         }
-    })
+        let mut out = Output { overwrite: o.overwrite, ..Default::default() };
+        self.each_file(&mut out)?;
+        let names: Vec<&str> = out.kept.iter().map(|(n, _)| n.as_str()).collect();
+        if o.zip {
+            let zip = super::zip::store(&out.kept).map_err(|e| bad(C, e))?;
+            let zip_name = self.zip_name();
+            return match folder {
+                Some(dir) => {
+                    let path = format!("{dir}/{zip_name}");
+                    if o.overwrite {
+                        write_file(&path, &zip)?
+                    } else {
+                        write_new_file(&path, &zip)?
+                    }
+                    Ok(json!({ "path": path, "bytes": zip.len(), "files": names }))
+                }
+                None => Ok(json!({ "name": zip_name, "dataBase64": vectnor_format::base64_encode(&zip), "bytes": zip.len(), "files": names })),
+            };
+        }
+        Ok(match folder {
+            Some(_) => json!({ "files": out.written }),
+            None => {
+                json!({ "files": out.kept.iter().map(|(name, bytes)| json!({ "name": name, "dataBase64": vectnor_format::base64_encode(bytes) })).collect::<Vec<_>>() })
+            }
+        })
+    }
 }
 
-/// Keep the params of a successful export in the document (without `zip`, a delivery detail, and
-/// `assets`, a choice of art), so the dialog reopens on them.
+/// Keep the params of a successful export in the document (without `zip` and `overwrite`, delivery
+/// details, and `assets`, a choice of art), so the dialog reopens on them.
 fn remember(s: &mut Session, p: &Value) {
     let Some(o) = p.as_object() else { return };
     let mut settings = o.clone();
     settings.remove("zip");
+    settings.remove("overwrite");
     settings.remove("assets");
     // Only after a successful export, which had a document.
     let _ = store_settings(s, settings);
