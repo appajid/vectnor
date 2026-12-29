@@ -1,0 +1,154 @@
+{
+  "date": "2026-12-14",
+  "verified_at": "2026-12-14T06:32:09.153498+05:30",
+  "task": "M11.middle-click-tabs",
+  "baseline": "55d04b0a755479305cc2757953d0fc44d1e78be1",
+  "selected": [
+    {
+      "number": 6568,
+      "title": "Document tabs: a middle-click closes the tab, as the × does (#6506)",
+      "url": "https://github.com/storytold/vectorcraft/pull/6568",
+      "head_sha": "6c731e026a46725a1bfb19eac08bc95239e0ae18",
+      "base_sha": "a2e34903e95bb2841ce8a4ead5781f99cffacb7b",
+      "merge_commit_sha": "bebe0a402a473177b92bbf4dd0824e190e03c704",
+      "merged": true,
+      "head_repo_full_name": "Hassan1305/vectorcraft"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "pr": 6568,
+      "head": "6c731e026a46725a1bfb19eac08bc95239e0ae18",
+      "path": "crates/ui-egui/src/chrome/tabs.rs",
+      "blob_sha1": "506b149fee296dd74296212d54788d725ddf3eda",
+      "sha256": "b78cd3a692ef85e73a78843f9b5136c79cb1d78b8ac8194039f781e3e9b26424",
+      "url": "https://github.com/storytold/vectorcraft/blob/6c731e026a46725a1bfb19eac08bc95239e0ae18/crates/ui-egui/src/chrome/tabs.rs"
+    },
+    {
+      "pr": 6568,
+      "head": "6c731e026a46725a1bfb19eac08bc95239e0ae18",
+      "path": "crates/ui-egui/src/chrome/tests.rs",
+      "blob_sha1": "452fec1cc0d65478eb20f16103f784a9f01ce349",
+      "sha256": "d0ebc4d9671a47d7de8655e6cfa45342f4da4fb007a5952a6ebb5053be738e55",
+      "url": "https://github.com/storytold/vectorcraft/blob/6c731e026a46725a1bfb19eac08bc95239e0ae18/crates/ui-egui/src/chrome/tests.rs"
+    }
+  ],
+  "adaptation": [
+    "A tab body or close box accepts the existing egui Middle response and routes through the same unsaved::close request as the primary close box.",
+    "Required current-session foundation: closing a background document preserves the active document identity/index, view association and tool/interaction; closing the active document retains the existing finish-and-select-adjacent behavior.",
+    "Independent file.close workspace commands remain journaled while the active typing interaction continues; undo and full journal replay retain the typed source.",
+    "Current one-document-per-tab model retained; newer multi-view/doc_windows systems are absent. Vectnor convenience addition, not scored. No new native-format field, dependency, asset, font or interface translation."
+  ],
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5574,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_tests": 4
+    },
+    "baseline": "New actual-Middle regression first fails because no save prompt opens. With Middle input alone enabled, it fails because the existing session close switches to another document. Both are resolved by the current-model adaptation/prerequisite.",
+    "focused": "Actual egui Middle on body/close box, modified prompt/Cancel, exact source, identities and zoom, right-click control; engine close cases, ongoing Telugu prefix continuation with one Undo/Redo and exact journal replay; actual settled Cancel-button click invokes neither Save As nor discard.",
+    "native": {
+      "status": "passed",
+      "native_input": "explicit app-owned close/Cancel commands; committed generated Telugu artwork",
+      "native_os_middle_not_verified": true,
+      "native_unpresented_window_text_events_not_claimed": true,
+      "headless_middle_live_typing_and_actual_cancel_button_verified_separately": true,
+      "controlled_cancel_preserves_exact_source_and_png": true,
+      "background_close_preserves_active_document_title_view_tool_options_complete_layer_and_png": true,
+      "remaining_modified_document_source_and_zoom_preserved": true,
+      "closed_and_reloaded_native_layer_threads_and_png_exact": true,
+      "render_fallback_used_when_no_presented_frame": true,
+      "visual_review": {
+        "initial_three_document_window_and_modified_save_prompt_inspected": true,
+        "final_cpu_render_inspected": true,
+        "screen_frame_unavailable_qualified": true
+      },
+      "input_limitations": {
+        "raw_executable_not_resolved_by_bridge": true,
+        "native_app_inventory_had_no_matching_entry": true,
+        "temporary_bundle_getApp_stalled_and_expired_continuation": true,
+        "temporary_bundle_waiter_closed_own_process_after_visual_timeout": true,
+        "source_still_matches_successful_ci": true,
+        "native_os_middle_input_not_verified": true,
+        "fallback": "Actual egui Middle headless regression plus app-owned control-channel native close-box/state/typing/reopen checks; no additional bridge attempts."
+      },
+      "coordinate_cancel_attempt_not_counted_as_verified": {
+        "generated_modified_fixture_closed_by_unreliable_coordinate_attempt": true,
+        "no_user_document_involved": true,
+        "subsequent_explicit_cancel_api_and_headless_button_both_preserved_source": true
+      },
+      "native_binary_sha256": "ae734a7ce1ea56b3f0093b324ad6b5faba6b2899454627735a1f1fe46487d4dc",
+      "preferences_saved": false
+    },
+    "builds": {
+      "normal_native_app_cli": "passed",
+      "actual_web_wasm": "passed; existing missing_links.rs dead-code warning",
+      "bundle": {
+        "status": "refreshed locally",
+        "profile": "normal native development features, opt-level1, debug info disabled",
+        "binaries": [
+          {
+            "binary": "Vectnor",
+            "before": "48d9b0d6965830205dad5e6863f1a9345a4d6bb75fe178e3b453dbc0f9a3169d",
+            "after": "ae734a7ce1ea56b3f0093b324ad6b5faba6b2899454627735a1f1fe46487d4dc"
+          },
+          {
+            "binary": "vectnor-cli",
+            "before": "ea50137f20d0529806e5246ef7383864b733e2d724b8a2648565b1431a9efed2",
+            "after": "bd39636064de0b60a491d0ad01dabe7aee787f392d01e978c72ea63eda375cf8"
+          }
+        ]
+      }
+    },
+    "fresh_supplied_ai": {
+      "comparison": "Exact JSON equality, without canonicalization or ignored fields",
+      "equal_results": {
+        "document.inspect": true,
+        "document.node": true,
+        "text.thread.info": true,
+        "paraStyle.list": true
+      },
+      "open_results_and_warnings_unchanged": true,
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "artboard_pngs_byte_identical": true,
+      "source_unchanged": true,
+      "before_cli_sha256": "ea50137f20d0529806e5246ef7383864b733e2d724b8a2648565b1431a9efed2",
+      "after_cli_sha256": "bd39636064de0b60a491d0ad01dabe7aee787f392d01e978c72ea63eda375cf8",
+      "no_supplied_document_bytes_dumps_or_artwork_in_repository": true
+    },
+    "rust_source_sha256": {
+      "crates/ui-egui/src/chrome.rs": "dc36fedb073ab10a792309263f261b0364ef3bdc484bedf2058b051b8463f026",
+      "crates/engine/src/lib.rs": "2526393d667917b9eaba7e01daff5f4bed09e4a07c66b2f4be1053ebe6e676cb",
+      "crates/engine/src/tests_toolsettings.rs": "953391774f66c488edcedcf03d424bc572b2a386e81099ed2ee849e5259f8dbe",
+      "crates/ui-egui/src/dialogs/tests_modal.rs": "adb6f2be53f6547dbe1f28c64b675c878865257195b4edc8365edfc43327d881"
+    },
+    "owner_instruction_files": "pre-existing edits preserved/excluded",
+    "environment": "APFS test temporary files; external HFS build cache/normal-build temporaries. Existing coarse timestamp link-watch limit remains separately recorded."
+  },
+  "limits": [
+    "Native OS middle-button input was not verified: raw-binary discovery failed and the optional native bridge stalled/expired. Actual Middle events are verified in headless egui frames.",
+    "The native window stopped presenting frames; no further coordinate or keyboard-text claims are made. Explicit native close/Cancel/source/view/reopen commands and CPU renders pass. A coordinate Cancel attempt closed only a generated fixture and is not counted as successful; the actual Cancel button passes in settled headless frames.",
+    "Typing continuity, undo and journal replay are verified with actual engine Type events in the headless regression; native unpresented-window typing is not claimed.",
+    "No renderer, format or geometry algorithm change or performance claim. Broader window/view foundations remain pending."
+  ],
+  "catalog": {
+    "adapted": 26,
+    "pending": 236,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-14-middle-click-tabs (gitignored)",
+  "upload": "none"
+}

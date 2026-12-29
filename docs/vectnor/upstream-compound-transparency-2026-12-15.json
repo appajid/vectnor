@@ -1,0 +1,486 @@
+{
+  "date": "2026-12-15",
+  "verified_at": "2026-12-15T03:03:30.410164+05:30",
+  "task": "M6.compound-transparency",
+  "baseline": "c30cd54c1c4dd7676014ed1edea69e47db7f0d70",
+  "selected": [
+    {
+      "number": 10189,
+      "title": "Compound Paths: Make and Release keep the transparency and opacity mask",
+      "url": "https://github.com/storytold/vectorcraft/pull/10189",
+      "head_sha": "a8ebdcedfd640806d0c0c167e7f00254a7d6b0b8",
+      "base_sha": "782cf7b474c584fe4bcc16284837eff5b9115705",
+      "merge_commit_sha": "4ae9e3641d75657357529fda59f5ec1c344d89c4",
+      "merged": true,
+      "head_repo_full_name": "dotCooCoo/vectorcraft"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "path": "crates/engine/src/cmd/clipboard.rs",
+      "blob_sha1": "865339f699fd605afcec74a9c1c8c0c322c46b36",
+      "sha256": "028b3c7dc310a85d90f00f9473c78b71483f5a23ee7af34884080e797358440f",
+      "url": "https://github.com/storytold/vectorcraft/blob/a8ebdcedfd640806d0c0c167e7f00254a7d6b0b8/crates/engine/src/cmd/clipboard.rs"
+    },
+    {
+      "path": "crates/engine/src/cmd/object.rs",
+      "blob_sha1": "44072ac6fe31a458aadc68662f517959783420ed",
+      "sha256": "a208049283166e8ed444bdbd966f18d04cf5ad06011ab7d0666f51a629fb48fe",
+      "url": "https://github.com/storytold/vectorcraft/blob/a8ebdcedfd640806d0c0c167e7f00254a7d6b0b8/crates/engine/src/cmd/object.rs"
+    },
+    {
+      "path": "crates/engine/src/cmd/object/commands.rs",
+      "blob_sha1": "57861a1707979c12c87a8e8dc67bfffa16e86310",
+      "sha256": "3634350319f035c4b5ddeb9dd34da2f38c3368eda92e1039fd7e500d0ff46288",
+      "url": "https://github.com/storytold/vectorcraft/blob/a8ebdcedfd640806d0c0c167e7f00254a7d6b0b8/crates/engine/src/cmd/object/commands.rs"
+    },
+    {
+      "path": "crates/engine/src/cmd/object/compound.rs",
+      "blob_sha1": "1d522531cd74c7ab79e2aad409afede31050ebbc",
+      "sha256": "21c5a72a3ea69ac61050f7305f0b03e6973ddbc958b30d926cac859ce1140486",
+      "url": "https://github.com/storytold/vectorcraft/blob/a8ebdcedfd640806d0c0c167e7f00254a7d6b0b8/crates/engine/src/cmd/object/compound.rs"
+    },
+    {
+      "path": "crates/engine/src/tests/clipboard.rs",
+      "blob_sha1": "c9126f5f52a178d61e9e2e253c981a1720d793a4",
+      "sha256": "199a656972203e4d45fcf880ee119d7738312f15863ad972a63425b045a4e5c7",
+      "url": "https://github.com/storytold/vectorcraft/blob/a8ebdcedfd640806d0c0c167e7f00254a7d6b0b8/crates/engine/src/tests/clipboard.rs"
+    },
+    {
+      "path": "crates/engine/src/tests/compoundpaint.rs",
+      "blob_sha1": "ffcc542e8a9d9ee8a603986681d1450e415a5578",
+      "sha256": "4e1f1ea9fbef0ae2f238422d5f5b3a54edc8984c6acb456368551519e9afb3d5",
+      "url": "https://github.com/storytold/vectorcraft/blob/a8ebdcedfd640806d0c0c167e7f00254a7d6b0b8/crates/engine/src/tests/compoundpaint.rs"
+    },
+    {
+      "path": "crates/engine/src/tests/pixelalign.rs",
+      "blob_sha1": "35708b4727aff8008473185f862b85f3dc626e05",
+      "sha256": "eb7b01c04f16dbdedfbc3f28ffafaa33085df555def443333c25a42f6e7cb64a",
+      "url": "https://github.com/storytold/vectorcraft/blob/a8ebdcedfd640806d0c0c167e7f00254a7d6b0b8/crates/engine/src/tests/pixelalign.rs"
+    }
+  ],
+  "source_licence": {
+    "url": "https://github.com/storytold/vectorcraft/blob/a8ebdcedfd640806d0c0c167e7f00254a7d6b0b8/LICENSE-MIT",
+    "blob_sha1": "ac0ca44a4bfdf33240b8a5bcc76ae3b8df5ac388",
+    "sha256": "8b6025dc4b707e0fb08b9c2054096f1be3ae61529399aa2c348dec676562dc71",
+    "existing_project_mit_notice_matches_exactly": true
+  },
+  "adaptation": [
+    "Make gathers validated paths/compounds under groups in paint order. The effective backmost source supplies paint, five transparency fields and opacity mask; group opacity multiplies, other values follow fallback/OR rules.",
+    "The chosen path transfers its mask to the new compound. Release copies object transparency/mask, retains a member mask when the parent has none, and gives later mask copies fresh IDs.",
+    "Local prerequisite: Document::reid clones mask art recursively, including nested masks. Standalone clipboard layer IDs reserve every owned mask-art node.",
+    "Whole-member Copy/Cut uses unpromoted roots while retaining ancestor deduplication and matching deletion targets. Members inherit parent paint, fill rule, transparency/mask and parent-bounds-pinned gradients; stale graphic-style links are dropped.",
+    "Unsupported nonpath group contents are rejected without losing editable text. Release of non-compound selections is a no-op.",
+    "Older direct Node fields retained. No document field, dependency, font, asset, UI translation or layer dependency added."
+  ],
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5589,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_test_functions": 11,
+      "existing_cut_regression": "intentionally updated to whole-member copy/delete semantics with sibling/source/Undo preservation"
+    },
+    "baseline": "Nine new engine regressions and the new doc regression fail; the retained own-member-mask case passes as a control. Updated Cut integration test fails on old whole-compound promotion. No compile error counted as a regression.",
+    "focused_coverage": "Five transparency fields, group inheritance/overrides, mask transfer and independent nested IDs, unmasked-parent own-mask control, solid/fitted-gradient parent paint in member Copy, source preservation, exact Undo/Redo, refused mixed groups retaining text, no-op Release.",
+    "original_runtime_fixtures": {
+      "phase": "after",
+      "cli_sha256": "e0e4216c4573e301669cae8e02e08eaeac9a5b9c974a097c28fcd6f139510f21",
+      "comparison": "Original fixture semantic trees compare all fields except deliberately fresh Node.id values; PNGs byte-identical to explicit expected native documents; separate owned-ID uniqueness check. Supplied-AI comparison remains strict without canonicalization.",
+      "cases": [
+        {
+          "case": "make-path-unmasked",
+          "semantic_source_equal_except_fresh_node_ids": true,
+          "literal_expected_png_equal": true,
+          "owned_ids_unique": true,
+          "passed": true
+        },
+        {
+          "case": "make-path-mask",
+          "semantic_source_equal_except_fresh_node_ids": true,
+          "literal_expected_png_equal": true,
+          "owned_ids_unique": true,
+          "passed": true
+        },
+        {
+          "case": "make-group-mask",
+          "semantic_source_equal_except_fresh_node_ids": true,
+          "literal_expected_png_equal": true,
+          "owned_ids_unique": true,
+          "passed": true
+        },
+        {
+          "case": "release-flat-mask",
+          "semantic_source_equal_except_fresh_node_ids": true,
+          "literal_expected_png_equal": true,
+          "owned_ids_unique": true,
+          "passed": true
+        },
+        {
+          "case": "release-nested-mask",
+          "semantic_source_equal_except_fresh_node_ids": true,
+          "literal_expected_png_equal": true,
+          "owned_ids_unique": true,
+          "passed": true
+        },
+        {
+          "case": "release-own-mask",
+          "semantic_source_equal_except_fresh_node_ids": true,
+          "literal_expected_png_equal": true,
+          "owned_ids_unique": true,
+          "passed": true
+        },
+        {
+          "case": "copy-nested-mask",
+          "semantic_source_equal_except_fresh_node_ids": true,
+          "literal_expected_png_equal": true,
+          "owned_ids_unique": true,
+          "passed": true
+        },
+        {
+          "case": "cut-nested-mask",
+          "semantic_source_equal_except_fresh_node_ids": true,
+          "literal_expected_png_equal": true,
+          "owned_ids_unique": true,
+          "passed": true
+        }
+      ],
+      "passed": 8
+    },
+    "native": {
+      "status": "passed",
+      "native_binary_sha256": "5e8fff8b5b633bc89037ceb64cd293cba104457b83b009790f294277b805aac4",
+      "checks": [
+        {
+          "case": "make-path-unmasked",
+          "literal_expected_png_equal": true,
+          "semantic_expected_tree_equal_except_fresh_ids": true,
+          "owned_ids_unique": true,
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "not requested"
+          }
+        },
+        {
+          "case": "make-path-mask",
+          "literal_expected_png_equal": true,
+          "semantic_expected_tree_equal_except_fresh_ids": true,
+          "owned_ids_unique": true,
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "not requested"
+          }
+        },
+        {
+          "case": "make-group-mask",
+          "literal_expected_png_equal": true,
+          "semantic_expected_tree_equal_except_fresh_ids": true,
+          "owned_ids_unique": true,
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-compound-transparency-2026-12-15/native-make-group-mask-screen.png"
+          }
+        },
+        {
+          "case": "release-flat-mask",
+          "literal_expected_png_equal": true,
+          "semantic_expected_tree_equal_except_fresh_ids": true,
+          "owned_ids_unique": true,
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "not requested"
+          }
+        },
+        {
+          "case": "release-nested-mask",
+          "literal_expected_png_equal": true,
+          "semantic_expected_tree_equal_except_fresh_ids": true,
+          "owned_ids_unique": true,
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-compound-transparency-2026-12-15/native-release-nested-mask-screen.png"
+          }
+        },
+        {
+          "case": "release-own-mask",
+          "literal_expected_png_equal": true,
+          "semantic_expected_tree_equal_except_fresh_ids": true,
+          "owned_ids_unique": true,
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "not requested"
+          }
+        },
+        {
+          "case": "copy-nested-mask",
+          "literal_expected_png_equal": true,
+          "semantic_expected_tree_equal_except_fresh_ids": true,
+          "owned_ids_unique": true,
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-compound-transparency-2026-12-15/native-copy-nested-mask-screen.png"
+          }
+        },
+        {
+          "case": "cut-nested-mask",
+          "literal_expected_png_equal": true,
+          "semantic_expected_tree_equal_except_fresh_ids": true,
+          "owned_ids_unique": true,
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-compound-transparency-2026-12-15/native-cut-nested-mask-screen.png"
+          }
+        }
+      ],
+      "preferences_saved": false,
+      "input_qualification": "Explicit native commands on generated fixtures; no OS pointer or keyboard input claimed.",
+      "visual_inspection": {
+        "status": "passed",
+        "inspected": "Four real app screenshots and CPU source/expected images",
+        "observed": "Make shows one compound at 40% inherited opacity, Release shows two 50% objects, Copy and Cut select one 30% Path with expected clipped coverage. CPU source/expected images checked separately.",
+        "input": "Explicit commands only; no OS input claim"
+      }
+    },
+    "fresh_supplied_ai": {
+      "comparison": "Exact JSON equality, without canonicalization or ignored fields",
+      "baseline_refresh": {
+        "reason": "The unchanged frozen pre-change CLI now produces different text/font data and pixels from its earlier capture. Cause not assigned; current old/new outputs match exactly.",
+        "frozen_before_cli_sha256": "fb402d5bae5adbf89826d10d3b4f647c921b48c40f2e36f51734c441ea5dae5f",
+        "initial_vs_fresh_old": {
+          "document.inspect": false,
+          "document.node": false,
+          "text.thread.info": true,
+          "paraStyle.list": true
+        },
+        "initial_and_fresh_captures_preserved_privately": true,
+        "initial_vs_fresh_old_artboards_equal": [
+          false,
+          false
+        ]
+      },
+      "equal_results": {
+        "document.inspect": true,
+        "document.node": true,
+        "text.thread.info": true,
+        "paraStyle.list": true
+      },
+      "open_warnings_unchanged": true,
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "both_artboard_pngs_byte_identical": true,
+      "source_unchanged": true,
+      "before_cli_sha256": "fb402d5bae5adbf89826d10d3b4f647c921b48c40f2e36f51734c441ea5dae5f",
+      "after_cli_sha256": "e0e4216c4573e301669cae8e02e08eaeac9a5b9c974a097c28fcd6f139510f21",
+      "no_supplied_bytes_dumps_or_artwork_in_repository": true
+    },
+    "performance": {
+      "before": {
+        "rows": [
+          {
+            "metric": "render: fit page, 2880×1800",
+            "measured_ms": 79.75,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: background refresh after a pan",
+            "measured_ms": 79.12,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: 400% zoom, 2880×1800",
+            "measured_ms": 22.92,
+            "budget_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "hit test (per click)",
+            "measured_ms": 1.1,
+            "budget_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "metric": "save .vcnr",
+            "measured_ms": 113.98,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "open .vcnr",
+            "measured_ms": 312.09,
+            "budget_ms": 300.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "export SVG",
+            "measured_ms": 291.66,
+            "budget_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "metric": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 59.22,
+            "budget_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "metric": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.89,
+            "budget_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "metric": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.46,
+            "budget_ms": 8.0,
+            "status": "ok"
+          }
+        ],
+        "passed_budgets": 8,
+        "reported_environment": "Vectnor performance budgets — 50000 paths, 12 cores, load average ?",
+        "busy_warning": false,
+        "timing_claim": "Own builds/apps completed before measurement; general host load not controlled, no speed claim"
+      },
+      "after": {
+        "rows": [
+          {
+            "metric": "render: fit page, 2880×1800",
+            "measured_ms": 93.99,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: background refresh after a pan",
+            "measured_ms": 88.72,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: 400% zoom, 2880×1800",
+            "measured_ms": 24.07,
+            "budget_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "hit test (per click)",
+            "measured_ms": 1.15,
+            "budget_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "metric": "save .vcnr",
+            "measured_ms": 116.62,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "open .vcnr",
+            "measured_ms": 309.13,
+            "budget_ms": 300.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "export SVG",
+            "measured_ms": 306.11,
+            "budget_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "metric": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 60.77,
+            "budget_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "metric": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 3.19,
+            "budget_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "metric": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.61,
+            "budget_ms": 8.0,
+            "status": "ok"
+          }
+        ],
+        "passed_budgets": 8,
+        "reported_environment": "Vectnor performance budgets — 50000 paths, 12 cores, load average 15.1",
+        "busy_warning": true,
+        "timing_claim": "Own builds/apps completed before measurement; general host load not controlled, no speed claim"
+      },
+      "claim": "No speed improvement claimed; both observations report host load, with any busy-machine warning retained. Existing general performance budget misses remain tracked."
+    },
+    "builds": {
+      "normal_native_app_cli": "passed",
+      "actual_web_wasm": "passed",
+      "local_bundle": [
+        {
+          "name": "Vectnor",
+          "before": "d31aa2a8b4ffd426b350c49c15d6d62b50b281502f647402fbdc28aed9eb0ad3",
+          "after": "5e8fff8b5b633bc89037ceb64cd293cba104457b83b009790f294277b805aac4"
+        },
+        {
+          "name": "vectnor-cli",
+          "before": "fb402d5bae5adbf89826d10d3b4f647c921b48c40f2e36f51734c441ea5dae5f",
+          "after": "e0e4216c4573e301669cae8e02e08eaeac9a5b9c974a097c28fcd6f139510f21"
+        }
+      ]
+    },
+    "rust_source_sha256": {
+      "crates/doc/src/lib.rs": "e15e4045e5e7912da44be4fd0592ab03ced543a7f6a49958941e4939aba62c87",
+      "crates/engine/src/cmd/object.rs": "a7a07ed768e4a51601f004409064bee71710fe729f781f44375684439cae3101",
+      "crates/engine/src/cmd/clipboard.rs": "fb44cdecda50ddb13480f2f2b9b9937b2290a87e5cd0d881c360ffe56100aa69",
+      "crates/engine/src/cmd/edit.rs": "56f73bdf04269ce02a9c00212ca4a6fc9e1a34c51541ded39fa7b6ff89801bf2",
+      "crates/engine/src/tests_pathops.rs": "c75c0e2ec213d2a0a919b980eae9da70edff64a5f3f7b7e878e11ff2328d3992",
+      "crates/engine/src/tests_compoundtransparency.rs": "112ef6510e96bb71b748a0dfc9dc0aa83f99fb6f2a03d0991be71db718382df7",
+      "crates/engine/tests/clear_commands.rs": "459e18ba6ce1f6fc4cdfe631f0ad38c7c2259bb79e3e3f544f7c97f2b0c4aecb"
+    },
+    "environment": {
+      "reusable_rust_cache": "/Volumes/Seagate/Vectnor-Development-Cache/2026-12-14-single-path-unite/target",
+      "ci_temp_apfs_guest": "/private/tmp/vectnor-ci-apfs-2026-12-15",
+      "source": "owned APFS disk image on the existing external development volume; prior four-write subsecond timestamp probe and current full CI pass",
+      "normal_build_temp": "external HFS"
+    },
+    "owner_instruction_files": "pre-existing edits preserved and excluded"
+  },
+  "limits": [
+    "Whole-member clipboard behavior is adapted. Partial-anchor/segment fragment selection retains the current model; no newer segment-selection subsystem introduced.",
+    "Existing contour winding and true-Compound-only Release are retained; newer upstream multi-subpath Release and winding foundations are not claimed by this transparency adaptation.",
+    "A member retains its own nondefault blend/knockout/mask over inherited group defaults, matching the selected source; multiple masks are not multiplied into a new mask model.",
+    "Native input verification uses explicit commands on generated documents, not OS pointer or keyboard claims. Original fixture semantic comparison excludes fresh Node.id values and separately verifies uniqueness; supplied-AI equality remains fully strict.",
+    "The unchanged frozen old importer changed text/font output and pixels between the initial and fresh captures; cause unassigned. Sequential fresh old/new comparison is exact, but temporal importer/font determinism remains unproven.",
+    "Scores and hour estimates unchanged; existing general performance budget and HFS same-second link-watch limitations remain open."
+  ],
+  "catalog": {
+    "adapted": 29,
+    "pending": 233,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-15-compound-transparency (gitignored)",
+  "upload": "none"
+}

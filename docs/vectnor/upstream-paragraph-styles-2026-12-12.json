@@ -1,0 +1,178 @@
+{
+  "date": "2026-12-12",
+  "task": "M0.ai-paragraph-style-scale",
+  "baseline": "3939f88a3dcdadcfaf9a7fe96e10bd7b35391855",
+  "upstream": "https://github.com/storytold/vectorcraft",
+  "selected": [
+    {
+      "number": 10327,
+      "title": "Keep named paragraph styles from Illustrator editing data", "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "yoriswind",
+      "url": "https://github.com/storytold/vectorcraft/pull/10327",
+      "head": "51b26568fe55f88880d077afd716b8d7b3cc4521",
+      "merged_at": "2026-12-06T07:10:27Z",
+      "local_scope": "Named paragraph sheets become a bounded document catalog with flattened inherited attributes, stable Normal identity and explicit paragraph associations. Local overrides remain on the text. Invalid/duplicate/oversized names and unsafe catalog tabs remain unbound. The model and engine share the supported paragraph-definition representation."
+    },
+    {
+      "number": 11082,
+      "title": ".ai import: paragraph styles are defined at the own scale of the type that links them", "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "url": "https://github.com/storytold/vectorcraft/pull/11082",
+      "head": "8c73de5b9206b15193e92cbcee95025b2d20cfd9",
+      "merged_at": "2026-12-06T21:03:36Z",
+      "local_scope": "Catalog definitions use the own scale of retained linked native text. Each object votes once per style; majority wins, ties prefer the scale nearest 1 then the smaller value. Discarded/page-replaced objects and empty linked frames do not vote. Supported point matrices and positive uniform area/path scale+translation share node/catalog scaling; style lengths and tabs include document art scale exactly once."
+    }
+  ],
+  "verified_postimages": [
+    {
+      "pr": 10327,
+      "path": "crates/doc/src/text/para_style.rs",
+      "blob": "c332d2870899f61c718ab42e56c97a70323a16c1",
+      "sha256": "0bc1e199ea9215b62518d39c256bf6bf4bc6213906a63065b48bde99286ad97b"
+    },
+    {
+      "pr": 10327,
+      "path": "crates/engine/src/cmd/textstyles.rs",
+      "blob": "3cd5ffd068d9dcf7ab83dc52251c05c0b3056060",
+      "sha256": "60df005cd45bdb6f34c568536e2c0f14cf0df2f287b284cdce5219454efc60e1"
+    },
+    {
+      "pr": 10327,
+      "path": "crates/eps/src/import/ate.rs",
+      "blob": "5fd77da9e203d8b1e2f5696f01a62ed96be1fd71",
+      "sha256": "4e3355eb6df1475be763aff44cc565cd5514e80b4dd8448526ec501aa69eef07"
+    },
+    {
+      "pr": 10327,
+      "path": "crates/eps/src/import/native/build.rs",
+      "blob": "c4e6dca75d75bf4b178ed32041d7414487baf1f4",
+      "sha256": "3d874e617c0474decb360bcc3ce6f0ddf333baec109b14c5a1b41b89c0b9f03e"
+    },
+    {
+      "pr": 10327,
+      "path": "crates/eps/src/import/tests_native.rs",
+      "blob": "79c6115e67f42cd74c62f07383c46b1c4c4c2811",
+      "sha256": "614415d6f110eee52a1fb3a3b317ed35b36c5180f5689bfeb8124de8123371d5"
+    },
+    {
+      "pr": 11082,
+      "path": "crates/eps/src/import/ai.rs",
+      "blob": "4a4c44d874b0d35df6e89ebdb3af3a3ebd623575",
+      "sha256": "fc0682edf434a8b131363433b052f903199f482f88b24b4cf562e46e3dbd9881"
+    },
+    {
+      "pr": 11082,
+      "path": "crates/eps/src/import/ai/envelope.rs",
+      "blob": "2238b74b99be1d1097cba25d26daf2d85add83c3",
+      "sha256": "ef3d7fae3663d54d46622a03482802537c2c9a0dd7de3bbbe3d63f606348bcd0"
+    },
+    {
+      "pr": 11082,
+      "path": "crates/eps/src/import/ate.rs",
+      "blob": "e366657d4ecb467f61e9df218aa83a77650673e3",
+      "sha256": "59e11073efb2a0455305b2a36a1ea9071746a8f010ba3a65e662beee88bdb6bf"
+    },
+    {
+      "pr": 11082,
+      "path": "crates/eps/src/import/native/build.rs",
+      "blob": "a216281e994043f5a00adf773991cab02aa197de",
+      "sha256": "f53ea2cc33ad8d6f4efccd40e241deb8a61e118176dcfa6b19d6d4083227cdd5"
+    },
+    {
+      "pr": 11082,
+      "path": "crates/eps/src/import/tests_native.rs",
+      "blob": "ed9495a62a8637e8a9db662d8fb8e677fac9a8d4",
+      "sha256": "06a7012b506d6372fecdcd6f2fe2b7695f7b5d7aa82281290b194133daac9ef9"
+    }
+  ],
+  "compatibility_limits": [
+    "The local paragraph model supports alignment, indents, paragraph spacing, hyphenation toggle, composer, tabs, direction and its existing CJK fields. Newer upstream paragraph-option models are not introduced.",
+    "Based-on inheritance is flattened into reusable definitions; no live parent-style graph is added. Mixed source scales preserve each object's effective formatting, with a single catalog scale selected deterministically.",
+    "The newer live-envelope retyped-ID pipeline is absent; its source changes were inspected but not copied.",
+    "Rotation/shear/nonuniform or mirrored area/path matrices retain fallback behavior. Positive uniform scale+translation is now represented. Existing point-affine handling is preserved.",
+    "The current source-space reader supplies document scale 1 (a y flip); shared art-scale math is regression tested at scale 2. The newer Large Canvas reader is not introduced."
+  ],
+  "bounds": {
+    "names_per_sheet_bytes": 256,
+    "sheets": 4096,
+    "inheritance_depth": 17,
+    "catalog_tab_stops": 65536,
+    "style_name_bytes_per_story_representation": 1048576,
+    "scale_votes": 4000000,
+    "on_limit": "retain effective paragraph formatting, omit unsafe links; report exhausted story-name/scale-link budgets"
+  },
+  "requirements_preserved": [
+    "English-only UI; Unicode document style names and Indic text retained",
+    "Original AI frame paths, first baselines and linked stories; no auto-growing frames",
+    "Native .vcnr identity; Appaji Ambarisha developer; Contributors/Models",
+    "No original user documents, font assets or new external dependencies committed",
+    "No GitHub upload; owner AGENTS.md/CLAUDE.md changes preserved"
+  ],
+  "validation": {
+    "status": "passed: all eight CI gates, actual native app/CLI, actual web frontend and native style workflows",
+    "ci_gates": [
+      "fmt",
+      "clippy",
+      "test",
+      "assets",
+      "brands",
+      "cleanroom",
+      "layers",
+      "wasm"
+    ],
+    "workspace_tests": {
+      "passed": 5409,
+      "failed": 0,
+      "ignored": 4,
+      "new_regressions": 10
+    },
+    "source_postimages": 10,
+    "native": {
+      "status": "passed",
+      "paragraph_style": "Heading",
+      "source_scale": 2,
+      "defined_indent": 16,
+      "defined_spacing": 6,
+      "defined_tab": 20,
+      "local_override": 38,
+      "redefined_indent": 24,
+      "apply_clear_overrides": "passed with exact unoverridden node preservation",
+      "redefine_preserves_local_override": true,
+      "native_menu_undo_redo": true,
+      "native_catalog_and_node_roundtrip": "exact",
+      "render_roundtrip": "exact SHA-256"
+    },
+    "native_panel": "Paragraph Styles panel inspected with imported Heading selected",
+    "native_build": "cargo build --offline -p vectnor -p vectnor-cli",
+    "actual_web_build": {
+      "command": "cargo check --offline -p vectnor-web --target wasm32-unknown-unknown",
+      "result": "passed",
+      "existing_warning": "unused ask_update_changed in untouched missing_links.rs on wasm"
+    },
+    "owned_ai_comparison": {
+      "status": "passed",
+      "node_geometry_and_effective_formatting_unchanged": true,
+      "linked_pairs_unchanged": true,
+      "both_artboards_pixel_identical": true,
+      "warnings_unchanged": true,
+      "catalog_before": 1,
+      "catalog_after": 1,
+      "source_sha256": "3e01d6b49c2e42291bc979d0e0812534ff6465c839584942745a7791f96b44e4"
+    },
+    "bundle_sha256": {
+      "vectnor": "8325a9017093edb52e2a948a26f898c25b582aa482472c8c63c886d5a9d03495",
+      "vectnor-cli": "35b8903374566c544cd95d8cbfe65666e44e08404ca0e6d4d2e610d3aff6af60",
+      "NOTICE": "20c1f7e72600d964118c264d07fafb3d29e11713cb1c0a4f583bc4865ed822be"
+    },
+    "performance": {
+      "initial_budgets_passed_before": 8,
+      "initial_budgets_passed_after": 6,
+      "followup_budgets_passed_before": 9,
+      "followup_budgets_passed_after": 9,
+      "total": 10,
+      "remaining": "400% zoom render budget remains exceeded in both builds",
+      "note": "Initial updated timing overlapped native/web verification. Follow-up sequential runs after verification completed agree at 9/10; no causal speed claim."
+    },
+    "existing_limitations": "The supplied announcement retains its missing-font substitution and two overflowing frames; warnings and both artboards match the prior local build. The supplied file has no additional named paragraph sheet, so named-style/scale behavior is verified with synthetic data and native/command workflows."
+  }
+}

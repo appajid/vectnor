@@ -8,10 +8,11 @@
 //! with its own placement) make one type-on-a-path object, its path through the glyphs' baseline.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use kurbo::{Affine, BezPath, Point, Rect, Vec2};
 use vectnor_color::Paint;
-use vectnor_doc::{CharStyle, ParaDirection, TextKind, TextObject, TextRun};
+use vectnor_doc::{CharStyle, FileFont, FileFonts, Node, NodeId, NodeKind, ParaDirection, TextKind, TextObject, TextRun};
 use vectnor_text::TextLayout;
 
 /// One glyph's placement: its baseline origin, advance direction, size and horizontal scale.
@@ -136,6 +137,9 @@ pub(crate) struct TextLine {
     /// The spaces read from gaps between glyphs: their byte offset in the text, and the gap from
     /// the end of the glyph before to the start of the next (points).
     gaps: Vec<(usize, f64)>,
+    slots: Vec<Option<Slot>>,
+    pub file_font: bool,
+    pub file_conflict: bool,
 }
 
 /// What a finished line of type tells beyond its text object (see [`crate::import_lines`]).
@@ -148,6 +152,27 @@ pub(crate) struct LineFacts {
     /// Horizontal point type: how long the file set it, from its first glyph's origin to the end
     /// of its last glyph that isn't a space (points, along the baseline).
     pub length: f64,
+    pub respace: Option<Box<Spacing>>,
+    /// Uniform spacing used to recognize a paragraph before precise glyph corrections.
+    pub paragraph_runs: Option<Vec<TextRun>>,
+    pub fallback: Vec<Arc<Node>>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Slot {
+    glyph: usize,
+    advance: Option<f64>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Spacing {
+    runs: Vec<TextRun>,
+    slots: Vec<Option<Slot>>,
+    along: Option<Vec<f64>>,
+    slant: f64,
+    size: f64,
+    length: f64,
+    gaps: Vec<(usize, f64)>,
 }
 
 /// The most a glyph on a curve turns from the one before it (about 20°).
@@ -168,6 +193,9 @@ impl TextLine {
             column: false,
             ink: vec![],
             gaps: vec![],
+            slots: vec![],
+            file_font: false,
+            file_conflict: false,
         }
     }
 
@@ -244,6 +272,7 @@ impl TextLine {
             // A gap wider than a fifth of an em reads as a space.
             if gap > size * 0.2 && !run.ends_with(' ') && !text.starts_with(' ') {
                 run.push(' ');
+                self.slots.push(None);
                 if on_line {
                     self.gaps.push((bytes, gap));
                 }
@@ -262,8 +291,18 @@ impl TextLine {
         }
         self.last = at.origin;
         self.last_dir = at.dir;
+        let count = text.chars().count();
+        self.slots.extend(
+            text.chars().enumerate().map(|(i, _)| (i == 0).then_some(Slot { glyph: self.baseline.len(), advance: (count == 1).then_some(advance) })),
+        );
         self.baseline.push(at.origin);
         true
+    }
+
+    /// Horizontal type gathered from glyph mappings. The native AI text-document route is
+    /// separate and retains its authored reading order and frames.
+    pub fn mapped(&self) -> bool {
+        self.upright.is_none() && !self.column
     }
 
     /// Has the baseline turned (more than about 3° from the first glyph to the last)?
@@ -329,6 +368,66 @@ impl TextLine {
         // The glyphs' tops lean along the baseline (+x), up being -y in the type's own space.
         t.xf = Affine::translate(self.at.origin.to_vec2()) * Affine::rotate(angle) * Affine::skew(-self.at.slant, 0.0);
         let db = vectnor_text::FontDb::global();
+        let source_spacing = {
+            let along = match &path {
+                Some(bp) => std::iter::once(0.0)
+                    .chain(bp.segments().scan(0.0, |d, seg| {
+                        *d += kurbo::ParamCurveArclen::arclen(&seg, 1e-3);
+                        Some(*d)
+                    }))
+                    .take(self.baseline.len())
+                    .collect(),
+                None => self.baseline.iter().map(|p| (*p - self.at.origin).dot(self.at.dir)).collect(),
+            };
+            let length = path.as_ref().map_or_else(
+                || {
+                    (if self.upright.is_some() { self.next } else { self.visible } - self.at.origin).dot(if self.upright.is_some() {
+                        -self.at.up()
+                    } else {
+                        self.at.dir
+                    })
+                },
+                |p| p.segments().take(self.baseline.len()).map(|seg| kurbo::ParamCurveArclen::arclen(&seg, 1e-3)).sum(),
+            );
+            self.slots.truncate(t.runs.iter().map(|r| r.text.chars().count()).sum());
+            Spacing {
+                runs: t.runs.clone(),
+                slots: self.slots,
+                along: (self.upright.is_none() && t.para.direction.is_none()).then_some(along),
+                slant: if path.is_some() { 0.0 } else { self.at.slant },
+                size: self.at.size,
+                length,
+                gaps: self.gaps.clone(),
+            }
+        };
+        if path.is_none() && self.upright.is_none() {
+            facts.length = source_spacing.length;
+        }
+        if self.file_font {
+            facts.respace = Some(Box::new(source_spacing.clone()));
+        }
+        // This prerequisite also corrects installed-font imports: source pair placements are
+        // authoritative. An unavailable substitute is rejected by the per-glyph width check.
+        let precise = if !self.file_font {
+            source_spacing
+                .along
+                .as_ref()
+                .and_then(|along| place_each(&t, &source_spacing.slots, along, source_spacing.slant, source_spacing.size))
+                .map(|(runs, _)| runs)
+        } else {
+            None
+        };
+        if path.is_some()
+            && let Some(runs) = &precise
+        {
+            t.runs = runs.clone();
+            if let Some(path) = &path {
+                t.kind = TextKind::OnPath { path: vectnor_geom::PathData::from_bezpath(path), start: 0.0, end: None };
+                t.xf = Affine::IDENTITY;
+            }
+            t.cached_bounds = Some(vectnor_text::layout(db, &t).bounds);
+            return Some((t, self.opacity, facts));
+        }
         if let Some(path) = path {
             t.kind = TextKind::OnPath { path: vectnor_geom::PathData::from_bezpath(&path), start: 0.0, end: None };
             t.xf = Affine::IDENTITY;
@@ -368,9 +467,347 @@ impl TextLine {
             // Tracked: laid out again for its bounds.
             bounds = vectnor_text::layout(db, &t).bounds;
         }
+        if let Some(runs) = precise {
+            facts.paragraph_runs = Some(std::mem::replace(&mut t.runs, runs));
+            bounds = vectnor_text::layout(db, &t).bounds;
+        }
         t.cached_bounds = Some(bounds);
         Some((t, self.opacity, facts))
     }
+}
+
+fn pens(laid: &TextLayout, chars: &[usize]) -> Vec<Option<(f64, f64)>> {
+    let mut at = vec![None; chars.len()];
+    let mut pen = 0.0;
+    for g in &laid.glyphs {
+        if let Some(slot) = chars.binary_search(&g.byte).ok().and_then(|i| at.get_mut(i)) {
+            slot.get_or_insert((pen, g.advance));
+        }
+        pen += g.advance;
+    }
+    at
+}
+
+/// `t`'s runs with kerning `kern` and each character's tracking from `own` (points, one per
+/// character, in thousandths of each run's em as its Horizontal Scale draws it), characters alike
+/// kept in one run.
+fn restyled(t: &TextObject, kern: Option<f64>, own: &[f64]) -> Vec<TextRun> {
+    let mut out: Vec<TextRun> = Vec::with_capacity(t.runs.len());
+    // The run of `t` the last character came from.
+    let mut from = None;
+    let mut k = 0;
+    for (i, r) in t.runs.iter().enumerate() {
+        // A PDF scales its character spacing by its horizontal scaling (ISO 32000-1 §9.4.4), as
+        // layout scales tracking ([`vectnor_text::spacing_scale`]).
+        let em = (r.style.size * 1.0).max(1e-3);
+        for c in r.text.chars() {
+            let tracking = own.get(k).map_or(0.0, |e| (e / em * 1000.0).clamp(-1000.0, 10000.0));
+            k += 1;
+            // Hundredths of a thousandth of an em: no drift along a line, no noise in the panels.
+            let tracking = (tracking * 100.0).round() / 100.0;
+            match out.last_mut() {
+                Some(last) if from == Some(i) && last.style.tracking == tracking => last.text.push(c),
+                last => {
+                    let style = CharStyle { tracking, kerning: kern, ..r.style.clone() };
+                    match last {
+                        Some(last) if last.style == style && last.inline == r.inline => last.text.push(c),
+                        _ => out.push(TextRun { text: c.to_string(), style, inline: r.inline.clone() }),
+                    }
+                }
+            }
+            from = Some(i);
+        }
+    }
+    out
+}
+
+/// The runs of `t` that put its glyphs where the file did (#722), and their layout: with the
+/// font's kerning or none, whichever the file's spacing follows, and tracking that is the same
+/// after every character when the file spaced them evenly, else each character's own (word
+/// spacing, `TJ` adjustments, character tightening, spaces read from gaps), measured from the
+/// file's widths (not the font's advances, which may be a hair off them) and kept on course where
+/// the differences add up ([`on_course`]).
+///
+/// The file put the glyph of each character with a [`Slot`] `along` the line (points from its
+/// origin, or along its path), where a character shifted off the baseline by its baseline shift
+/// draws that shift times `slant` further along (the type's skew leans it so, as the file's text
+/// rise did). `None` when the font laid out isn't the file's (its advances differ from the file's):
+/// spacing measured against a stand-in's widths would keep the stand-in's differences once the
+/// font is installed; or when the glyphs can't be placed so (the layout joins characters the file
+/// drew apart).
+fn place_each(t: &TextObject, slots: &[Option<Slot>], along: &[f64], slant: f64, size: f64) -> Option<(Vec<TextRun>, TextLayout)> {
+    let chars: Vec<usize> = t
+        .runs
+        .iter()
+        .scan(0, |off, r| {
+            let base = *off;
+            *off += r.text.len();
+            Some(r.text.char_indices().map(move |(i, _)| base + i).collect::<Vec<_>>())
+        })
+        .flatten()
+        .collect();
+    if chars.len() < 2 || chars.len() != slots.len() || t.runs.iter().any(|r| r.inline.is_some()) {
+        return None;
+    }
+    // Each character's baseline shift, which the type's slant draws `slant` times as far along.
+    let shifts: Vec<f64> = t.runs.iter().flat_map(|r| r.text.chars().map(move |_| r.style.baseline_shift)).collect();
+    // Each character's target: where the file put it, if it put it anywhere.
+    let target: Vec<Option<(f64, Option<f64>)>> =
+        slots.iter().zip(&shifts).map(|(s, shift)| s.and_then(|s| Some((*along.get(s.glyph)? - slant * shift, s.advance)))).collect();
+    if target.first().is_none_or(Option::is_none) || target.iter().flatten().any(|(d, _)| !d.is_finite()) {
+        return None;
+    }
+    let db = vectnor_text::FontDb::global();
+    // The spacing each character takes after it, laid out with `pens`: whatever puts the next one
+    // the file placed where it did. Characters between two the file placed (a space read from a
+    // gap, the rest of a ligature) take the line's spacing, the last of them the rest.
+    let spacing = |pens: &[Option<(f64, f64)>]| -> Option<Vec<f64>> {
+        // How far each character the file placed is from where the layout puts it.
+        let placed: Vec<(usize, f64)> =
+            target.iter().zip(pens).enumerate().filter_map(|(i, (t, p))| Some((i, t.as_ref()?.0 - p.as_ref()?.0))).collect();
+        let steps: Vec<f64> = placed.windows(2).filter(|w| w[1].0 == w[0].0 + 1).map(|w| w[1].1 - w[0].1).collect();
+        let line = median(steps).unwrap_or(0.0);
+        let mut own = vec![line; chars.len()];
+        for w in placed.windows(2) {
+            let ((a, da), (b, db)) = (w[0], w[1]);
+            *own.get_mut(b.checked_sub(1)?)? = db - da - line * (b - a - 1) as f64;
+        }
+        // After the last character the file placed, spacing changes nothing: the line's.
+        let last = placed.last()?.0;
+        let tail = if last > 0 { own.get(last - 1).copied().unwrap_or(line) } else { line };
+        for e in own.get_mut(last..).into_iter().flatten() {
+            *e = tail;
+        }
+        Some(own)
+    };
+    // Evenly spaced: one tracking value for the line. (A file rounds its widths to thousandths of
+    // an em: a hair either way is even.)
+    let even = |own: &[f64]| {
+        let line = median(own.to_vec())?;
+        own.iter().all(|e| (e - line).abs() <= size * 0.002).then(|| vec![line; own.len()])
+    };
+    let changes = |own: &[f64]| own.windows(2).filter(|w| (w[1] - w[0]).abs() > size * 1e-4).count();
+    // The type as it is: untracked, with the font's kerning.
+    let auto = vectnor_text::layout(db, t);
+    // Each glyph's own advance (the font's, unkerned) tells whether the layout's font is the
+    // file's, whether the font kerned any of the line's pairs, and where the glyphs go unkerned
+    // (the same glyphs, each on its own advance: no layout needed to tell).
+    let mut faces: Vec<std::sync::Arc<vectnor_text::FontFace>> = vec![];
+    let mut unkerned_pens = vec![None; chars.len()];
+    let mut pen = 0.0;
+    let mut kerned_any = false;
+    for g in &auto.glyphs {
+        let face = match faces.iter().find(|f| f.id() == g.font_id) {
+            Some(f) => f.clone(),
+            None => {
+                let f = db.face_by_id(g.font_id)?;
+                faces.push(f.clone());
+                f
+            }
+        };
+        let style = &t.runs.get(g.run)?.style;
+        let own = face.advance(g.gid) * style.size / face.units_per_em().max(1e-9) * style.h_scale / 100.0;
+        kerned_any |= (own - g.advance).abs() > size * 1e-6;
+        if let Some(slot) = chars.binary_search(&g.byte).ok().and_then(|i| unkerned_pens.get_mut(i)) {
+            slot.get_or_insert((pen, own));
+        }
+        pen += own;
+    }
+    let same_font = unkerned_pens.iter().zip(&target).all(|(n, t)| match t {
+        Some((_, Some(adv))) => n.is_some_and(|(_, a): (f64, f64)| (a - adv).abs() <= size * 0.01),
+        _ => true,
+    });
+    if !same_font {
+        return None;
+    }
+    // Where the glyphs go on the file's own widths: each character's pen moved by how much wider
+    // the file says the characters before it are than the font's advances (a file gives widths to
+    // the thousandth of an em, so a font of 2048 units an em is a hair off), where the file gives
+    // a character's width and the layout sets it as a glyph of its own. Spacing measured from them
+    // is the file's (its `Tc`, `Tw`, `TJ`): measured from the installed font's advances, each
+    // character would also take its own hair of tracking (a run each), and keep it once a font
+    // rounded otherwise is installed.
+    let end = pen;
+    let mut wider = 0.0;
+    let mut drift = Vec::with_capacity(chars.len());
+    for (i, t) in target.iter().enumerate() {
+        drift.push(wider);
+        let (Some(Some((start, _))), Some((_, Some(width)))) = (unkerned_pens.get(i), t) else { continue };
+        let next = match unkerned_pens.get(i + 1) {
+            Some(n) => n.map(|(p, _)| p),
+            None => Some(end),
+        };
+        if let Some(next) = next {
+            wider += width - (next - start);
+        }
+    }
+    let by_file =
+        |pens: &[Option<(f64, f64)>]| -> Vec<Option<(f64, f64)>> { pens.iter().zip(&drift).map(|(p, d)| p.map(|(x, a)| (x + d, a))).collect() };
+    // The font's kerning when the file followed it (or there is none to follow), else none.
+    let kerned_pens = pens(&auto, &chars);
+    let kerned = spacing(&by_file(&kerned_pens))?;
+    let (kern, own) = match even(&kerned) {
+        Some(own) => (None, own),
+        // Without kerning the line lays out the same.
+        None if !kerned_any => (None, kerned),
+        None => {
+            let unkerned = spacing(&by_file(&unkerned_pens))?;
+            match even(&unkerned) {
+                Some(own) => (Some(0.0), own),
+                None if changes(&unkerned) < changes(&kerned) => (Some(0.0), unkerned),
+                None => (None, kerned),
+            }
+        }
+    };
+    let own = on_course(own, if kern.is_some() { &unkerned_pens } else { &kerned_pens }, &target, size);
+    let runs = restyled(t, kern, &own);
+    // Laid out so, are they where the file put them? (A ligature the layout forms where the file
+    // drew two glyphs moves those after it.)
+    let mut probe = t.clone();
+    probe.runs = runs;
+    let check = vectnor_text::layout(db, &probe);
+    let got = pens(&check, &chars);
+    let ok = got.iter().zip(&target).all(|(g, t)| match t {
+        Some((d, _)) => g.is_some_and(|(p, _)| (p - d).abs() <= size * 0.02),
+        None => true,
+    });
+    ok.then_some((probe.runs, check))
+}
+
+/// `own` (each character's spacing, points, measured from the file's widths) kept on course: laid
+/// out from `pens` (where each character goes untracked), the glyphs land within a hundredth of an
+/// em of `target` (where the file put them). The font's advances may each be a little off the
+/// file's widths (by up to the 1% that still counts as the same font), and a line spaced evenly to
+/// a hair takes the same value after every character: small differences that add up along a line.
+/// Off course, each stretch of the line takes a share of the difference after every character
+/// (one run), as long a stretch as one share keeps on course.
+fn on_course(mut own: Vec<f64>, pens: &[Option<(f64, f64)>], target: &[Option<(f64, Option<f64>)>], size: f64) -> Vec<f64> {
+    let tolerance = size * 0.01;
+    // How much further along than `own` lays it out each glyph the file placed must go.
+    let mut at = 0.0;
+    let mut behind = vec![];
+    for (i, ((p, t), e)) in pens.iter().zip(target).zip(&own).enumerate() {
+        if let (Some((p, _)), Some((t, _))) = (p, t) {
+            behind.push((i, t - p - at));
+        }
+        at += e;
+    }
+    if behind.iter().all(|(_, d)| d.abs() <= tolerance) {
+        return own;
+    }
+    // The character the stretch starts at, how far the shares before it moved it, the last glyph
+    // the stretch keeps on course, and the shares (lowest, highest) that keep each since on it.
+    let (mut from, mut moved, mut last) = (0, 0.0, 0);
+    let (mut lo, mut hi) = (f64::NEG_INFINITY, f64::INFINITY);
+    for &(i, d) in &behind {
+        if i <= from {
+            continue;
+        }
+        let course = |from: usize, moved: f64| {
+            let n = (i - from) as f64;
+            ((d - moved - tolerance) / n, (d - moved + tolerance) / n)
+        };
+        let (l, h) = course(from, moved);
+        if l > hi || h < lo {
+            // No share keeps this glyph on course too: the stretch ends at the last one it does.
+            let share = (lo + hi) / 2.0;
+            for e in own.get_mut(from..last).into_iter().flatten() {
+                *e += share;
+            }
+            moved += share * (last - from) as f64;
+            from = last;
+            (lo, hi) = course(from, moved);
+        } else {
+            (lo, hi) = (lo.max(l), hi.min(h));
+        }
+        last = i;
+    }
+    // The last stretch takes its share after the characters past the last glyph the file placed
+    // too (it changes nothing there).
+    if lo.is_finite() && hi.is_finite() {
+        let share = (lo + hi) / 2.0;
+        for e in own.get_mut(from..).into_iter().flatten() {
+            *e += share;
+        }
+    }
+    own
+}
+
+/// The middle value of `v` (the upper one of an even count).
+pub(crate) fn median(mut v: Vec<f64>) -> Option<f64> {
+    v.sort_by(f64::total_cmp);
+    v.get(v.len() / 2).copied()
+}
+
+fn space_file_line(t: &mut TextObject, s: &Spacing) {
+    t.runs = s.runs.clone();
+    // The generated font has no GPOS; explicit source placements also remain valid if the
+    // original installed font later wins, without applying its pair kerning twice.
+    for r in &mut t.runs {
+        r.style.kerning = Some(0.0);
+    }
+    let point = TextObject { kind: TextKind::Point, ..t.clone() };
+    let db = vectnor_text::FontDb::global();
+    if let Some((runs, _)) = s.along.as_ref().and_then(|a| place_each(&point, &s.slots, a, s.slant, s.size)) {
+        t.runs = runs;
+        for r in &mut t.runs {
+            r.style.kerning = Some(0.0);
+        }
+    } else {
+        let laid = vectnor_text::layout(db, &point);
+        let natural: f64 = laid.glyphs.iter().map(|g| g.advance).sum();
+        let chars = t.runs.iter().map(|r| r.text.chars().count()).sum();
+        if chars > 1 && s.length.is_finite() && (s.length - natural).abs() > s.size * 0.01 {
+            let (tracking, spaces) = spacing(&laid, &s.gaps, s.length - natural, chars, s.size);
+            t.runs = tracked(std::mem::take(&mut t.runs), tracking, &spaces);
+        }
+    }
+    t.cached_bounds = Some(vectnor_text::layout(db, t).bounds);
+    t.cached_baselines.clear();
+}
+
+/// Bind carried fonts before measuring source spacing or joining original wrapped lines.
+/// Unreproducible Indic mappings retain source outlines, preserving the earlier fidelity rule.
+pub(crate) fn keep_file_fonts(
+    nodes: &mut [Arc<Node>],
+    lines: &HashMap<NodeId, LineFacts>,
+    kept: &HashMap<(String, String), String>,
+    images: &HashMap<String, vectnor_doc::ImageBlob>,
+) -> bool {
+    if kept.is_empty() {
+        return false;
+    }
+    let mut outlined = false;
+    for n in nodes {
+        if let Some(c) = Arc::make_mut(n).children_mut() {
+            outlined |= keep_file_fonts(c, lines, kept, images);
+        }
+        let Some(f) = lines.get(&n.id) else { continue };
+        let Some(s) = f.respace.as_deref() else { continue };
+        let NodeKind::Text(t) = &mut Arc::make_mut(n).kind else { continue };
+        let mut fonts = vec![];
+        for r in &s.runs {
+            let (family, style) = (&r.style.font_family, &r.style.font_style);
+            if let Some(key) = kept.get(&(family.clone(), style.clone()))
+                && !fonts.iter().any(|f: &FileFont| f.family == *family && f.style == *style)
+                && fonts.len() < vectnor_doc::MAX_FILE_FONTS
+            {
+                fonts.push(FileFont { family: family.clone(), style: style.clone(), key: key.clone() });
+            }
+        }
+        if fonts.is_empty() {
+            continue;
+        }
+        let text: String = s.runs.iter().map(|r| r.text.as_str()).collect();
+        t.file_fonts = Some(Box::new(FileFonts::new(fonts, &text)));
+        vectnor_text::FontDb::global().bind_file_fonts(t, |key| images.get(key));
+        space_file_line(t, s);
+        if !f.fallback.is_empty() && !crate::import_reshaped::draws_as(t, &f.ink) {
+            *n = Arc::new(Node::group(n.id, f.fallback.clone()));
+            outlined = true;
+        }
+    }
+    outlined
 }
 
 /// The tracking (thousandths of an em) that sets a line of `chars` characters, laid out untracked

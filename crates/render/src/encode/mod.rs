@@ -191,7 +191,9 @@ pub fn art_bounds(doc: &Document) -> Option<Rect> {
     doc.layers.iter().fold(None, |acc, l| vectnor_geom::union_opt(acc, drawn_bounds(l)))
 }
 
-fn drawn_bounds(n: &Node) -> Option<Rect> {
+/// Bounds of one object's drawn art, excluding hidden descendants, guides and template layers.
+/// Shared by export and placement so both measure the same visible content.
+pub fn drawn_bounds(n: &Node) -> Option<Rect> {
     if !n.visible {
         return None;
     }

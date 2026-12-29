@@ -1,12 +1,13 @@
 //! Character panel: font family / style, size, leading, kerning, tracking, vertical and horizontal
 //! scale, baseline shift, character rotation and the caps / underline / strikethrough toggles.
 
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
 use egui::{Key, Ui, vec2};
 use serde_json::{Value, json};
 use vectnor_doc::setup::{LANGUAGES, char_language_name};
-use vectnor_doc::{CharStyle, NodeId, NodeKind};
+use vectnor_doc::{CharStyle, Node, NodeId, NodeKind, TextKind, TextObject};
 use vectnor_tools::{Mods, ToolKey};
 
 use super::{first_selected, pstate, set_pstate};
@@ -25,29 +26,47 @@ pub const SCALE_PRESETS: [f64; 8] = [25.0, 50.0, 75.0, 90.0, 100.0, 110.0, 125.0
 /// tool edits text, else the first selected text object's first run. With it, the paragraph
 /// attributes of the paragraph the selection starts in (else of the first paragraph).
 pub(crate) fn text_style(app: &VectnorApp) -> Option<(CharStyle, vectnor_doc::ParaStyle)> {
-    if let Some((id, a, b)) = text_editing(app)
-        && let Some(NodeKind::Text(t)) = app.session.active().and_then(|d| d.doc.node(id)).map(|n| &n.kind)
+    let doc = font_picker_document(app)?;
+    if let Some((id, a, b)) = editing_in(app, doc)
+        && let Some(NodeKind::Text(t)) = doc.node(id).map(|n| &n.kind)
     {
         return Some((vectnor_text::edit::insertion_style(&t.runs, a, b), t.para_at(t.paragraphs_in(a, a).start).clone()));
     }
-    let n = first_selected(app)?;
-    match &n.kind {
-        NodeKind::Text(t) => Some((t.first_style(), t.para_at(0).clone())),
-        _ => None,
+    if let Some(n) = first_selected(app).and_then(|n| doc.node(n.id))
+        && let NodeKind::Text(t) = &n.kind
+    {
+        return Some((t.first_style(), t.para_at(0).clone()));
     }
+    let scope = selected_scope_in(app, doc);
+    let Some(NodeKind::Text(t)) = scope.frames.first().and_then(|id| scope.nodes.get(id)).map(|n| &n.kind) else { return None };
+    Some((t.first_style(), t.para_at(0).clone()))
+}
+
+/// Font rows compare against the committed family while their hover preview is on screen.
+fn font_picker_document(app: &VectnorApp) -> Option<&vectnor_doc::Document> {
+    let st = app.session.active()?;
+    Some(st.interaction.as_ref().filter(|it| it.label == crate::font_menu::PREVIEW_LABEL).map_or(&*st.doc, |it| &*it.doc))
 }
 
 /// `f` of the character styles the panels act on: the runs the Type tool's selection covers (the
-/// caret's style at a caret), else every run of the selected type, groups' included. `None` (a
+/// caret's style at a caret), else every run of the selected stories, groups' included. `None` (a
 /// blank field) where they differ, or with no type.
 pub(crate) fn shared<T: PartialEq>(app: &VectnorApp, f: impl Fn(&CharStyle) -> T) -> Option<T> {
-    let st = app.session.active()?;
-    let text = |id: NodeId| match st.doc.node(id).map(|n| &n.kind) {
+    shared_in(app, &app.session.active()?.doc, f)
+}
+
+/// Preserve mixed font fields over the original range, even after all of it reflows away.
+pub(crate) fn font_picker_shared<T: PartialEq>(app: &VectnorApp, f: impl Fn(&CharStyle) -> T) -> Option<T> {
+    shared_in(app, font_picker_document(app)?, f)
+}
+
+fn shared_in<T: PartialEq>(app: &VectnorApp, doc: &vectnor_doc::Document, f: impl Fn(&CharStyle) -> T) -> Option<T> {
+    let text = |id: NodeId| match doc.node(id).map(|n| &n.kind) {
         Some(NodeKind::Text(t)) => Some(t),
         _ => None,
     };
     let mut acc = Shared::None;
-    if let Some((id, a, b)) = text_editing(app) {
+    if let Some((id, a, b)) = editing_in(app, doc) {
         let t = text(id)?;
         if b <= a {
             return Some(f(&vectnor_text::edit::insertion_style(&t.runs, a, b)));
@@ -61,15 +80,91 @@ pub(crate) fn shared<T: PartialEq>(app: &VectnorApp, f: impl Fn(&CharStyle) -> T
             }
         }
     } else {
-        for n in st.selection.objects.iter().filter_map(|id| st.doc.node(*id)) {
-            n.walk(&mut |c| {
-                if let NodeKind::Text(t) = &c.kind {
-                    t.runs.iter().for_each(|r| acc.add(f(&r.style)));
-                }
-            });
+        let scope = selected_scope_in(app, doc);
+        for id in &scope.frames {
+            if let Some(NodeKind::Text(t)) = scope.nodes.get(id).map(|n| &n.kind) {
+                t.runs.iter().for_each(|r| acc.add(f(&r.style)));
+            }
         }
     }
     acc.value()
+}
+
+/// One snapshot's selected stories. No cache survives a document edit or thread change.
+#[derive(Default)]
+struct StoryScope<'a> {
+    frames: Vec<NodeId>,
+    nodes: HashMap<NodeId, &'a Node>,
+}
+
+fn selected_scope(app: &VectnorApp) -> StoryScope<'_> {
+    let Some(st) = app.session.active() else { return StoryScope::default() };
+    selected_scope_in(app, &st.doc)
+}
+
+fn selected_scope_in<'a>(app: &VectnorApp, doc: &'a vectnor_doc::Document) -> StoryScope<'a> {
+    let Some(st) = app.session.active() else { return StoryScope::default() };
+    let mut nodes = HashMap::new();
+    doc.walk(|node| {
+        nodes.insert(node.id, node);
+    });
+    let area = |id: &NodeId| matches!(nodes.get(id).map(|n| &n.kind), Some(NodeKind::Text(t)) if matches!(t.kind, TextKind::Area { .. }));
+    let mut threads = HashMap::new();
+    for thread in &doc.text_threads {
+        for id in thread.iter().filter(|id| area(id)) {
+            threads.entry(*id).or_insert(thread);
+        }
+    }
+    let mut frames = Vec::new();
+    let mut taken = HashSet::new();
+    for selected in st.selection.objects.iter().filter_map(|id| nodes.get(id)) {
+        selected.walk(&mut |child| {
+            if !matches!(child.kind, NodeKind::Text(_)) || taken.contains(&child.id) {
+                return;
+            }
+            if let Some(thread) = threads.get(&child.id) {
+                for id in thread.iter().filter(|id| area(id)) {
+                    if taken.insert(*id) {
+                        frames.push(*id);
+                    }
+                }
+            } else if taken.insert(child.id) {
+                frames.push(child.id);
+            }
+        });
+    }
+    StoryScope { frames, nodes }
+}
+
+/// Selection-tool formatting includes each selected text object's whole story, once and in
+/// thread order. Locked/hidden frames are included; groups expand to their contained type.
+pub(crate) fn selected_stories(app: &VectnorApp) -> Vec<NodeId> {
+    selected_scope(app).frames
+}
+
+pub(crate) fn selected_story_texts(app: &VectnorApp) -> Vec<&TextObject> {
+    let scope = selected_scope(app);
+    scope
+        .frames
+        .into_iter()
+        .filter_map(|id| match scope.nodes.get(&id).copied().map(|n| &n.kind) {
+            Some(NodeKind::Text(t)) => Some(t.as_ref()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Explicit targets retain the command's existing meaning; symbol definitions are never traversed.
+pub(crate) fn target_selected_stories(app: &VectnorApp, params: &mut Value) {
+    if params.get("ids").is_some() || params.get("id").is_some() || app.session.active().is_none() {
+        return;
+    }
+    let ids = selected_stories(app);
+    if let Some(p) = params.as_object_mut()
+        && !ids.is_empty()
+    {
+        p.insert("ids".into(), json!(ids));
+    }
 }
 
 /// The value a run of styles share so far ([`shared`]).
@@ -104,8 +199,9 @@ fn format(app: &mut VectnorApp, p: Value) {
 
 /// Apply character attributes: to the selected range while the Type tool edits text (the whole
 /// object when nothing is selected), else to the selected text objects.
-fn char_cmd(app: &mut VectnorApp, cmd: &str, p: Value) {
+fn char_cmd(app: &mut VectnorApp, cmd: &str, mut p: Value) {
     if text_editing(app).is_none() {
+        target_selected_stories(app, &mut p);
         app.run(cmd, p).ok();
         return;
     }
@@ -214,9 +310,25 @@ pub(crate) fn range_style(app: &mut VectnorApp, p: Value) {
 
 /// The text object the Type tool is editing and its selection (clamped to the text).
 pub(crate) fn text_editing(app: &VectnorApp) -> Option<(NodeId, usize, usize)> {
+    editing_in(app, &app.session.active()?.doc)
+}
+
+/// The range in the document the next live font preview will edit.
+pub(crate) fn text_editing_for_preview(app: &VectnorApp) -> Option<(NodeId, usize, usize)> {
+    editing_in(app, preview_base(app)?)
+}
+
+/// Previews restart on their interaction snapshot. Typing itself still reads the live text;
+/// the font picker commits typing before it begins its own interaction.
+pub(crate) fn preview_base(app: &VectnorApp) -> Option<&vectnor_doc::Document> {
+    let st = app.session.active()?;
+    Some(st.interaction.as_ref().filter(|it| it.label != "Typing").map_or(&*st.doc, |it| &*it.doc))
+}
+
+fn editing_in(app: &VectnorApp, doc: &vectnor_doc::Document) -> Option<(NodeId, usize, usize)> {
     let o = app.session.tool_options();
     let id = NodeId(o.get("editing")?.as_u64()?);
-    let len = match &app.session.active()?.doc.node(id)?.kind {
+    let len = match &doc.node(id)?.kind {
         NodeKind::Text(t) => t.plain_text().len(),
         _ => return None,
     };
@@ -423,7 +535,7 @@ fn cell(ui: &mut Ui, label: &str, tip: &str, add: impl FnOnce(&mut Ui)) {
 /// The Character panel's grid of numeric fields, `w` wide: Font Size, Leading, Kerning and
 /// Tracking, then with `more` the scales, Baseline Shift and Character Rotation (`s`: the style
 /// shown). The Properties panel shows its first rows.
-pub(crate) fn metrics_grid(app: &mut VectnorApp, ui: &mut Ui, id: &str, s: &CharStyle, w: f32, more: bool) {
+pub(crate) fn metrics_grid(app: &mut VectnorApp, ui: &mut Ui, id: &str, _s: &CharStyle, w: f32, more: bool) {
     let fw = ((w - 66.0) / 2.0).clamp(60.0, 100.0);
     let unit = app.session.type_unit();
     egui::Grid::new(id).num_columns(2).spacing([6.0, 4.0]).show(ui, |ui| {
@@ -454,23 +566,25 @@ pub(crate) fn metrics_grid(app: &mut VectnorApp, ui: &mut Ui, id: &str, s: &Char
             return;
         }
         cell(ui, "IT", tl!("Vertical Scale %"), |ui| {
-            if let Some(v) = widgets::spin_plain(ui, "ch-vs", s.v_scale, "%", 1, fw, 1.0, 1.0, &SCALE_PRESETS) {
+            if let Some(v) = widgets::spin_plain(ui, "ch-vs", shared(app, |s| s.v_scale), "%", 1, fw, 1.0, 1.0, &SCALE_PRESETS) {
                 format(app, json!({"vScale": v}));
             }
         });
         cell(ui, "T↔", tl!("Horizontal Scale %"), |ui| {
-            if let Some(v) = widgets::spin_plain(ui, "ch-hs", s.h_scale, "%", 1, fw, 1.0, 1.0, &SCALE_PRESETS) {
+            if let Some(v) = widgets::spin_plain(ui, "ch-hs", shared(app, |s| s.h_scale), "%", 1, fw, 1.0, 1.0, &SCALE_PRESETS) {
                 format(app, json!({"hScale": v}));
             }
         });
         ui.end_row();
         cell(ui, "Aª", tl!("Baseline Shift"), |ui| {
-            if let Some(v) = widgets::spin_field(ui, "ch-bs", Some(s.baseline_shift), unit, fw, 1.0, -1296.0, &[]) {
+            if let Some(v) = widgets::spin_field(ui, "ch-bs", shared(app, |s| s.baseline_shift), unit, fw, 1.0, -1296.0, &[]) {
                 format(app, json!({"baselineShift": v}));
             }
         });
         cell(ui, "⟲T", tl!("Character Rotation"), |ui| {
-            if let Some(v) = widgets::spin_plain(ui, "ch-rot", s.rotation, "°", 1, fw, 15.0, -360.0, &super::transform::ANGLE_PRESETS) {
+            if let Some(v) =
+                widgets::spin_plain(ui, "ch-rot", shared(app, |s| s.rotation), "°", 1, fw, 15.0, -360.0, &super::transform::ANGLE_PRESETS)
+            {
                 format(app, json!({"rotation": v}));
             }
         });
@@ -491,12 +605,14 @@ pub(crate) fn size_field(app: &mut VectnorApp, ui: &mut Ui, id: &str, width: f32
 /// Control bar), with their `ids` and `widths`.
 pub(crate) fn font_pickers(app: &mut VectnorApp, ui: &mut Ui, s: &CharStyle, ids: (&str, &str), widths: (f32, f32)) {
     let sample = crate::font_menu::sample_text(app);
-    if let Some(pick) = crate::font_menu::font_menu(ui, ids.0, &s.font_family, widths.0, sample.as_deref(), crate::font_menu::MenuLook::of(app)) {
+    let family = font_picker_shared(app, |s| s.font_family.clone()).unwrap_or_default();
+    let font_style = font_picker_shared(app, |s| s.font_style.clone()).unwrap_or_default();
+    if let Some(pick) = crate::font_menu::font_menu(ui, ids.0, &family, widths.0, sample.as_deref(), crate::font_menu::MenuLook::of(app)) {
         crate::font_menu::apply(app, ui.ctx(), pick);
     }
     let styles = vectnor_text::FontDb::global().styles(&s.font_family);
     let names: Vec<&str> = styles.iter().map(String::as_str).collect();
-    if let Some(name) = widgets::dropdown_names(ui, ids.1, &s.font_style, &names, widths.1).and_then(|i| names.get(i)) {
+    if let Some(name) = widgets::dropdown_names(ui, ids.1, &font_style, &names, widths.1).and_then(|i| names.get(i)) {
         style(app, json!({"style": name}));
     }
 }
@@ -528,18 +644,29 @@ pub fn show(app: &mut VectnorApp, ui: &mut Ui) {
     ui.add_space(2.0);
     let hidden = pstate::<bool>(ui.ctx(), "ch-hide-options");
     metrics_grid(app, ui, "ch-grid", &s, w, !hidden);
+    // Keep editable fields inside the panel/popover that owns them. Nested menu fields can
+    // lose their parent popup while taking focus, passing the click through to the canvas.
+    if app.session.prefs.show_east_asian_options && pstate::<bool>(ui.ctx(), "ch-tcy-settings") {
+        ui.separator();
+        ui.strong(tl!("Tate-chu-yoko Settings"));
+        tcy_settings(app, ui);
+        if ui.button(tl!("Done")).clicked() {
+            set_pstate(ui.ctx(), "ch-tcy-settings", false);
+        }
+        ui.separator();
+    }
     if hidden {
         return;
     }
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         for (kind, tip, key, on, enabled) in [
-            (Glyph::AllCaps, tl!("All Caps"), "allCaps", s.all_caps, true),
+            (Glyph::AllCaps, tl!("All Caps"), "allCaps", shared(app, |s| s.all_caps) == Some(true), true),
             (Glyph::SmallCaps, tl!("Small Caps (on the roadmap)"), "", false, false),
             (Glyph::Super, tl!("Superscript (on the roadmap)"), "", false, false),
             (Glyph::Sub, tl!("Subscript (on the roadmap)"), "", false, false),
-            (Glyph::Underline, tl!("Underline"), "underline", s.underline, true),
-            (Glyph::Strike, tl!("Strikethrough"), "strikethrough", s.strikethrough, true),
+            (Glyph::Underline, tl!("Underline"), "underline", shared(app, |s| s.underline) == Some(true), true),
+            (Glyph::Strike, tl!("Strikethrough"), "strikethrough", shared(app, |s| s.strikethrough) == Some(true), true),
         ] {
             if style_toggle(ui, kind, tip, on, enabled) && !key.is_empty() {
                 format(app, json!({key: !on}));
@@ -611,6 +738,22 @@ fn style_toggle(ui: &mut Ui, g: Glyph, tip: &str, on: bool, enabled: bool) -> bo
     enabled && resp.clicked()
 }
 
+fn tcy_settings(app: &mut VectnorApp, ui: &mut Ui) {
+    let unit = app.session.type_unit();
+    for (label, key, value) in
+        [(tl!("Up/Down"), "tcyUpDown", shared(app, |s| s.tcy_up_down)), (tl!("Left/Right"), "tcyLeftRight", shared(app, |s| s.tcy_left_right))]
+    {
+        ui.horizontal(|ui| {
+            ui.label(label);
+            if let Some(v) = widgets::spin_field(ui, key, value, unit, 92.0, 1.0, -CharStyle::MAX_TCY_OFFSET, &[]) {
+                format(app, json!({key: v}));
+            }
+        });
+    }
+    ui.label(tl!("Positive values move up or right."));
+    ui.label(tl!("Manual blocks in vertical point/area text."));
+}
+
 pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
     let st = text_style(app);
     let has = st.is_some();
@@ -619,11 +762,10 @@ pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
         set_pstate(ui.ctx(), "ch-hide-options", !hidden);
     }
     ui.separator();
-    let s = st.map(|x| x.0);
     for (label, key, on) in [
-        (tl!("All Caps"), "allCaps", s.as_ref().is_some_and(|s| s.all_caps)),
-        (tl!("Underline"), "underline", s.as_ref().is_some_and(|s| s.underline)),
-        (tl!("Strikethrough"), "strikethrough", s.as_ref().is_some_and(|s| s.strikethrough)),
+        (tl!("All Caps"), "allCaps", shared(app, |s| s.all_caps) == Some(true)),
+        (tl!("Underline"), "underline", shared(app, |s| s.underline) == Some(true)),
+        (tl!("Strikethrough"), "strikethrough", shared(app, |s| s.strikethrough) == Some(true)),
     ] {
         if menu_item(ui, label, has, on) {
             format(app, json!({key: !on}));
@@ -636,7 +778,19 @@ pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
     // Character Alignment: where characters smaller than the largest on their line line up, with
     // the East Asian options.
     if app.session.prefs.show_east_asian_options {
-        let align = s.as_ref().map(|s| s.char_align);
+        for (label, key, on) in [
+            (tl!("Standard Vertical Roman Alignment"), "standardVerticalRoman", shared(app, |s| s.standard_vertical_roman)),
+            (tl!("Tate-chu-yoko"), "tateChuYoko", shared(app, |s| s.tate_chu_yoko)),
+        ] {
+            if menu_item(ui, label, has, on == Some(true)) {
+                format(app, json!({key: on != Some(true)}));
+            }
+        }
+        let settings_open = pstate(ui.ctx(), "ch-tcy-settings");
+        if menu_item(ui, tl!("Tate-chu-yoko Settings"), has, settings_open) {
+            set_pstate(ui.ctx(), "ch-tcy-settings", true);
+        }
+        let align = shared(app, |s| s.char_align);
         ui.add_enabled_ui(has, |ui| {
             // Indented like the items beside it (their check column).
             ui.menu_button(format!("   {}", tl!("Character Alignment")), |ui| {
@@ -657,7 +811,7 @@ pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
         });
         ui.separator();
     }
-    for l in ["Standard Vertical Roman Alignment", "Tate-chu-yoko", "Fractional Widths", "System Layout", "No Break"] {
+    for l in ["Fractional Widths", "System Layout", "No Break"] {
         menu_item(ui, tl!(l), false, l == "Fractional Widths");
     }
     ui.separator();
@@ -669,11 +823,23 @@ pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
         app.status(format!("{} font families available", r["families"]));
     }
     if menu_item(ui, tl!("Reset Panel"), has, false) {
-        style(app, json!({"tracking": 0, "leading": "auto"}));
-        format(
-            app,
-            json!({"kerning": "auto", "baselineShift": 0, "hScale": 100, "vScale": 100, "rotation": 0, "underline": false, "strikethrough": false, "allCaps": false}),
-        );
+        reset_panel(app);
+    }
+}
+
+fn reset_panel(app: &mut VectnorApp) {
+    end_typing(app);
+    let owns = app.session.active().is_some_and(|s| s.undo_group.is_none());
+    if owns {
+        app.session.begin_undo_group();
+    }
+    style(app, json!({"tracking": 0, "leading": "auto"}));
+    format(
+        app,
+        json!({"kerning": "auto", "baselineShift": 0, "hScale": 100, "vScale": 100, "rotation": 0, "underline": false, "strikethrough": false, "allCaps": false, "tateChuYoko": false, "standardVerticalRoman": false, "tcyUpDown": 0, "tcyLeftRight": 0}),
+    );
+    if owns {
+        app.session.end_undo_group(false);
     }
 }
 
@@ -721,5 +887,30 @@ mod tests {
         assert!(!shown(&mut app));
         app.session.prefs.show_east_asian_options = true;
         assert!(shown(&mut app));
+        let labels = crate::tests_labels::painted_text(&mut app, menu);
+        for label in ["Standard Vertical Roman Alignment", "Tate-chu-yoko", "Tate-chu-yoko Settings"] {
+            assert!(labels.contains(label), "{labels:?}");
+        }
+    }
+
+    #[test]
+    fn vertical_controls_keep_mixed_values_and_use_command_undo() {
+        let mut app = VectnorApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
+        let id = app.run("text.create", json!({"x":20,"y":50,"text":"AB"})).unwrap()["id"].clone();
+        app.run("select.set", json!({"ids":[id]})).unwrap();
+        app.run("text.setRangeStyle", json!({"id":id,"start":0,"end":1,"tateChuYoko":true,"tcyUpDown":4})).unwrap();
+        assert_eq!(shared(&app, |s| s.tate_chu_yoko), None);
+        assert_eq!(shared(&app, |s| s.tcy_up_down), None);
+        format(&mut app, json!({"tateChuYoko":true,"tcyUpDown":7}));
+        assert_eq!(shared(&app, |s| s.tate_chu_yoko), Some(true));
+        assert_eq!(shared(&app, |s| s.tcy_up_down), Some(7.0));
+        app.run("edit.undo", json!({})).unwrap();
+        assert_eq!(shared(&app, |s| s.tate_chu_yoko), None);
+        assert_eq!(shared(&app, |s| s.tcy_up_down), None);
     }
 }
+
+#[cfg(test)]
+#[path = "character_story_tests.rs"]
+mod story_tests;

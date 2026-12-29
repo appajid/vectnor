@@ -82,14 +82,25 @@ fn geometry(n: &Node) -> Option<(PathData, FillRule)> {
 fn styled(src: &Node, path: PathData, outline: bool) -> Node {
     let mut appearance = Appearance { items: src.appearance.items.clone(), ..Default::default() };
     if outline {
-        let fill = src.appearance.fill_paint();
-        let paint = if fill.is_none() { src.appearance.stroke_paint() } else { fill };
-        appearance = Appearance { items: vec![AppearanceItem::Stroke(StrokeLayer::new(paint, 1.0))], ..Default::default() };
+        appearance = Appearance { items: vec![AppearanceItem::Stroke(pathfinder_outline_stroke(&src.appearance))], ..Default::default() };
     }
     let mut n = Node::path(src.id, path, appearance);
     n.opacity = src.opacity;
     n.blend = src.blend;
     n
+}
+
+/// The 1 pt edge made by live or destructive Pathfinder Outline: the top painting fill's
+/// paint and layer transparency, otherwise the top painting stroke's. Object transparency stays
+/// on the result node. Zero-opacity layers retain zero opacity rather than exposing a lower layer.
+pub fn pathfinder_outline_stroke(appearance: &Appearance) -> StrokeLayer {
+    let layer =
+        appearance.items.iter().rev().find(|item| item.is_fill() && paints(item)).or_else(|| appearance.items.iter().rev().find(|item| paints(item)));
+    let mut stroke = StrokeLayer::new(layer.map(|item| item.paint().clone()).unwrap_or_default(), 1.0);
+    if let Some(item) = layer {
+        (stroke.opacity, stroke.blend, stroke.overprint) = (item.opacity(), item.blend(), item.overprint());
+    }
+    stroke
 }
 
 /// Evaluate the visible Pathfinder effects of `group` in order: the resulting child objects.
@@ -301,6 +312,63 @@ mod tests {
 
     fn area(n: &Node) -> f64 {
         po::area(n.path_data().unwrap(), FillRule::NonZero).abs()
+    }
+
+    /// Outline strokes each edge with the top fill that paints, keeping that fill's opacity, blend
+    /// mode and overprint. A hidden fill or a fill of no paint gives the edges nothing; with no fill
+    /// that paints, the edges take the top stroke that paints, which skips hidden and 0 pt strokes.
+    #[test]
+    fn outline_edges_keep_the_fill_layers_opacity_blend_and_overprint() {
+        use vectnor_color::BlendMode;
+        use vectnor_doc::{FillLayer, StrokeLayer};
+        let red = Paint::solid(Color::rgb(1.0, 0.0, 0.0));
+        let blue = Paint::solid(Color::rgb(0.0, 0.0, 1.0));
+        let mut fill = FillLayer::new(red.clone());
+        (fill.opacity, fill.blend, fill.overprint) = (0.5, BlendMode::Multiply, true);
+        let mut hidden = FillLayer::new(Paint::solid(Color::rgb(0.0, 1.0, 0.0)));
+        hidden.visible = false;
+        let mut stroke = StrokeLayer::new(blue.clone(), 2.0);
+        (stroke.opacity, stroke.blend, stroke.overprint) = (0.5, BlendMode::Multiply, true);
+        let mut hidden_stroke = StrokeLayer::new(Paint::solid(Color::rgb(0.0, 1.0, 0.0)), 2.0);
+        hidden_stroke.visible = false;
+        let zero_stroke = StrokeLayer::new(Paint::solid(Color::rgb(0.0, 1.0, 0.0)), 0.0);
+        let look = |items: Vec<AppearanceItem>| Appearance { items, ..Default::default() };
+        let (f, s) = (AppearanceItem::Fill, AppearanceItem::Stroke);
+        let cases = [
+            (look(vec![f(fill.clone())]), Some(red.clone())),
+            (look(vec![f(fill.clone()), f(hidden.clone())]), Some(red.clone())),
+            (look(vec![f(fill.clone()), f(FillLayer::new(Paint::None))]), Some(red.clone())),
+            (look(vec![f(hidden.clone())]), None),
+            (look(vec![s(stroke.clone())]), Some(blue.clone())),
+            (look(vec![f(hidden.clone()), s(stroke.clone())]), Some(blue.clone())),
+            (look(vec![s(stroke.clone()), s(hidden_stroke), s(zero_stroke.clone())]), Some(blue.clone())),
+            (look(vec![s(zero_stroke)]), None),
+        ];
+        for (appearance, want) in cases {
+            let member = Arc::new(Node::path(NodeId(1), shapes::rectangle(Rect::new(0.0, 0.0, 10.0, 10.0)), appearance));
+            let mut member = (*member).clone();
+            member.opacity = 0.75;
+            member.blend = BlendMode::Screen;
+            let mut g = Node::group(NodeId(10), vec![Arc::new(member), sq(2, 5.0, Color::rgb(0.0, 0.0, 1.0))]);
+            g.appearance.effects.push(Effect { id: "pathfinder.outline".into(), params: serde_json::json!({}), visible: true });
+            let before = g.clone();
+            let out = pathfinder_children(&g, None).unwrap();
+            assert_eq!(g, before, "live evaluation must not change the source");
+            let edges: Vec<_> = out.iter().filter(|n| n.id == NodeId(1)).collect();
+            assert!(!edges.is_empty(), "{out:#?}");
+            for n in edges {
+                assert_eq!((n.opacity, n.blend), (0.75, BlendMode::Screen));
+                assert!(n.path_data().unwrap().subpaths.iter().all(|p| !p.closed));
+                let [AppearanceItem::Stroke(s)] = n.appearance.items.as_slice() else { panic!("one stroke: {n:#?}") };
+                match &want {
+                    Some(paint) => {
+                        assert_eq!(&s.paint, paint);
+                        assert_eq!((s.opacity, s.blend, s.overprint), (0.5, BlendMode::Multiply, true), "{s:#?}");
+                    }
+                    None => assert!(s.paint.is_none() && s.opacity == 1.0, "{s:#?}"),
+                }
+            }
+        }
     }
 
     #[test]

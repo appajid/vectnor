@@ -1,0 +1,159 @@
+{
+  "date": "2026-12-13",
+  "task": "M0.story-wide-formatting",
+  "baseline": "f38607ba1602a39e698261af3df0db0ad306b2b0",
+  "selected": [
+    {
+      "number": 7385,
+      "title": "Type: Character and Paragraph panel changes apply to every frame of a selected story",
+      "head": "70387fd0aeb4042db8aa404f21313b24bd0002ab",
+      "base": "446bf59bc242ee9f3a4b5d05d94ce22546730185",
+      "merge": "57933a8046bd98d8e3cfbe63482a50cda79cb5cb",
+      "merged": true,
+      "url": "https://github.com/storytold/vectorcraft/pull/7385"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "path": "crates/ui-egui/src/font_menu.rs",
+      "blob": "9b829114c2da932cd4320b2fea12722d5d810d25",
+      "head": "70387fd0aeb4042db8aa404f21313b24bd0002ab",
+      "sha256": "bd0b7e88b76b18f77e43eed2012992e8a6ba7e8f2b5e05784f365d8d10ad7067",
+      "pr": 7385
+    },
+    {
+      "path": "crates/ui-egui/src/panels/character.rs",
+      "blob": "1e6ca2c8d58919a086d83b7c10a6ed7ec4054da9",
+      "head": "70387fd0aeb4042db8aa404f21313b24bd0002ab",
+      "sha256": "2ad194d15b5c977325dda62168287af2785bffd54e0d688e36963a59f1feeef8",
+      "pr": 7385
+    },
+    {
+      "path": "crates/ui-egui/src/panels/character/tests.rs",
+      "blob": "56472c59b0a467923f43fe86d0a0932588efccd0",
+      "head": "70387fd0aeb4042db8aa404f21313b24bd0002ab",
+      "sha256": "7e18ea112db6ed499077da437076444b37bd62507df2d8c67bd6bf36e26d9eb7",
+      "pr": 7385
+    },
+    {
+      "path": "crates/ui-egui/src/panels/paragraph.rs",
+      "blob": "e02d81e14cbe48a46398039d4ae934c61576bc41",
+      "head": "70387fd0aeb4042db8aa404f21313b24bd0002ab",
+      "sha256": "f090ba5ce6bfb6036a6d2f28e65d06297b8ad09910201ad9db4a1a145c884188",
+      "pr": 7385
+    },
+    {
+      "path": "crates/ui-egui/src/panels/paragraph/tests.rs",
+      "blob": "180f0b1fa1332269d8549c5c0515e5151160aef9",
+      "head": "70387fd0aeb4042db8aa404f21313b24bd0002ab",
+      "sha256": "2386aa5ad8a3ff76b15476dd624724a4ea817b0a0ae8ee5950a86b1a0f86bcbe",
+      "pr": 7385
+    },
+    {
+      "path": "crates/ui-egui/src/panels/tabs.rs",
+      "blob": "00814646c55a49abdde7572aff280ea4e4384531",
+      "head": "70387fd0aeb4042db8aa404f21313b24bd0002ab",
+      "sha256": "bbc0d3c7fb13ac2b1bd74a59ed6dafc00edb461342dd2031c6afd7edac94d29d",
+      "pr": 7385
+    },
+    {
+      "path": "crates/ui-egui/src/panels/tabs/tests.rs",
+      "blob": "e260db70abe28efcba801ab5e8a24e4234efe84a",
+      "head": "70387fd0aeb4042db8aa404f21313b24bd0002ab",
+      "sha256": "9a700d070ca250ecdce5bfb4e1db6a13f0b510b265bccd1397818e5eb6009222",
+      "pr": 7385
+    }
+  ],
+  "adaptation": [
+    "Current layer-tree snapshot and text_threads replace upstream Document::story_of; valid area frames expand once in thread order, selected groups include their type, locked/hidden frames included. Symbol definition resource art is not traversed; no persistent scope cache.",
+    "Character/Paragraph/font menu and Tabs send explicit story ids only on Selection-tool paths without existing id/ids. Direct engine commands and Type-tool range/caret paths retain their prior targets.",
+    "Mixed values read all scoped runs/paragraphs, including empty-frame insertion styles. Alignment and direction resolve per paragraph. Font previews/cancel and choice use the same scope.",
+    "Character/Paragraph Reset Panel preserve outer undo groups and group their supported commands into one step. Paragraph reset clears tabs. Tabs Clear All is enabled if a later story frame has stops.",
+    "Existing vertical controls share story scope. Newer upstream variable axes, anti-aliasing controls, Warichu and list/hyphenation dialogs are absent locally and are not claimed by this adaptation."
+  ],
+  "behavior_sources": [
+    {
+      "url": "https://helpx.adobe.com/illustrator/desktop/design-with-text/add-manage-text/create-text-threads-between-objects.html", "provenance_marker": "brand-ok: public behavior reference"
+    },
+    {
+      "url": "https://helpx.adobe.com/illustrator/desktop/design-with-text/edit-format-text/adjust-line-and-character-spacing.html", "provenance_marker": "brand-ok: public behavior reference"
+    }
+  ],
+  "behavior_qualification": "Whole-story targeting, including locked/hidden frames, is Vectnor’s own rule. Public docs describe continuous threads and selected-object text formatting; they do not prescribe this expansion. No vendor application/install was inspected.",
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5543,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_regressions": 8
+    },
+    "native_smoke": {
+      "status": "passed",
+      "native_ui_actions": {
+        "character_size_field_three_frames_18pt": true,
+        "single_menu_undo_redo_exact": true,
+        "paragraph_center_all_story_paragraphs": true,
+        "mixed_indent_display_blank": true,
+        "tabs_clear_enabled_for_later_story_frame": true,
+        "tabs_clear_menu_one_undo_redo_exact": true,
+        "screenshots_inspected": true
+      },
+      "story_source_and_indic_joiners_preserved": true,
+      "unrelated_type_unchanged": true,
+      "frame_transforms_retained": true,
+      "native_nodes_threads_and_png_roundtrip_exact": true,
+      "source_text_objects": 4,
+      "preferences_saved": false,
+      "native_binary_sha256": "f5588aa7529bde586e7696ed972bc2f2dddc829f881d9682777799ab87ecce60"
+    },
+    "builds": {
+      "native_app_cli": "passed, normal features",
+      "actual_web_wasm": "passed; existing missing_links.rs dead-code warning",
+      "local_bundle": {
+        "status": "refreshed locally",
+        "profile": "local development opt-level 1, debug info disabled",
+        "binaries": [
+          {
+            "binary": "Vectnor",
+            "before": "eebaec7dc5758d3b9cdb5c4c26a8cec181b001dba6e218d695f582acc88b276b",
+            "after": "f5588aa7529bde586e7696ed972bc2f2dddc829f881d9682777799ab87ecce60"
+          },
+          {
+            "binary": "vectnor-cli",
+            "before": "9686b6a259049fbfa6839a38f51bc5b5bdc919a126b149994a166c9254edd539",
+            "after": "9686b6a259049fbfa6839a38f51bc5b5bdc919a126b149994a166c9254edd539"
+          }
+        ]
+      }
+    },
+    "owned_ai": {
+      "comparison": "Exact document.inspect, entire document.node, threads, paragraph catalog, open result/warnings and both artboard PNGs; no canonicalization or ignored fields.",
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "original_frames_restored": 8,
+      "source_unchanged": true,
+      "artboard_pngs_identical": true
+    },
+    "performance": "No renderer, geometry or format algorithm change; general performance budgets not rerun. Scope rebuilds from a current document snapshot; deduplication and group/thread order have regressions. No speedup claim.",
+    "owner_instruction_files": "pre-existing edits preserved and excluded",
+    "no_new_dependencies_assets_fonts_or_translations": true
+  },
+  "upload": "none",
+  "catalog": {
+    "implemented": 20,
+    "pending": 242,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-13-story-formatting (gitignored)"
+}

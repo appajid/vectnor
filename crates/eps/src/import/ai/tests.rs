@@ -830,3 +830,99 @@ fn unsupported_painted_clip_combinations_decline_native_art_instead_of_losing_pa
         assert!(error.contains(message), "{error}");
     }
 }
+
+fn grouped_compound_clip_body(stops: &str, before_art: bool) -> String {
+    let square = rect_path(0.0, 0.0, 80.0, 80.0);
+    let compound = format!("*u\n0 Ae\n{stops}*U\n");
+    let painted = format!("{RED}{square}f\n");
+    format!("0 Ae\nq\n{}{}Q\n", if before_art { &compound } else { &painted }, if before_art { &painted } else { &compound })
+}
+
+/// Grouping clipping subpaths does not change the compound path's mask or its editable paths.
+#[test]
+fn grouped_compound_clips_are_subpaths_and_render_like_ungrouped() {
+    use vectnor_testkit::raster::{assert_rgb, render_artboard};
+    let clip = |x: f64| format!("{}h\nW\nn\n", rect_path(x, 0.0, x + 10.0, 10.0));
+    let (a, b, c) = (clip(0.0), clip(30.0), clip(60.0));
+    let plain = format!("{a}{b}{c}");
+    let oracle = read_ok(&layer(&grouped_compound_clip_body(&plain, true))).doc;
+    let expected = render_artboard(&oracle);
+    for (grouped, before) in [
+        (format!("0 Ae\nu\n{a}{b}{c}U\n"), false),
+        (format!("0 Ae\nu\n0 Ae\nu\n{a}{b}U\n0 Ae\nu\n{c}U\nU\n"), true),
+        (format!("0 Ae\nu\n{a}{b}U\n{c}"), true),
+    ] {
+        let doc = read_ok(&layer(&grouped_compound_clip_body(&grouped, before))).doc;
+        let nodes = art(&doc);
+        let NodeKind::Group { children, clip: true } = &nodes[0].kind else { panic!("compound mask did not clip its art") };
+        assert_eq!(children.len(), 2);
+        let NodeKind::Compound { children: subpaths, .. } = &children[0].kind else { panic!("mask is not a compound path") };
+        assert_eq!(subpaths.len(), 3);
+        assert!(subpaths.iter().all(|p| matches!(p.kind, NodeKind::Path { clipping: true, .. })));
+        let image = render_artboard(&doc);
+        assert_eq!(image, expected);
+        for x in [5, 35, 65] {
+            assert_rgb(&image, x, 95, [255, 0, 0], 1);
+        }
+        for (x, y) in [(20, 95), (50, 95), (75, 95), (5, 80)] {
+            assert_rgb(&image, x, y, [255, 255, 255], 1);
+        }
+    }
+    // The compound keeps its fill rule, including the hole between equal-winding contours.
+    let hole = format!("1 XR\n{}h\nW\nn\n{}h\nW\nn\n", rect_path(0.0, 0.0, 40.0, 40.0), rect_path(10.0, 10.0, 30.0, 30.0));
+    let oracle = read_ok(&layer(&grouped_compound_clip_body(&hole, true))).doc;
+    let grouped = read_ok(&layer(&grouped_compound_clip_body(&format!("0 Ae\nu\n{hole}U\n"), true))).doc;
+    let image = render_artboard(&grouped);
+    assert_eq!(image, render_artboard(&oracle));
+    assert_rgb(&image, 5, 95, [255, 0, 0], 1);
+    assert_rgb(&image, 20, 80, [255, 255, 255], 1);
+}
+
+/// Hundreds of clipping paths stay sibling subpaths and survive native serialization.
+#[test]
+fn grouped_compound_clips_keep_many_subpaths_across_native_reopen() {
+    use vectnor_testkit::raster::render_artboard;
+    let clips = format!("{}h\nW\nn\n", rect_path(0.0, 0.0, 10.0, 10.0)).repeat(300);
+    let doc = read_ok(&layer(&grouped_compound_clip_body(&format!("0 Ae\nu\n{clips}U\n"), false))).doc;
+    let back = vectnor_testkit::format::load(&vectnor_testkit::format::save(&doc, false)).unwrap();
+    for d in [&doc, &back] {
+        let nodes = art(d);
+        let NodeKind::Group { children, clip: true } = &nodes[0].kind else { panic!("art is not clipped") };
+        let NodeKind::Compound { children: subpaths, .. } = &children[0].kind else { panic!("mask is not a compound path") };
+        assert_eq!(subpaths.len(), 300);
+        assert!(subpaths.iter().all(|p| matches!(p.kind, NodeKind::Path { clipping: true, .. })));
+    }
+    let oracle = read_ok(&layer(&grouped_compound_clip_body(&clips, false))).doc;
+    assert_eq!(render_artboard(&back), render_artboard(&oracle));
+}
+
+/// The current compound-paint policy still applies after lifting grouped clipping paths.
+#[test]
+fn grouped_compound_clips_keep_shared_paint_and_refuse_incompatible_paints() {
+    use vectnor_testkit::raster::render_artboard;
+    let clip = |x: f64, paint: &str| format!("{paint}{}h\nW\nf\n", rect_path(x, 0.0, x + 10.0, 10.0));
+    let blue = "0 0 0 0 0 0 1 Xa\n";
+    let plain = format!("{}{}", clip(0.0, blue), clip(30.0, blue));
+    let grouped = format!("0 Ae\nu\n{plain}U\n");
+    let doc = read_ok(&layer(&grouped_compound_clip_body(&grouped, true))).doc;
+    let oracle = read_ok(&layer(&grouped_compound_clip_body(&plain, true))).doc;
+    assert_eq!(render_artboard(&doc), render_artboard(&oracle));
+    let mixed = format!("0 Ae\nu\n{}{}U\n", clip(0.0, blue), clip(30.0, RED));
+    let error = read(stream(&layer(&grouped_compound_clip_body(&mixed, true))).as_bytes()).unwrap_err();
+    assert!(error.contains("different paints"), "{error}");
+}
+
+/// Groups outside a compound path keep their existing clipping behavior.
+#[test]
+fn grouped_compound_clips_leave_standalone_groups_unchanged() {
+    let clip = format!("{}h\nW\nn\n", rect_path(0.0, 0.0, 10.0, 10.0));
+    for body in [format!("0 Ae\nu\n{clip}{clip}U\n"), format!("0 Ae\nq\n0 Ae\nu\n{clip}{clip}U\nQ\n")] {
+        let doc = read_ok(&layer(&body)).doc;
+        let nodes = art(&doc);
+        let mut at = &nodes[0];
+        if let NodeKind::Group { children, clip: false } = &at.kind {
+            at = &children[0];
+        }
+        assert!(matches!(at.kind, NodeKind::Group { clip: true, .. }));
+    }
+}

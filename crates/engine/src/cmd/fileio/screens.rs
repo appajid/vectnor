@@ -37,6 +37,7 @@ pub enum ScreenSize {
 impl ScreenSize {
     /// `2x` (or `2`), `100w`, `100h` or `72ppi`, in any case; positive numbers only.
     pub fn parse(s: &str) -> Option<Self> {
+        let s = vectnor_doc::digits::ascii_digits_one_number(s)?;
         let s = s.trim().to_ascii_lowercase();
         let num = |t: &str| t.trim().parse::<f64>().ok().filter(|v| v.is_finite() && *v > 0.0);
         if let Some(n) = s.strip_suffix("ppi") {

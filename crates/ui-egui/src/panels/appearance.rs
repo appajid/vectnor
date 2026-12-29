@@ -348,7 +348,7 @@ fn default_stack(app: &mut VectnorApp, ui: &mut Ui) {
         }
         chip(ui, Rect::from_min_size(pos2(r.left() + EYE_W + 76.0, r.center().y - 9.0), vec2(18.0, 18.0)), it.paint());
         if let AppearanceItem::Stroke(st) = it {
-            let w = app.session.stroke_unit().format(st.width);
+            let w = super::stroke::weight_text(app.session.stroke_unit(), st.width, true);
             text(ui, pos2(r.left() + EYE_W + 106.0, r.center().y), &w, false);
             stroke_notes(ui, Rect::from_min_max(pos2(r.left() + EYE_W + 166.0, r.top()), pos2(r.right() - 4.0, r.bottom())), st);
         }
@@ -451,9 +451,13 @@ fn stack(app: &mut VectnorApp, ui: &mut Ui, n: &Node, sel: Sel, object_row: Rect
             swatch_picker(app, ui, i);
         });
         if let AppearanceItem::Stroke(st) = it {
-            let fr = Rect::from_min_size(pos2(r.left() + EYE_W + 104.0, r.center().y - 12.0), vec2(56.0, 24.0));
+            let unit = app.session.stroke_unit();
+            let width = super::stroke::weight_width(ui, unit, Some(st.width), true).max(68.0);
+            let fr = Rect::from_min_size(pos2(cr.right() + 5.0, r.center().y - 13.0), vec2(width, 26.0));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(fr).layout(egui::Layout::left_to_right(egui::Align::Center)));
-            if let Some(w) = widgets::num_field(&mut child, ("ap-w", i), Some(st.width), app.session.stroke_unit(), 56.0) {
+            if let Some(w) =
+                widgets::weight_input(&mut child, ("ap-w", n.id, i), Some(st.width), unit, width, true, &super::stroke::weight_presets(unit))
+            {
                 app.run("appearance.setItem", json!({"index": i, "weight": w})).ok();
             }
             stroke_notes(ui, Rect::from_min_max(pos2(fr.right() + 6.0, r.top()), pos2(r.right() - 4.0, r.bottom())), st);
@@ -1035,6 +1039,18 @@ mod tests {
         out.shapes.iter().for_each(|c| texts(&c.shape, &mut v));
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         v.into_iter().map(|(_, t)| t).collect()
+    }
+
+    #[test]
+    fn ui_refresh_compact_weight_shows_units_without_rounding_the_model() {
+        let mut app = VectnorApp::new(vectnor_engine::Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
+        app.run("prefs.set", json!({"values":{"unitsStroke":"millimeters"}})).unwrap();
+        app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 40})).unwrap();
+        app.run("stroke.set", json!({"weight": 999.98765})).unwrap();
+        let texts = frame(&mut app);
+        assert!(texts.iter().any(|s| s == "352.8 mm"), "{texts:?}");
+        assert_eq!(super::super::current_stroke(&app).unwrap().width, 999.98765);
     }
 
     #[test]

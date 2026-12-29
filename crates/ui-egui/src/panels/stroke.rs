@@ -111,10 +111,66 @@ pub(crate) fn shown_weight(app: &VectnorApp, st: Option<&StrokeLayer>, mixed: &S
     (!mixed.weight).then(|| st.map_or(app.session.paint.stroke_width, |s| s.width))
 }
 
+/// Keep the unit visible in Appearance. Retain a significant digit for
+/// hairlines and enough precision to distinguish a whole point in larger units.
+pub(crate) fn weight_text(unit: Unit, pt: f64, compact: bool) -> String {
+    if !compact {
+        return unit.format(pt);
+    }
+    let v = unit.from_pt(pt);
+    let mut places = if v.abs() >= 10.0 { 1 } else { 2 };
+    while places < 4 && (unit.from_pt(1.0) < 10f64.powi(-places) || (v != 0.0 && v.abs() < 10f64.powi(-places))) {
+        places += 1;
+    }
+    let number = format!("{:.*}", places as usize, v);
+    format!("{} {}", number.trim_end_matches('0').trim_end_matches('.'), unit.suffix())
+}
+
+/// Plain steps visit each distinct preset or grid line. Fine and shifted steps
+/// work in points even when a change is too small to see in the compact label.
+pub(crate) fn weight_step(mut pt: f64, amount: f64, stops: &[f64], show: &dyn Fn(f64) -> String) -> f64 {
+    if !amount.is_finite() {
+        return pt;
+    }
+    if amount.fract() != 0.0 || amount.abs() >= 10.0 {
+        return (pt + amount).max(0.0);
+    }
+    let direction = amount.signum();
+    for _ in 0..amount.abs() as usize {
+        let label = show(pt);
+        let mut next = if direction > 0.0 { pt.floor() + 1.0 } else { pt.ceil() - 1.0 };
+        if show(next) == label {
+            next += direction;
+        }
+        for &stop in stops {
+            if (stop - pt) * direction > 0.0 && (next - stop) * direction > 0.0 && show(stop) != label {
+                next = stop;
+            }
+        }
+        pt = next.max(0.0);
+    }
+    pt
+}
+
+/// Match the actual field font. Allow 14 points for the text inset and
+/// 34 for both spinner buttons, or 15 for the compact stepper alone.
+pub(crate) fn weight_width(ui: &Ui, unit: Unit, weight: Option<f64>, compact: bool) -> f32 {
+    let measure = |pt| {
+        let sample = weight_text(unit, pt, compact);
+        ui.painter().layout_no_wrap(sample, egui::FontId::proportional(12.5), Tokens::get(ui.ctx()).text).size().x.ceil()
+    };
+    // Reserve room for a fractional value near the top of the stroke range
+    // so the dropdown stays still when the user steps across a digit boundary.
+    let reserved = measure(999.8888);
+    let actual = weight.map_or(0.0, measure);
+    reserved.max(actual) + if compact { 32.0 } else { 51.0 }
+}
+
 /// The weight spinner (Stroke panel, Control bar): Units > Stroke, presets, blank when mixed.
 pub(crate) fn weight_field(app: &mut VectnorApp, ui: &mut Ui, id: &str, weight: Option<f64>, width: f32) {
     let unit = app.session.stroke_unit();
-    if let Some(w) = widgets::spin_field(ui, id, weight, unit, width, 1.0, 0.0, &weight_presets(unit)) {
+    let width = width.max(weight_width(ui, unit, weight, false));
+    if let Some(w) = widgets::weight_input(ui, id, weight, unit, width, false, &weight_presets(unit)) {
         set(app, json!({"weight": w}));
     }
 }
@@ -478,6 +534,16 @@ pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ui_refresh_weight_steps_distinguish_labels_and_keep_fine_increments() {
+        let show = |v| weight_text(Unit::Millimeters, v, true);
+        let stops = weight_presets(Unit::Millimeters);
+        assert_eq!(weight_step(1.0, -1.0, &stops, &show), Unit::Millimeters.to_pt(0.25));
+        assert_eq!(weight_step(1.0, 1.0, &stops, &show), Unit::Millimeters.to_pt(0.5));
+        assert_eq!(weight_step(1.0, -0.1, &stops, &show), 0.9);
+        assert_eq!(weight_step(0.0, -1.0, &stops, &show), 0.0);
+    }
 
     #[test]
     fn dash_fields_roundtrip() {

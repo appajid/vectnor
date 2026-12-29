@@ -1932,7 +1932,7 @@ proptest! {
 
     /// A `.ai` whose editing data is damaged or hostile.
     #[test]
-    fn ai_editing_data_never_panics(cut in 0usize..3_000, edits in prop::collection::vec((0usize..3_000, prop::sample::select(vec!['0', '9', '-', '.', ' ', '\n', '(', ')', '/', ':', ';', '[', ']', '%', 'q', 'Q', 'W', 'u', 'U', 'L', 'k', 'x'])), 0..12), damage in prop::collection::vec((0usize..4_000, any::<u8>()), 0..4)) {
+    fn ai_editing_data_never_panics(cut in 0usize..3_000, edits in prop::collection::vec((0usize..3_000, prop::sample::select(vec!['0', '9', '-', '.', ' ', '\n', '(', ')', '/', ':', ';', '[', ']', '%', 'q', 'Q', 'W', 'u', 'U', 'L', 'k', 'x'])), 0..12), damage in prop::collection::vec((0usize..4_000, any::<u8>()), 0..4), bounding in any::<bool>()) {
         let text = mutate_text(&editing_text(), cut, &edits);
         let mut private = [b"%AI24_ZStandard_Data".as_slice(), &zstd(&text)].concat();
         for (at, b) in damage {
@@ -1944,6 +1944,10 @@ proptest! {
         survive("mutated .ai editing data", || Some(vectnor_eps::layered_ai(&private, Document::new(100.0, 100.0), vec![], false).0))?;
         let file = vectnor_testkit::ai::ai_with_page_size(&private, "0 g 0 0 20 20 re f", 136.0, 136.0);
         survive("mutated .ai direct document", || vectnor_engine::cmd::fileio::load("x.ai", &file).ok().map(|l| l.doc))?;
+        if bounding {
+            let opts = vectnor_engine::cmd::fileio::LoadOptions { crop: vectnor_pdf::CropTo::Bounding, ..Default::default() };
+            survive("mutated .ai bounding crop", || vectnor_engine::cmd::fileio::load_with("x.ai", &file, &opts).ok().map(|l| l.doc))?;
+        }
     }
 }
 
@@ -2006,6 +2010,9 @@ fn arb_ai_token() -> impl Strategy<Value = String> {
             "U",
             "*u",
             "*U",
+            "*u u 0 0 m 0 10 L 10 10 L 10 0 L h W n U *U",
+            "*u u u 0 0 m 10 0 L h W n U U *U",
+            "*u u 0 0 m 10 0 L h W n *U",
             "q",
             "Q",
             "LB",

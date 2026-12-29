@@ -147,7 +147,7 @@ fn indic_base_and_vowel_sign_use_the_same_fallback_face() {
         }
         builder.build()
     }
-    let db = FontDb::with_font_dirs(vec![]);
+    let db = FontDb::without_craft_fonts(vec![]);
     assert_eq!(db.add_font(font("Cluster Bare", false)), 1);
     assert_eq!(db.add_font(font("Cluster Whole", true)), 1);
     let bare = db.face("Cluster Bare", "Regular").unwrap();

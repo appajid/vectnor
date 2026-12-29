@@ -10,6 +10,150 @@ use crate::theme::Tokens;
 use crate::widgets::{self, dim_label, divider, section_header};
 use crate::{VectnorApp, icons};
 
+/// A floating Properties panel draws after the canvas. Remember which field
+/// owns the text so that a press can use its new value for the very first dab.
+#[derive(Clone)]
+struct BrushEdit {
+    id: egui::Id,
+    frame: u64,
+    document: u64,
+    tool: &'static str,
+    key: &'static str,
+    before: Option<f64>,
+    unit: Unit,
+    bare: Unit,
+}
+
+const BRUSH_EDIT: &str = "properties-brush-edit";
+
+pub(crate) fn commit_before_press(app: &mut VectnorApp, ctx: &egui::Context) {
+    let Some(edit) = ctx.data_mut(|d| {
+        let id = egui::Id::new(BRUSH_EDIT);
+        let edit = d.get_temp::<BrushEdit>(id);
+        d.remove::<BrushEdit>(id);
+        edit
+    }) else {
+        return;
+    };
+    let Some(st) = app.session.active() else { return };
+    if edit.frame.saturating_add(1) < ctx.cumulative_frame_nr()
+        || edit.document != st.uid
+        || edit.tool != app.session.tool_id()
+        || st.selection.has_objects_or_guides()
+        || !st.selection.slices.is_empty()
+        || ctx.input(|i| i.key_pressed(egui::Key::Escape))
+    {
+        return;
+    }
+    let options = app.session.tool_options();
+    if options[edit.key].as_f64() != edit.before {
+        return;
+    }
+    let Some(buf) = ctx.data(|d| d.get_temp::<String>(edit.id)) else { return };
+    if ctx.data(|d| d.get_temp::<String>(edit.id.with("shown"))).as_ref() == Some(&buf) {
+        return;
+    }
+    let number = || vectnor_doc::parse_number(&buf.replace(['%', '°'], ""));
+    let value = match edit.key {
+        "width" | "height" if edit.unit == app.session.general_unit() && edit.bare == widgets::typed_unit(ctx, edit.unit) => {
+            edit.bare.parse(&buf).map(|v| v.clamp(0.5, 10_000.0))
+        }
+        "intensity" if options["usePressure"] != true => number().map(|v| v.round().clamp(1.0, 100.0) / 100.0),
+        "rate" => number().map(|v| v.round().clamp(-180.0, 180.0)),
+        "complexity" => number().map(|v| v.round().clamp(0.0, 15.0)),
+        _ => None,
+    };
+    if let Some(v) = value {
+        // Prevent lost_focus from applying the edit again after the press.
+        ctx.data_mut(|d| d.remove::<String>(edit.id));
+        app.run("tool.setOption", json!({"tool":edit.tool, "key":edit.key, "value":v})).ok();
+    }
+}
+
+/// Dialogs available without an artwork target. Do not invoke action-only toolbar
+/// double clicks (Hand, Zoom, Print Tiling) from Properties.
+fn tool_section(app: &mut VectnorApp, ui: &mut Ui, document: u64) {
+    use vectnor_tools::distort::liquify::LiquifyKind;
+    let tool = app.session.tool_id();
+    let kind = LiquifyKind::parse(tool);
+    if kind.is_none()
+        && !crate::dialogs::freehand::TOOLS.contains(&tool)
+        && !vectnor_tools::settings::SYMBOLISM.contains(&tool)
+        && !matches!(tool, "eyedropper" | "blend" | "perspectiveGrid" | "flare")
+    {
+        return;
+    }
+    section_header(ui, tl!("Tool Options"));
+    if let Some(kind) = kind {
+        let opts = app.session.tool_options_of(tool);
+        let unit = app.session.general_unit();
+        let pressure = opts["usePressure"].as_bool().unwrap_or(false);
+        let mut changes = serde_json::Map::new();
+        ui.data_mut(|d| d.remove::<BrushEdit>(egui::Id::new(BRUSH_EDIT)));
+        let remember = |ui: &Ui, id: egui::Id, key: &'static str| {
+            if ui.memory(|m| m.has_focus(id)) {
+                let edit = BrushEdit {
+                    id,
+                    frame: ui.ctx().cumulative_frame_nr(),
+                    document,
+                    tool,
+                    key,
+                    before: opts[key].as_f64(),
+                    unit,
+                    bare: widgets::typed_unit(ui.ctx(), unit),
+                };
+                ui.data_mut(|d| d.insert_temp(egui::Id::new(BRUSH_EDIT), edit));
+            }
+        };
+        // Scope the edit buffer to the document, tool and interpretation of its input.
+        // recessed_text commits an outside press before the docked canvas handles it.
+        ui.push_id(("liquify-options", document, tool), |ui| {
+            for (key, label) in [("width", tl!("Width:")), ("height", tl!("Height:"))] {
+                widgets::label_row(ui, label, 90.0, |ui| {
+                    let id = (key, unit.label(), widgets::typed_unit(ui.ctx(), unit).label());
+                    if let Some(value) = widgets::num_field(ui, id, opts[key].as_f64(), unit, 104.0) {
+                        changes.insert(key.into(), json!(value.clamp(0.5, 10_000.0)));
+                    }
+                    remember(ui, ui.id().with(id), key);
+                });
+            }
+            widgets::label_row(ui, tl!("Intensity:"), 90.0, |ui| {
+                ui.add_enabled_ui(!pressure, |ui| {
+                    let v = opts["intensity"].as_f64().unwrap_or(0.5);
+                    if let Some(percent) = widgets::range_field(ui, ("intensity", pressure), (v * 100.0).round(), 1.0..=100.0, "%", 0, 104.0)
+                        && !pressure
+                    {
+                        changes.insert("intensity".into(), json!(percent / 100.0));
+                    }
+                    remember(ui, ui.id().with(("intensity", pressure)), "intensity");
+                });
+            });
+            let extra = if kind == LiquifyKind::Twirl {
+                Some(("rate", tl!("Twirl Rate:"), -180.0..=180.0, "°"))
+            } else if kind.has_affects() {
+                Some(("complexity", tl!("Complexity:"), 0.0..=15.0, ""))
+            } else {
+                None
+            };
+            if let Some((key, label, range, suffix)) = extra {
+                widgets::label_row(ui, label, 90.0, |ui| {
+                    if let Some(value) = widgets::range_field(ui, key, opts[key].as_f64().unwrap_or_default(), range, suffix, 0, 104.0) {
+                        changes.insert(key.into(), json!(value));
+                    }
+                    remember(ui, ui.id().with(key), key);
+                });
+            }
+        });
+        if !changes.is_empty() {
+            app.run("tool.setOption", json!({"tool": tool, "values": changes})).ok();
+        }
+    }
+    if widgets::flat_button(ui, tl!("Tool Options…"), ui.available_width()).clicked() {
+        app.run("tool.options", json!({"tool": tool})).ok();
+    }
+    divider(ui);
+}
+
 pub fn show(app: &mut VectnorApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let Some(st) = app.session.active() else {
@@ -35,6 +179,10 @@ pub fn show(app: &mut VectnorApp, ui: &mut Ui) {
         return;
     }
     if first.is_none() {
+        if !st.selection.has_objects_or_guides() && st.selection.slices.is_empty() {
+            let document = st.uid;
+            tool_section(app, ui, document);
+        }
         document_sections(app, ui);
         return;
     }
@@ -582,6 +730,81 @@ mod tests {
         let b = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Default::default() };
         frame(app, ctx, vec![Event::PointerMoved(at), b(true)]);
         frame(app, ctx, vec![b(false)]);
+    }
+
+    #[test]
+    fn ui_refresh_tool_options_follow_the_active_tool() {
+        let mut app = VectnorApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
+        let ctx = egui::Context::default();
+        for tool in ["pen", "scallop", "twirl", "eraser", "selection"] {
+            app.select_tool(tool);
+            let texts = frame(&mut app, &ctx, vec![]);
+            let has = |label: &str| texts.iter().any(|(s, _)| s == label);
+            assert_eq!(has("Tool Options…"), matches!(tool, "scallop" | "twirl" | "eraser"), "{tool}");
+            assert_eq!(has("Intensity:"), matches!(tool, "scallop" | "twirl"));
+            assert_eq!(has("Complexity:"), tool == "scallop");
+            assert_eq!(has("Twirl Rate:"), tool == "twirl");
+        }
+    }
+
+    #[test]
+    fn ui_refresh_liquify_edit_commit_cancel_and_dialog() {
+        let mut app = VectnorApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 100, "units": "points"})).unwrap();
+        app.select_tool("scallop");
+        let ctx = egui::Context::default();
+        let key = |key| Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+        let texts = frame(&mut app, &ctx, vec![]);
+        click(&mut app, &ctx, &texts, "100 pt");
+        frame(&mut app, &ctx, vec![Event::Text("2 in".into())]);
+        frame(&mut app, &ctx, vec![key(egui::Key::Enter)]);
+        assert_eq!(app.session.tool_options()["width"], 144.0);
+        let texts = frame(&mut app, &ctx, vec![]);
+        click(&mut app, &ctx, &texts, "144 pt");
+        frame(&mut app, &ctx, vec![Event::Text("77".into())]);
+        frame(&mut app, &ctx, vec![key(egui::Key::Escape)]);
+        assert_eq!(app.session.tool_options()["width"], 144.0);
+        let texts = frame(&mut app, &ctx, vec![]);
+        click(&mut app, &ctx, &texts, "Tool Options…");
+        assert_eq!(app.ui.dialog.as_ref().unwrap().kind, crate::dialogs::liquify::KIND);
+    }
+
+    #[test]
+    fn ui_refresh_floating_edit_reaches_the_first_dab_only_for_its_tool() {
+        let mut app = VectnorApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
+        app.select_tool("scallop");
+        let ctx = egui::Context::default();
+        let texts = frame(&mut app, &ctx, vec![]);
+        click(&mut app, &ctx, &texts, "100 pt");
+        frame(&mut app, &ctx, vec![Event::Text("75".into())]);
+        commit_before_press(&mut app, &ctx);
+        assert_eq!(app.session.tool_options()["width"], 75.0);
+        let texts = frame(&mut app, &ctx, vec![]);
+        click(&mut app, &ctx, &texts, "75 pt");
+        frame(&mut app, &ctx, vec![Event::Text("20".into())]);
+        app.select_tool("twirl");
+        commit_before_press(&mut app, &ctx);
+        assert_eq!(app.session.tool_options()["width"], 75.0);
+    }
+
+    #[test]
+    fn ui_refresh_options_require_an_empty_selection() {
+        let mut app = VectnorApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
+        app.run("shape.rectangle", json!({"x": 1, "y": 2, "width": 10, "height": 20})).unwrap();
+        app.select_tool("twirl");
+        let ctx = egui::Context::default();
+        let shown = |a: &mut VectnorApp| frame(a, &ctx, vec![]).iter().any(|(s, _)| s == "Tool Options…");
+        assert!(!shown(&mut app));
+        app.run("select.set", json!({"ids":[]})).unwrap();
+        assert!(shown(&mut app));
+        app.session.active_mut().unwrap().selection.guides.push(0);
+        assert!(!shown(&mut app));
+        app.session.active_mut().unwrap().selection.clear();
+        app.session.active_mut().unwrap().selection.slices.push(vectnor_doc::NodeId(1));
+        assert!(!shown(&mut app));
     }
 
     /// #921: with the Gradient tool, a Gradient section: the type, and for a freeform gradient

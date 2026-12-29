@@ -1,0 +1,424 @@
+{
+  "repository": "https://github.com/storytold/vectorcraft",
+  "local_parent": "8e02dbe55691a85b9cddc8ffa140b3a1c10941c8",
+  "query": "updated:>=2026-12-16T03:27:58Z",
+  "scan_utc": "2026-12-16T04:49Z",
+  "results": [
+    {
+      "number": 12365,
+      "title": "Show center guide on unfilled path hover",
+      "created_at": "2026-12-16T03:58:47Z",
+      "updated_at": "2026-12-16T04:05:37Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12365",
+      "head": "a7457f5a1e39d8aaa6346256515a8ea875bc073e",
+      "repo": "https://github.com/yoriswind/vectorcraft",
+      "verified": [
+        {
+          "path": "crates/doc/src/hit.rs",
+          "sha": "d89788008eabd1ae82fa6e88a6d6ab609be4dd87",
+          "sha256": "fb9a9f07de930109f1915a7012b9e7e30949561cd30e6545ea1c4e3e5b236dda"
+        },
+        {
+          "path": "crates/tools/src/select.rs",
+          "sha": "c2886d02d09487be5c429a69ccc0ce1656e49a2c",
+          "sha256": "f965ee736a759f7b1936e2e49174eed75652703572b975211d5ad900a6a773bc"
+        },
+        {
+          "path": "crates/tools/src/select/tests.rs",
+          "sha": "5562c3de8fd7d80e18597e7a45981eb9109617c8",
+          "sha256": "d259e4b7d4e0b4e8858986de5598a97e33e9306f079328a948bac516b1a570ed"
+        },
+        {
+          "path": "LICENSE-MIT",
+          "sha": "ac0ca44a4bfdf33240b8a5bcc76ae3b8df5ac388",
+          "sha256": "8b6025dc4b707e0fb08b9c2054096f1be3ae61529399aa2c348dec676562dc71"
+        }
+      ],
+      "merged_at": null,
+      "review": "Adapted. Label the center of a closed stroke-only path without changing the press target."
+    },
+    {
+      "number": 12340,
+      "title": "Keep stroke weight units visible in narrow panels",
+      "created_at": "2026-12-15T22:25:04Z",
+      "updated_at": "2026-12-16T03:38:29Z",
+      "merged_at": "2026-12-16T03:38:28Z",
+      "state": "closed",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12340",
+      "head": "d310cecfe9037e14aab5cec4abd3993fdee63fec",
+      "repo": "https://github.com/dotCooCoo/vectorcraft",
+      "verified": [
+        {
+          "path": "crates/ui-egui/src/fields.rs",
+          "sha": "e5b4132071ad4094ce294229b01d80d286387b79",
+          "sha256": "da0b274070a74c822fd0dddd0ef67846dfb7309e79bfd70383fc4be79b16927e"
+        },
+        {
+          "path": "crates/ui-egui/src/panels/appearance.rs",
+          "sha": "04ea205c814520c1ff3ac378c7e7315e2d33a523",
+          "sha256": "192137d8e0304e416a869d39a28b8755751461e863bf2007f6c48ef991f84dd3"
+        },
+        {
+          "path": "crates/ui-egui/src/panels/stroke.rs",
+          "sha": "6ac526fae0bf4371d7bc84b0f04c5217c084ecc7",
+          "sha256": "68ddb5c0ec7553347a9a7a989fe1c2cf8f1a9167bfc11e911af2fe436c7ba1a0"
+        },
+        {
+          "path": "LICENSE-MIT",
+          "sha": "ac0ca44a4bfdf33240b8a5bcc76ae3b8df5ac388",
+          "sha256": "8b6025dc4b707e0fb08b9c2054096f1be3ae61529399aa2c348dec676562dc71"
+        }
+      ],
+      "review": "Adapted. Keep weight units readable and separate compact display from the stored value."
+    },
+    {
+      "number": 12325,
+      "title": "Properties: the active tool's options show with nothing selected",
+      "created_at": "2026-12-15T19:56:21Z",
+      "updated_at": "2026-12-16T04:46:28Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12325",
+      "head": "d7050d8a7bd3875883f2c6eb33aad56befe13c2c",
+      "repo": "https://github.com/dotCooCoo/vectorcraft",
+      "verified": [
+        {
+          "path": "crates/ui-egui/src/panels/properties.rs",
+          "sha": "5e29ea7dacf662d6937f47b3ab1480b95de92476",
+          "sha256": "be437ff7b47e00b053410daff2e4db9b004b564cd9abd8fe29cc279f150c5f44"
+        },
+        {
+          "path": "crates/ui-egui/src/panels/properties/tool_section.rs",
+          "sha": "6c6f98a5f3e5c426416cf03b4ad50db213a6ca6a",
+          "sha256": "455e16c4802615d109414ebf6d982a0b12e3c0bcbced1561f06a7c0b3a654a11"
+        },
+        {
+          "path": "crates/ui-egui/src/toolbar.rs",
+          "sha": "7c58ec6c20a7af56ba9435d0e54a3aa79271e526",
+          "sha256": "fe238b12bf35808c3d482e5758a316e41d720813c6b7b6e9d465ee427ffd44ea"
+        },
+        {
+          "path": "LICENSE-MIT",
+          "sha": "ac0ca44a4bfdf33240b8a5bcc76ae3b8df5ac388",
+          "sha256": "8b6025dc4b707e0fb08b9c2054096f1be3ae61529399aa2c348dec676562dc71"
+        }
+      ],
+      "merged_at": null,
+      "review": "Adapted for locally supported dialogs. Surface tool options and Liquify controls when there is no selection."
+    },
+    {
+      "number": 12286,
+      "title": "Show Smart Guides labels near Selection anchors",
+      "created_at": "2026-12-15T15:54:43Z",
+      "updated_at": "2026-12-16T04:28:07Z",
+      "merged_at": "2026-12-16T04:28:06Z",
+      "state": "closed",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12286",
+      "head": "fec23bb21e80cab2608844a5b53b1cc27221a7fe",
+      "repo": "https://github.com/dotCooCoo/vectorcraft",
+      "verified": [
+        {
+          "path": "crates/doc/src/hit.rs",
+          "sha": "2c2add56a01fb05ed1baa8a20013d2418a610b8d",
+          "sha256": "9349355f657b847e6597e04353eea0c4308f66875ef7dcba4daf9e67ff390de5"
+        },
+        {
+          "path": "crates/tools/src/select.rs",
+          "sha": "1c7769668d8a317af1adfb25c0bc2b6b1f26e59f",
+          "sha256": "a1c4e52268e531725a0983ed955c7ab5d1309110784d1624942899cf6f658fee"
+        },
+        {
+          "path": "crates/ui-egui/src/canvas/tool_adapter.rs",
+          "sha": "2100d13477913699c02a871f6c008d25443499ef",
+          "sha256": "39ecde74f01a09915131c33b708104e9dbf2e809303f30cb1a902cea93250f9a"
+        },
+        {
+          "path": "LICENSE-MIT",
+          "sha": "ac0ca44a4bfdf33240b8a5bcc76ae3b8df5ac388",
+          "sha256": "8b6025dc4b707e0fb08b9c2054096f1be3ae61529399aa2c348dec676562dc71"
+        }
+      ],
+      "review": "Adapted for ordinary paths and single points. Additional labels check clip boundaries and cover in the local hit model."
+    },
+    {
+      "number": 12366,
+      "title": "Fonts: a font file written again before its faces load is read anew",
+      "created_at": "2026-12-16T04:37:03Z",
+      "updated_at": "2026-12-16T04:39:43Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12366",
+      "merged_at": null,
+      "review": "Defer until per-file stamps and rescan invalidation are available. The local font catalog checks folders and retains loaded faces by path. A late-load guard alone would leave old faces in use."
+    },
+    {
+      "number": 12364,
+      "title": "Add a press-length tester for Hold Shortcuts",
+      "created_at": "2026-12-16T03:17:14Z",
+      "updated_at": "2026-12-16T04:30:19Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12364",
+      "merged_at": null,
+      "review": "Skip for now. No matching Hold Shortcuts preference or delay tester in the local key editor."
+    },
+    {
+      "number": 12363,
+      "title": "Images: gray and RGB images are drawn in sRGB from the ICC profile their file embeds",
+      "created_at": "2026-12-16T02:16:20Z",
+      "updated_at": "2026-12-16T04:24:27Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12363",
+      "merged_at": null,
+      "review": "Review embedded ICC decoding separately with printing and export. It changes rendered colors."
+    },
+    {
+      "number": 12359,
+      "title": "Fonts: desktop builds read the fonts from a folder beside the program",
+      "created_at": "2026-12-16T01:02:38Z",
+      "updated_at": "2026-12-16T03:42:11Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12359",
+      "merged_at": null,
+      "review": "Skip the desktop font packaging switch. Preserve current bundled and optional font behavior."
+    },
+    {
+      "number": 12339,
+      "title": "Test lint: wall-clock decides each .elapsed() by its receiver",
+      "created_at": "2026-12-15T22:17:14Z",
+      "updated_at": "2026-12-16T03:47:37Z",
+      "merged_at": "2026-12-16T03:47:37Z",
+      "state": "closed",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12339",
+      "review": "Skip. The targeted upstream wall-clock lint is outside the local CI toolset."
+    },
+    {
+      "number": 12334,
+      "title": "PDF export: Preserve Numbers converts a CMYK image tagged with another CMYK profile",
+      "created_at": "2026-12-15T21:11:35Z",
+      "updated_at": "2026-12-16T04:47:50Z",
+      "merged_at": "2026-12-16T04:47:49Z",
+      "state": "closed",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12334",
+      "review": "Defer PDF output changes until tagged CMYK images and destination profiles can be verified together."
+    },
+    {
+      "number": 12332,
+      "title": "Paste: a picture's address and its bitmap must come from the same copy",
+      "created_at": "2026-12-15T21:03:19Z",
+      "updated_at": "2026-12-16T03:57:51Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12332",
+      "merged_at": null,
+      "review": "Review clipboard generation matching separately with native paste backends and simulated copy changes."
+    },
+    {
+      "number": 12321,
+      "title": "Reselect keeps the original selection context",
+      "created_at": "2026-12-15T19:25:39Z",
+      "updated_at": "2026-12-16T04:43:02Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12321",
+      "merged_at": null,
+      "review": "Defer. Reselect currently keeps command parameters and object IDs. Replaying appearance targets and selection context also needs history and isolation tests."
+    },
+    {
+      "number": 12314,
+      "title": "Text Wrap: rebuild outlines after measuring type on open",
+      "created_at": "2026-12-15T18:26:41Z",
+      "updated_at": "2026-12-16T04:47:40Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12314",
+      "merged_at": null,
+      "review": "Review font restoration, outline invalidation and wrap reflow together with the text backlog."
+    },
+    {
+      "number": 12295,
+      "title": "Strokes: option to leave out the round lobe inside tight curves",
+      "created_at": "2026-12-15T16:25:37Z",
+      "updated_at": "2026-12-16T04:32:59Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12295",
+      "merged_at": null,
+      "review": "Defer. Stroke outline changes require agreement between drawing, hit testing and expansion."
+    },
+    {
+      "number": 12294,
+      "title": "Appearance: edits of a compound's member and of several objects change the row shown",
+      "created_at": "2026-12-15T16:24:10Z",
+      "updated_at": "2026-12-16T04:35:52Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12294",
+      "merged_at": null,
+      "review": "Defer compound appearance ownership. Editing the displayed member requires coordinated command targeting across selected objects."
+    },
+    {
+      "number": 12280,
+      "title": "Outline Stroke: thick strokes on heavily scalloped paths are outlined",
+      "created_at": "2026-12-15T14:43:52Z",
+      "updated_at": "2026-12-16T04:31:00Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12280",
+      "merged_at": null,
+      "review": "Defer until the stroke outline and checked geometry changes can be tested together."
+    },
+    {
+      "number": 12258,
+      "title": "Gradient: Add contour fills and strokes",
+      "created_at": "2026-12-15T08:19:30Z",
+      "updated_at": "2026-12-16T03:45:47Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12258",
+      "merged_at": null,
+      "review": "Defer contour paint until a native representation, renderer and document round trip can ship together."
+    },
+    {
+      "number": 12137,
+      "title": "Simulate character overprints in composite printing",
+      "created_at": "2026-12-14T04:29:54Z",
+      "updated_at": "2026-12-16T04:16:03Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12137",
+      "merged_at": null,
+      "review": "Defer until per-character overprint behavior is verified in both composite printing and live PDF text."
+    },
+    {
+      "number": 12093,
+      "title": "Measure rotated selections along the page axes",
+      "created_at": "2026-12-14T00:18:18Z",
+      "updated_at": "2026-12-16T04:25:37Z",
+      "merged_at": "2026-12-16T04:25:37Z",
+      "state": "closed",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12093",
+      "review": "Defer. Page-axis readouts must agree with object.setBounds, proportional transforms, live shapes and fixed pivots across panels."
+    },
+    {
+      "number": 12007,
+      "title": "Create Font imports editable WOFF outlines",
+      "created_at": "2026-12-13T17:24:04Z",
+      "updated_at": "2026-12-16T04:34:33Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/12007",
+      "merged_at": null,
+      "review": "Defer WOFF import until the font authoring workflow exists locally."
+    },
+    {
+      "number": 11994,
+      "title": "Create Font authors version, credits, and licensing metadata",
+      "created_at": "2026-12-13T15:24:52Z",
+      "updated_at": "2026-12-16T04:31:13Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/11994",
+      "merged_at": null,
+      "review": "Defer font licensing metadata until a font authoring/export workflow exists locally."
+    },
+    {
+      "number": 11963,
+      "title": "Add a live SVG Source panel for path and ID edits",
+      "created_at": "2026-12-13T11:17:59Z",
+      "updated_at": "2026-12-16T04:05:40Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/11963",
+      "merged_at": null,
+      "review": "Defer. A writable SVG source panel needs guarded document updates and stable mapping between SVG and native nodes."
+    },
+    {
+      "number": 11941,
+      "title": "macOS: Add signed Finder previews with bounded reads",
+      "created_at": "2026-12-13T06:16:43Z",
+      "updated_at": "2026-12-16T04:46:11Z",
+      "merged_at": "2026-12-16T04:46:04Z",
+      "state": "closed",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/11941",
+      "review": "Skip. Signed Finder extensions require a distribution and signing plan for the native .vcnr format."
+    },
+    {
+      "number": 11866,
+      "title": "fix(engine,render): measure placed bounds by drawn art and ignore empty clipping groups",
+      "created_at": "2026-12-12T17:10:13Z",
+      "updated_at": "2026-12-16T03:32:27Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/11866",
+      "merged_at": null,
+      "review": "Defer placed bounds changes until empty clips, hidden descendants and placement scale are covered by file fixtures."
+    },
+    {
+      "number": 11135,
+      "title": "Test both language-data paths before the RFC-0093 cutover",
+      "created_at": "2026-12-07T06:21:45Z",
+      "updated_at": "2026-12-16T04:29:46Z",
+      "state": "open",
+      "display_url": "https://github.com/storytold/vectorcraft/pull/11135",
+      "merged_at": null,
+      "review": "Skip upstream language provider migration tests. Retain English UI and Indic document support."
+    }
+  ],
+  "verification": {
+    "ci_gates_passed": 8,
+    "tests_passed": 5634,
+    "failed": 0,
+    "existing_ignored": 4,
+    "focused_passed": 11,
+    "baseline_regressions": 4,
+    "builds": [
+      {
+        "name": "ci",
+        "exit_code": 0,
+        "elapsed_seconds": 615.26
+      },
+      {
+        "name": "native-build",
+        "exit_code": 0,
+        "elapsed_seconds": 89.6
+      },
+      {
+        "name": "web-build",
+        "exit_code": 0,
+        "elapsed_seconds": 78.9
+      }
+    ],
+    "bundle_sha256": {
+      "Vectnor": "ae0a5e3a06772aa548d207ec6cf817474a6552deb3433569b5ecb238ce996d81",
+      "vectnor-cli": "635af8ef11cf8438dadbefbe7ff73f8297193d9b63dd17ee60698bab18f187dc"
+    },
+    "supplied_ai": {
+      "status": "passed",
+      "comparison": "Exact JSON equality, without canonicalization or ignored fields",
+      "equal_results": {
+        "document.inspect": true,
+        "document.node": true,
+        "text.thread.info": true,
+        "paraStyle.list": true,
+        "document.setup": true
+      },
+      "open_result_and_warnings_unchanged": true,
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "artboards": [
+        {
+          "artboard": 0,
+          "before_sha256": "6982044fcccc7ca3881a0451f0e9a67f1cc6060468ad652fc8256c4ea532e75e",
+          "after_sha256": "6982044fcccc7ca3881a0451f0e9a67f1cc6060468ad652fc8256c4ea532e75e"
+        },
+        {
+          "artboard": 1,
+          "before_sha256": "c1c9f70a149eaa68a5079369fec18b4d62f8b2f45117cebed6cab47acc69b51d",
+          "after_sha256": "c1c9f70a149eaa68a5079369fec18b4d62f8b2f45117cebed6cab47acc69b51d"
+        }
+      ],
+      "source_sha256": "3e01d6b49c2e42291bc979d0e0812534ff6465c839584942745a7791f96b44e4",
+      "source_unchanged": true,
+      "cli_sha256": "635af8ef11cf8438dadbefbe7ff73f8297193d9b63dd17ee60698bab18f187dc"
+    },
+    "performance_ms": {
+      "old": {
+        "zoom_400": 25.16,
+        "open": 299.26,
+        "hit": 1.03
+      },
+      "updated": {
+        "zoom_400": 21.29,
+        "open": 310.21,
+        "hit": 1.05
+      }
+    }
+  }
+}

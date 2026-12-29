@@ -689,6 +689,18 @@ impl<'a> Reader<'a> {
             _ => self.close(what, |k| matches!(k, Kind::Clip))?,
         };
         let Frame { kind, children: mut kids, gs, clips, hidden: opened_hidden, .. } = f;
+        // Within a compound path, groups containing only clipping paths merely group its
+        // subpaths. Carry the clipping indexes as well as the paths through intervening groups.
+        // Other groups keep the reader's existing clipping behavior.
+        if matches!(kind, Kind::Group) && !clips.is_empty() && clips.len() == kids.len() && self.in_compound() {
+            for kid in kids {
+                if let Some(parent) = self.frames.last_mut() {
+                    parent.clips.push(parent.children.len());
+                }
+                self.add(kid, opened_hidden || hidden)?;
+            }
+            return Ok(());
+        }
         // A compound path of clipping paths clips its clipping group.
         let clipping = matches!(kind, Kind::Compound) && !clips.is_empty();
         let node = match kind {
@@ -724,6 +736,18 @@ impl<'a> Reader<'a> {
             f.clips.push(f.children.len());
         }
         self.add(node, opened_hidden || hidden)
+    }
+
+    /// A compound path is open with only ordinary groups between it and this container.
+    fn in_compound(&self) -> bool {
+        for frame in self.frames.iter().rev() {
+            match frame.kind {
+                Kind::Group => {}
+                Kind::Compound => return true,
+                _ => return false,
+            }
+        }
+        false
     }
 
     /// `kids` with the clipping paths among them (indexes `clips`) first, several as one compound

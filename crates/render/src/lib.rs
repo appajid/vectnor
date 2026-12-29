@@ -1818,17 +1818,20 @@ fn text_geom_snapped(t: &TextObject, snap: Option<Affine>) -> TextGeom {
     }
     let mut runs = vec![BezPath::new(); t.runs.len()];
     let mut all = BezPath::new();
-    // Per run: is its family missing, and the face its glyphs should come from.
+    let file = db.file_faces(t);
+    // Carried file faces are not substituted fonts or glyphs.
     let faces: Vec<(bool, Option<u32>)> = t
         .runs
         .iter()
-        .map(|r| match db.resolve(&r.style.font_family, &r.style.font_style) {
+        .enumerate()
+        .map(|(i, r)| match (file.get(i).and_then(Option::as_ref), db.resolve(&r.style.font_family, &r.style.font_style)) {
+            (Some(face), _) => (false, Some(face.id())),
             // The version the type names, when it's installed (see `FontDb::face_version`).
-            Some((f, m)) => {
-                let face = db.face_version(&r.style.font_family, &r.style.font_style, r.style.font_version.as_deref()).unwrap_or(f);
+            (None, Some((f, m))) => {
+                let face = db.style_face(&r.style).unwrap_or(f);
                 (m == vectnor_text::FontMatch::Missing, Some(face.id()))
             }
-            None => (true, None),
+            (None, None) => (true, None),
         })
         .collect();
     let (mut substituted_fonts, mut substituted_glyphs) = (BezPath::new(), BezPath::new());

@@ -307,3 +307,30 @@ fn every_feature_saves_and_reopens() {
     assert_eq!((l2.fit_scale, l2.lines.len()), (l.fit_scale, l.lines.len()));
     assert_eq!(l2.inlines.iter().map(|i| i.bounds).collect::<Vec<_>>(), l.inlines.iter().map(|i| i.bounds).collect::<Vec<_>>());
 }
+
+#[test]
+fn world_ready_is_undoable_and_survives_native_save() {
+    let mut s = session();
+    let id = area(&mut s, 220.0, 400.0, "తెలుగు క్షి\nहिन्दी क्षि\nEnglish", json!({}));
+    let original = text(&s, id);
+    s.execute("text.setFormat", &json!({"id": id.0, "composer":"worldReady"})).unwrap();
+    let changed = text(&s, id);
+    assert!(changed.paragraph_styles().iter().all(|p| p.composer == Composer::WorldReadyParagraph));
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(text(&s, id), original);
+    s.execute("edit.redo", &json!({})).unwrap();
+    assert_eq!(text(&s, id), changed);
+    let back = vectnor_format::load(&vectnor_format::save(&s.doc().unwrap().doc, false)).unwrap();
+    let NodeKind::Text(t) = &back.node(id).unwrap().kind else { panic!("text") };
+    assert_eq!(serde_json::to_value(t).unwrap(), serde_json::to_value(&changed).unwrap());
+    let (reopened, before) = (lay(t), lay(&changed));
+    assert_eq!(reopened.bounds, before.bounds);
+    assert_eq!(reopened.glyphs.len(), before.glyphs.len());
+    for (a, b) in reopened.glyphs.iter().zip(&before.glyphs) {
+        assert_eq!((a.gid, a.byte, a.len, a.origin), (b.gid, b.byte, b.len, b.origin));
+    }
+    let bytes = serde_json::to_string(t).unwrap();
+    assert!(bytes.contains("worldReady") && !bytes.contains("worldReadyParagraph"));
+    assert!(s.execute("text.setFormat", &json!({"id":id.0,"composer":"unknown"})).is_err());
+    assert_eq!(text(&s, id), changed);
+}

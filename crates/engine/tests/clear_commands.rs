@@ -84,15 +84,18 @@ fn clear_compound_and_member_together_deletes_the_compound() {
 fn cut_compound_member_keeps_copy_and_delete_targets_consistent() {
     let (mut s, a, b, c) = compound();
     s.execute("select.set", &json!({"ids": [a.0]})).unwrap();
+    let before = s.active().unwrap().doc.clone();
     s.execute("edit.cut", &json!({})).unwrap();
     assert_eq!(s.clipboard.nodes.len(), 1);
-    assert_eq!(s.clipboard.nodes[0].id, c);
-    assert!(s.active().unwrap().doc.node(c).is_none());
+    assert_eq!(s.clipboard.nodes[0].id, a);
+    assert!(s.active().unwrap().doc.node(a).is_none());
+    assert_eq!(s.active().unwrap().doc.parent_of(b), Some(c), "Cut keeps the unselected sibling");
     s.execute("edit.pasteInPlace", &json!({})).unwrap();
     let pasted = s.active().unwrap().selection.objects[0];
-    assert_eq!(s.active().unwrap().doc.node(pasted).unwrap().children().unwrap().len(), 2);
+    assert!(matches!(s.active().unwrap().doc.node(pasted).unwrap().kind, vectnor_doc::NodeKind::Path { .. }));
     s.execute("edit.undo", &json!({})).unwrap();
     s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(*s.active().unwrap().doc, *before);
     assert_eq!(s.active().unwrap().doc.parent_of(a), Some(c));
     assert_eq!(s.active().unwrap().doc.parent_of(b), Some(c));
 }

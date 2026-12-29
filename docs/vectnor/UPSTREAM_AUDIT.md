@@ -1,6 +1,6 @@
 # Upstream review
 
-> **Last reviewed:** 2026-12-28 · **Last updated:** 2026-12-28 · **Change:** minor (eleven data-loss and crash fixes; scores unchanged)
+> **Last reviewed:** 2026-12-29 · **Last updated:** 2026-12-29 · **Change:** minor (eleven data-loss and crash fixes; scores unchanged)
 
 ## 2026-12-28 urgent fixes — M0.urgent-data-loss
 
@@ -28,6 +28,52 @@ Windows and macOS was type-checked, not run.
 
 All eight CI gates pass on Linux: 5,379 tests passed, none failed, 4 existing ignored. The Windows and macOS
 targets type-check.
+
+Combined on 2026-12-29 with the 26 local commits of December 11–17 (`codex/ai-text-frames-2026-10-22`, to
+`9e433c9`). All eight CI gates pass on Linux on the combined tree: 5,644 tests passed, none failed, 4 existing
+ignored; the Windows and macOS targets type-check. The version stays 0.9.0; no build was published.
+
+## 2026-12-11 local review — M0.upstream-december-correctness
+
+Screened **249 distinct PR summaries** returned by three bounded queries (189 merged, 60 open),
+filtered to updates after the previous November 11 review. The results returned span November 28–December 11;
+this is not a complete inventory of the month. Eight candidates were triaged for this older branch.
+Three compatible implementation scopes have seven immutable source/test postimages verified by Git blob
+identity and SHA-256. [Pinned authors, revisions, source hashes and scope limits](upstream-audit-2026-12-11.json).
+
+| Merged PR | Local adaptation |
+|---|---|
+| [#11450](https://github.com/storytold/vectorcraft/pull/11450) | Direct AI paragraph-sheet references retain inherited formatting and tabs; invalid indices take Normal/defaults rather than a truncated index. No new named-style catalog. |
+| [#11584](https://github.com/storytold/vectorcraft/pull/11584) | EPS output omits zero-opacity objects/groups/layers and fill/stroke appearance items, including outlined type. Partial transparency retains its existing flattening warning. Newer legacy AI writer changes are excluded. |
+| [#11681](https://github.com/storytold/vectorcraft/pull/11681) | Replace Spine is available only for a blend and a separate selected path. Blend keys cannot act as replacement paths; execution and menu availability share the same check. The newer no-spine mode is absent. |
+
+The remaining candidates need their own compatibility work: #11663's single-path Unite UI, #11674's
+font-preview positioning, #11588's newer SVG chunk/kerning model and #11533's bounding-crop AI
+comparison. #11676's Live Paint Gap Options dialog is absent here. They are recorded as follow-ups,
+not as applied fixes or a promise of complete current-upstream parity. Open PRs and dependency/asset/UI
+translation changes were screened but not copied in this batch.
+
+No new dependencies, fonts or artwork. English UI, Indic source text and original AI frames/threads,
+branding/developer credit, Contributors/Models, `.vcnr`, version and readiness scores remain.
+The owner instruction edits in AGENTS.md/CLAUDE.md are preserved outside this change. Local only.
+
+All eight CI gates pass: **5,375 passed, zero failed, four existing ignored**, including five new
+regressions. The actual browser WASM and native app/CLI build pass. Native menu eligibility,
+Replace Spine/Undo/Redo, the available two-artboard AI file (10 text objects/two linked pairs),
+Telugu/ZWNJ edits and exact native object/thread/PNG roundtrips pass. CLI import JSON is identical
+to the prebuilt baseline for that file. The other older AI source path is unavailable this session.
+The local app is refreshed; owner instruction edits and the original supplied document are unchanged.
+
+Performance was observed before/after: the prebuilt CLI meets 8/10 budgets and the rebuilt CLI 6/10.
+The builds are not a matched toolchain comparison and the host is heavily loaded (later load 44.29
+on 12 cores); no performance improvement or causal-regression claim is made. Idle-machine measurement
+remains follow-up work. Logs are retained in the gitignored local evidence directory recorded in the snapshot.
+
+At the owner's request, the review expanded to **4,851 date-partitioned PR metadata records** and
+separately checked older foundations/deferred work. The [complete pending catalog](UPSTREAM_CANDIDATES_2026-12-11.md)
+lists **262 candidates: 236 merged, 26 open**, with priorities and prerequisite chains, including features
+not implemented here. It excludes previously recorded adapted scopes and separates metadata suitability
+from source-approved backports. No additional candidate is claimed as implemented. Local only.
 
 ## 2026-11-11 remaining deferred review — M0.deferred-import-tabs
 
@@ -646,3 +692,23 @@ Full CI logs: `/tmp/vectnor-upstream-ci-verified.log`. Native proof: `/tmp/vectn
 |---|---|---|
 | 2026-10-13 | minor | Captured the delta after d4f8181, pinned source blobs and recorded twenty updated adaptations plus two older alignment dependencies; local only. |
 | 2026-10-12 | minor | Initial nine merged backports and Pagenor structure comparison. |
+
+## 2026-12-11 AI frame/text and Indic priority batch
+
+Eight locally adapted scopes: #10152, #10206, #7735, #2182, #2948, #6500, #6928 and #10962. Original AI boxes, paths, first baselines and linked stories remain separate/editable. Named ATE data, text strokes and manual kerning are retained; native editing data can serve placeholder AI opening, Place and clipboard import. Indic decimal digits work through existing English numeric fields. A focused regression also corrects horizontal scaling of manual kerning. [Pinned provenance and exact scope limits](upstream-ai-indic-2026-12-11.json). No dependency/font additions; no upload. Named paragraph styles and larger joined-cluster/caret chains remain next.
+
+Indic shaping follow-up in this batch: a style/kerning boundary inside a grapheme now takes effect at the next grapheme, retaining the complete syllable/combining sequence in one fallback span. Source runs remain intact for editing. Glyph IDs and source-byte clusters are regression checked.
+
+Full CI for this batch passes all eight gates: **5,399 passed, zero failed, four existing ignored**, including 24 new regressions. Actual app/web build and native verification are recorded in the linked batch audit.
+
+Actual native app/CLI and web frontend builds pass. The supplied announcement retains ten original text objects and two linked pairs; all node data, warnings and both artboard PNGs match the prior local build exactly. Native Telugu/ZWJ/ZWNJ edit, Undo/Redo, Indic resolution input and JSON/thread/PNG save-reopen pass. The existing missing-font and two-frame overflow notices remain. The local app/CLI and NOTICE were refreshed. Performance is 9/10 budgets (400% zoom 21.54 ms versus 16 ms), under changing host load; no causal speed claim.
+
+## Named AI paragraph styles and source scaling — 2026-12-12
+
+Named paragraph definitions now appear in the existing Paragraph Styles catalog, with explicit links and local overrides preserved. Duplicate/unsafe names remain local formatting. Definitions use the majority source scale of retained text using each style, with deterministic ties. Positive uniform area/path scaling retains source geometry and baselines. [Pinned authors, ten postimages, bounds and compatibility limits](upstream-paragraph-styles-2026-12-12.json). No new external dependencies/fonts; no upload.
+
+Verification for the December 12 style batch: **5,409 passed, zero failed, four existing ignored**, including ten new regressions; all eight CI gates, actual native/CLI and web builds pass. The native Paragraph Styles panel was inspected. Apply/Clear Overrides preserves an unoverridden scaled object exactly; Redefine retains a separate local override; native menu Undo/Redo and exact catalog/node/PNG save-reopen pass. The supplied announcement keeps its geometry/effective formatting, linked pairs, both PNGs and existing warnings unchanged. Follow-up sequential perf runs pass 9/10 budgets in both builds; 400% zoom remains over budget. Local app refreshed; no upload.
+
+## Ligature carets/joined text — 2026-12-12
+
+PRs #5225/#6084 and the overlapping no-op fix #6565 are adapted to the older local model. Thirty-six immutable Rust postimages are Git-blob/SHA-256 verified; the #6565 diff and regression are reviewed separately. Supporting feature-value, GSUB indexing and glyph-choice systems are included. Stage, scores and hours remain unchanged. [Source audit and verification](upstream-joined-text-2026-12-12.json).

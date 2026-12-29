@@ -1,12 +1,25 @@
 # Vectnor upstream provenance
 
-> **Last reviewed:** 2026-11-11 · **Last updated:** 2026-11-11 · **Change:** minor (remaining deferred import/tab/image scopes and source upload; scores unchanged)
+> **Last reviewed:** 2026-12-12 · **Last updated:** 2026-12-12 · **Change:** minor (named AI paragraph styles and source scaling; scores unchanged)
 
 Vectnor derives from [storytold/vectorcraft](https://github.com/storytold/vectorcraft), under MIT OR Apache-2.0. Original copyright and third-party notices remain in LICENSE-MIT, LICENSE-APACHE, NOTICE and ASSETS.md. Upstream names here identify source provenance.
 
 The supplied source was initially committed as `d8d143e72223590ca4b451b792ca4e52cf68d23d`. Its original upstream revision was not preserved as verified Git ancestry. Subsequent ports compare the actual source and tests instead of assuming that history. The review baseline is `cdca9f872becb0c1b7baef107a2a9dda3035ddbf`.
 
 Developer and maintainer: **Appaji Ambarisha** (`appajid`). Vectnor keeps its own branding, `.vcnr` extension and `vectnor` format header. The GitHub repository is public following the owner's explicit authorization on 2026-10-22. Local source uploads and build/site publication still require an explicit request.
+
+## Local source review — 2026-12-11
+
+Three merged correctness scopes are fitted locally: AI paragraph-sheet references (#11450),
+zero-opacity EPS artwork (#11584) and Replace Spine availability (#11681).
+[Review and compatibility limits](docs/vectnor/UPSTREAM_AUDIT.md) and
+[pinned source-author/head/blob snapshot](docs/vectnor/upstream-audit-2026-12-11.json)
+distinguish the 249 bounded metadata results from the three verified source adaptations.
+No upload; scores and version unchanged.
+
+The owner's expanded request also has a [complete 262-candidate catalog](docs/vectnor/UPSTREAM_CANDIDATES_2026-12-11.md)
+from 4,851 PR metadata records plus older foundation checks. Candidate suitability is not patch approval;
+236 are merged upstream and 26 are open proposals. Unimplemented dependency chains are explicitly included.
 
 ## Remaining deferred scopes — 2026-11-11
 
@@ -116,3 +129,11 @@ asset provenance, verification and remaining deferred infrastructure. Version/sc
 | 2026-10-21 | minor | Thirty-two reviewed local upstream adaptations: Indic caret/joiners, style resets, selection, bounded mesh/EMF processing, CSV/SVG and raster-scale export correctness. Scores unchanged; no upload. [Audit](docs/vectnor/UPSTREAM_AUDIT.md). |
 | 2026-10-17 | minor | Eighteen reviewed upstream adaptations for save/export safety, bounded processing, automation framing and editing; scores unchanged. [Audit](docs/vectnor/UPSTREAM_AUDIT.md). No upload. |
 | 2026-10-13 | minor | Reviewed upstream adaptations and compatibility/verification notes; no upload. |
+
+## AI/Indic priority implementation — 2026-12-11
+
+Eight scopes from the recommendation catalog are now adapted locally. The [audit](docs/vectnor/upstream-ai-indic-2026-12-11.json) records authors, pinned revisions, 22 verified postimages, compatibility limits and the next dependencies. The catalog retains all 262 recommendations with 254 pending. No upload.
+
+## Named paragraph styles/source scaling — 2026-12-12
+
+PRs #10327 and #11082 are adapted locally with ten verified immutable postimages. The catalog stores flattened named paragraph definitions and preserves associations/local overrides. Definition lengths follow retained linked text's source scale; uniform area/path scaling preserves geometry and first baselines. Newer live-envelope and Large Canvas readers remain outside this port. [Source/verification audit](docs/vectnor/upstream-paragraph-styles-2026-12-12.json). No upload.

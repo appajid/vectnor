@@ -64,8 +64,8 @@ pub fn specs() -> Vec<CommandSpec> {
             "Replace Spine",
             ["Object", "Blend"],
             None,
-            "{} use the selected path as the spine of the selected blend (the path is consumed)",
-            has_blend,
+            "{} use a separate selected path as the selected blend's spine (the path is consumed)",
+            can_replace_spine,
             blend_replace_spine
         ),
         cmd!(
@@ -839,21 +839,29 @@ fn reverse_spine(spec: &mut BlendSpec) {
     }
 }
 
-fn blend_replace_spine(s: &mut Session, _: &Value) -> Result<Value> {
+const REPLACE_SPINE_SELECTION: &str = "Replace Spine: select a blend and a path";
+
+/// The selected blend and a separate selected path, excluding every selected blend's keys.
+fn replace_spine_targets(s: &Session) -> Option<(NodeId, NodeId)> {
     let blends = selected_of(s, is_blend);
-    let st = s.doc()?;
-    let path = st
-        .selection
-        .objects
-        .iter()
-        .copied()
-        .find(|id| {
-            !blends.contains(id)
-                && st.doc.node(*id).is_some_and(|n| n.path_data().is_some())
-                && !blends.iter().any(|b| st.doc.ancestry(*id).unwrap_or_default().contains(b))
-        })
-        .ok_or_else(|| EngineError::Other("Replace Spine: select a blend and a path".into()))?;
-    let Some(&b) = blends.first() else { return Err(EngineError::Other("Replace Spine: select a blend and a path".into())) };
+    let &blend = blends.first()?;
+    let st = s.active()?;
+    let path = st.selection.objects.iter().copied().find(|id| {
+        !blends.contains(id)
+            && st.doc.node(*id).is_some_and(|n| n.path_data().is_some())
+            && !blends.iter().any(|b| st.doc.ancestry(*id).unwrap_or_default().contains(b))
+    })?;
+    Some((blend, path))
+}
+
+fn can_replace_spine(s: &Session) -> std::result::Result<(), String> {
+    has_selection(s)?;
+    replace_spine_targets(s).map(|_| ()).ok_or_else(|| REPLACE_SPINE_SELECTION.into())
+}
+
+fn blend_replace_spine(s: &mut Session, _: &Value) -> Result<Value> {
+    s.doc()?;
+    let (b, path) = replace_spine_targets(s).ok_or_else(|| EngineError::Other(REPLACE_SPINE_SELECTION.into()))?;
     s.edit("Replace Spine", |d, sel| {
         let spine = d.node(path).and_then(|n| n.path_data().cloned()).ok_or(EngineError::NoNode(path))?;
         d.remove(path)?;

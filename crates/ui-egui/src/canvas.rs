@@ -596,6 +596,7 @@ fn handle_input(app: &mut VectnorApp, ui: &Ui, resp: &egui::Response, rect: egui
             Drag::RotateView { start_angle: (p.y - c.y).atan2(p.x - c.x) as f64, start_rot: v.rotation }
         } else {
             // Cmd with another tool drags with the selection tool used last (the session lends it).
+            crate::panels::properties::commit_before_press(app, ui.ctx());
             let ev = PointerEvent { kind: PointerKind::Down, pos: xf.to_doc(p), mods: mods(m, space), pressure: pen_pressure(ui, true) };
             dispatch(app, &ev, view);
             Drag::Tool

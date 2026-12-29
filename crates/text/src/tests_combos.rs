@@ -572,3 +572,45 @@ fn natural_width(s: &str, size: f64) -> f64 {
     let l = layout(db(), &TextObject::point(Point::ZERO, s, sans(size)));
     l.lines[0].x1 - l.lines[0].x0
 }
+
+#[test]
+fn world_ready_mixed_sizes_share_safe_paragraph_metrics() {
+    let mut t = area(
+        vec![run("Small text with ", sans(12.0)), run("tall", sans(40.0)), run(&format!(" {COPY}"), sans(12.0))],
+        Rect::new(0.0, 0.0, 220.0, 1200.0),
+    );
+    t.para.composer = Composer::WorldReadyParagraph;
+    let l = layout(db(), &t);
+    assert!(!l.overflow && l.lines.len() > 3);
+    for pair in l.lines.windows(2) {
+        assert!((pair[0].ascent - pair[1].ascent).abs() < 1e-6);
+        assert!(pair[1].baseline - pair[0].baseline >= pair[0].ascent + pair[0].descent - 1e-6);
+    }
+    for run in &mut t.runs {
+        run.style.leading = Some(20.0);
+    }
+    let explicit = layout(db(), &t);
+    assert!(explicit.lines.windows(2).all(|w| (w[1].baseline - w[0].baseline - 20.0).abs() < 1e-6), "explicit leading remains intentional");
+}
+
+#[test]
+fn world_ready_justification_does_not_move_indic_half_forms_apart() {
+    use crate::test_fonts::{HALF_FORM_FAMILY, half_form_font};
+    let db = FontDb::with_font_dirs(vec![]);
+    db.add_font(half_form_font(true).unwrap());
+    let st = CharStyle { font_family: HALF_FORM_FAMILY.into(), size: 32.0, ..Default::default() };
+    let mut t = area(vec![run("क्षक्ष", st)], Rect::new(0.0, 0.0, 300.0, 120.0));
+    t.para.composer = Composer::WorldReadyParagraph;
+    let normal = layout(&db, &t);
+    t.para.justify = Justify::JustifyAll;
+    let justified = layout(&db, &t);
+    assert_eq!(normal.glyphs.len(), justified.glyphs.len());
+    for byte in [0, 9] {
+        let before: Vec<_> = normal.glyphs.iter().filter(|g| g.byte == byte).collect();
+        let after: Vec<_> = justified.glyphs.iter().filter(|g| g.byte == byte).collect();
+        assert!(before.len() >= 2);
+        for (a, b) in before.iter().zip(&after) {
+            assert!(((a.origin.x - before[0].origin.x) - (b.origin.x - after[0].origin.x)).abs() < 1e-6);
+        }
+    }
+}

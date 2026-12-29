@@ -20,6 +20,166 @@ fn ink(l: &TextLayout, i: usize) -> Rect {
     l.glyphs[i].outline.bounding_box()
 }
 
+fn same_drawing(a: &TextLayout, b: &TextLayout) {
+    assert_eq!((a.bounds, a.overflow, a.line_xf), (b.bounds, b.overflow, b.line_xf));
+    assert_eq!(a.glyphs.len(), b.glyphs.len());
+    for (a, b) in a.glyphs.iter().zip(&b.glyphs) {
+        assert_eq!((a.byte, a.len, a.run, a.gid, a.origin, a.xf), (b.byte, b.len, b.run, b.gid, b.origin, b.xf));
+        assert_eq!((a.advance, a.width, a.width_start, &a.carets), (b.advance, b.width, b.width_start, &b.carets));
+    }
+}
+
+#[test]
+fn vertical_path_keeps_legacy_layout_without_consuming_stored_point_area_controls() {
+    let mut t = vertical("ABCD");
+    t.kind = TextKind::OnPath { path: PathData::from_bezpath(&kurbo::Line::new((0.0, 0.0), (300.0, 0.0)).to_path(0.1)), start: 0.0, end: None };
+    let before = layout(FontDb::global(), &t);
+    let s = &mut t.runs[0].style;
+    s.tate_chu_yoko = true;
+    s.standard_vertical_roman = true;
+    s.tcy_up_down = 4.0;
+    s.tcy_left_right = 7.0;
+    same_drawing(&before, &layout(FontDb::global(), &t));
+    assert!(t.first_style().tate_chu_yoko && t.first_style().standard_vertical_roman);
+    assert_eq!(t.first_style().tcy_offsets(), (4.0, 7.0));
+}
+
+#[test]
+fn manual_blocks_accept_letters_single_digits_and_long_numbers() {
+    for text in ["A", "7", "2026", "ABCD"] {
+        let t = vertical_styled(text, CharStyle { size: 20.0, tate_chu_yoko: true, ..Default::default() });
+        let l = layout(FontDb::global(), &t);
+        assert_eq!(l.glyphs[0].advance, 20.0);
+        assert!(l.glyphs.iter().skip(1).all(|g| g.advance == 0.0));
+        let ink = l.glyphs.iter().map(|g| g.outline.bounding_box()).reduce(|a, b| a.union(b)).unwrap();
+        assert!(ink.width() <= 20.0 + 1e-6, "{text}: {ink:?}");
+        assert_eq!(t.plain_text(), text);
+    }
+}
+
+#[test]
+fn manual_blocks_remain_atomic_in_narrow_frames_for_each_composer() {
+    for composer in [Composer::SingleLine, Composer::EveryLine, Composer::WorldReadyParagraph] {
+        for height in [10.0, 30.0] {
+            let mut t = vertical_styled("AB-CD EF", CharStyle { size: 20.0, tate_chu_yoko: true, ..Default::default() });
+            let end = t.plain_text().len();
+            t.runs.push(vectnor_doc::TextRun::new("§", CharStyle { size: 20.0, ..Default::default() }));
+            t.kind = TextKind::Area { frame: PathData::from_bezpath(&Rect::new(0.0, 0.0, 150.0, height).to_path(0.1)) };
+            t.para.composer = composer;
+            t.para.hyphenate = true;
+            let l = layout(FontDb::global(), &t);
+            let block: Vec<_> = l.glyphs.iter().filter(|g| g.byte < end).collect();
+            if block.is_empty() {
+                assert!(l.overflow, "a frame too narrow for any text retains overflow");
+            } else {
+                assert_eq!(block.len(), 8, "{composer:?}, height {height}: {:?}", l.glyphs);
+                assert!(block.iter().all(|g| g.line == block[0].line));
+            }
+            assert_eq!(t.plain_text(), "AB-CD EF§");
+        }
+    }
+}
+
+#[test]
+fn manual_block_offsets_move_ink_without_changing_flow_or_following_text() {
+    let mut t = vertical_styled("AB", CharStyle { size: 20.0, tate_chu_yoko: true, ..Default::default() });
+    t.runs.push(vectnor_doc::TextRun::new("§", CharStyle { size: 20.0, ..Default::default() }));
+    let before = layout(FontDb::global(), &t);
+    t.runs[0].style.tcy_up_down = 4.0;
+    t.runs[0].style.tcy_left_right = 7.0;
+    let after = layout(FontDb::global(), &t);
+    for i in 0..2 {
+        let d = ink(&after, i).center() - ink(&before, i).center();
+        assert!((d.x - 7.0).abs() < 1e-6 && (d.y + 4.0).abs() < 1e-6, "{d:?}");
+        assert_eq!(before.glyphs[i].origin, after.glyphs[i].origin);
+        assert_eq!(before.glyphs[i].advance, after.glyphs[i].advance);
+    }
+    assert_eq!(before.glyphs[2].xf, after.glyphs[2].xf);
+    t.vertical = false;
+    let h = layout(FontDb::global(), &t);
+    t.runs[0].style.tcy_up_down = 0.0;
+    t.runs[0].style.tcy_left_right = 0.0;
+    same_drawing(&h, &layout(FontDb::global(), &t));
+}
+
+#[test]
+fn automatic_digits_ignore_offsets_and_manual_blocks_take_first_characters_values() {
+    let mut t = vertical("12");
+    let before = layout(FontDb::global(), &t);
+    t.runs[0].style.tcy_up_down = 10.0;
+    t.runs[0].style.tcy_left_right = -10.0;
+    same_drawing(&before, &layout(FontDb::global(), &t));
+    let mut first = t.runs[0].style.clone();
+    first.tate_chu_yoko = true;
+    let mut second = first.clone();
+    second.size = 10.0;
+    second.tcy_up_down = -70.0;
+    second.tcy_left_right = 70.0;
+    t.runs = vec![vectnor_doc::TextRun::new("A", first), vectnor_doc::TextRun::new("B", second)];
+    let mixed = layout(FontDb::global(), &t);
+    t.runs[1].style.tcy_up_down = t.runs[0].style.tcy_up_down;
+    t.runs[1].style.tcy_left_right = t.runs[0].style.tcy_left_right;
+    same_drawing(&mixed, &layout(FontDb::global(), &t));
+    assert_eq!(mixed.glyphs[0].advance, 20.0);
+    assert_eq!(mixed.glyphs[1].advance, 0.0);
+}
+
+#[test]
+fn manual_blocks_do_not_cross_soft_lines_or_inline_art() {
+    let mut t = vertical_styled("AB\u{2028}CD", CharStyle { size: 20.0, tate_chu_yoko: true, ..Default::default() });
+    let l = layout(FontDb::global(), &t);
+    assert_eq!(l.glyphs[0].advance, 20.0);
+    assert_eq!(l.glyphs[3].advance, 20.0, "the separator ends the first block");
+    t.runs[0].text = "AB\nCD".into();
+    assert_eq!(layout(FontDb::global(), &t).lines.len(), 2);
+    let mut art = vectnor_doc::InlineArt::new("missing-test-symbol");
+    art.bounds = Some(Rect::new(0.0, 0.0, 12.0, 10.0));
+    t.runs = vec![
+        vectnor_doc::TextRun::new("AB", t.first_style()),
+        vectnor_doc::TextRun::inline(art, t.first_style()),
+        vectnor_doc::TextRun::new("CD", t.first_style()),
+    ];
+    let l = layout(FontDb::global(), &t);
+    assert_eq!(l.inlines.len(), 1);
+    assert_eq!(l.glyphs[0].advance, 20.0);
+    assert!(l.glyphs[2].advance > 0.0);
+    assert_eq!(l.glyphs[3].advance, 20.0);
+}
+
+#[test]
+fn roman_alignment_stands_individual_letters_without_changing_spaces_or_tcy() {
+    let mut t = vertical("Al §12");
+    let sideways = layout(FontDb::global(), &t);
+    t.runs[0].style.standard_vertical_roman = true;
+    let upright = layout(FontDb::global(), &t);
+    let horizontal = layout(FontDb::global(), &TextObject::point(Point::ZERO, "Al §12", t.first_style()));
+    for i in 0..2 {
+        assert!((ink(&upright, i).width() - ink(&horizontal, i).width()).abs() < 1e-6);
+        assert!((ink(&upright, i).height() - ink(&horizontal, i).height()).abs() < 1e-6);
+    }
+    assert_eq!(upright.glyphs[2].advance, sideways.glyphs[2].advance);
+    assert_eq!(upright.glyphs[4].advance, 20.0);
+    assert_eq!(upright.glyphs[5].advance, 0.0);
+}
+
+#[test]
+fn upright_indic_cluster_keeps_its_shaped_glyphs_together() {
+    let db = FontDb::with_font_dirs(vec![]);
+    assert_eq!(db.add_font(crate::test_fonts::matra_font().unwrap()), 1);
+    let style = CharStyle { font_family: crate::test_fonts::MATRA_FAMILY.into(), size: 20.0, standard_vertical_roman: true, ..Default::default() };
+    for text in ["कि", "కి", "কি", "கெ"] {
+        let horizontal = layout(&db, &TextObject::point(Point::ZERO, text, style.clone()));
+        let vertical = layout(&db, &vertical_styled(text, style.clone()));
+        assert!(horizontal.glyphs.len() >= 2);
+        assert_eq!(horizontal.glyphs.len(), vertical.glyphs.len());
+        // The cluster's source and its relative ink placement stay intact after standing up.
+        let a = ink(&horizontal, 1).center() - ink(&horizontal, 0).center();
+        let b = ink(&vertical, 1).center() - ink(&vertical, 0).center();
+        assert!((a - b).hypot() < 1e-6, "{text}: {a:?} {b:?}");
+        assert!(vertical.glyphs.iter().all(|g| g.byte == 0 && g.len == text.len()));
+    }
+}
+
 #[test]
 fn columns_run_down_and_follow_each_other_to_the_left() {
     let l = layout(FontDb::global(), &vertical("§§\n§"));

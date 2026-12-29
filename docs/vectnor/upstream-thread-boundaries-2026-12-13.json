@@ -1,0 +1,632 @@
+{
+  "date": "2026-12-13",
+  "task": "M0.thread-boundary-format",
+  "baseline": "0f70f47419258ff4f1c6870978a050a50f267c6a",
+  "selected": [
+    {
+      "number": 7127,
+      "title": "Type: a threaded frame's empty last paragraph keeps a format given to it",
+      "head": "130f914868c45be698672e9ffb6eab07e9c5d1b7",
+      "base": "1dbdbce91f1aecdfcf4a0b351546261faaa52f70",
+      "merge": "0455c12162d7f396254f2a6c38d69324d4434176",
+      "merged": true,
+      "url": "https://github.com/storytold/vectorcraft/pull/7127"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "path": "crates/engine/src/cmd/threads.rs",
+      "blob": "c1c3801e40b70ded3908a5e1e272a9def7e3359f",
+      "head": "130f914868c45be698672e9ffb6eab07e9c5d1b7",
+      "sha256": "869c02bd637f54b82de751dac95a89fecb4f46fcee4f211ed5ba6d29e29e2f29",
+      "pr": 7127
+    },
+    {
+      "path": "crates/engine/src/cmd/threads/tests.rs",
+      "blob": "a622901c0120deca13de0c018a4a92eed26e5134",
+      "head": "130f914868c45be698672e9ffb6eab07e9c5d1b7",
+      "sha256": "a02fb6424828142d73340d378c85fd846e91da1c98f1bb42f35434cfd9408127",
+      "pr": 7127
+    },
+    {
+      "path": "crates/text/src/thread.rs",
+      "blob": "aab09879efe284c52f7d516e651d6c1ef53c55c3",
+      "head": "130f914868c45be698672e9ffb6eab07e9c5d1b7",
+      "sha256": "251f393c42afc1239bca8a04e11cd040557ca60b9773e4835390ae9b6397c568",
+      "pr": 7127
+    },
+    {
+      "path": "crates/text/src/thread/tests.rs",
+      "blob": "f2fc323b0235e52023309d86bee3d9ef353ac22d",
+      "head": "130f914868c45be698672e9ffb6eab07e9c5d1b7",
+      "sha256": "dc2e82c68949b8166760732fa2050db97b4a52bcef8a120184a3373c01d13e97",
+      "pr": 7127
+    }
+  ],
+  "adaptation": [
+    "Engine reflow records first- and last-paragraph style changes separately; safe paragraph-count indexing includes the empty insertion paragraph following a final line break. Deleted-frame sources receive no edit flags.",
+    "New story_paras_restyled joins the whole ParaStyle with changed-tail precedence across unedited empty or occupied successors; an explicitly restyled later first paragraph wins. Existing story_paras wraps it without tail-edit provenance.",
+    "Necessary empty-boundary prerequisites from the verified postimage are included: empty frames introduce no new boundary, and a restyled empty frame keeps its style against unedited empty successors. Unedited paragraph-break boundaries retain later-frame precedence.",
+    "text.setFormat uses the existing counted-edit transaction helper and compares changed character/paragraph records before committing, so an unchanged format skips reflow and undo. Current area-text threads, existing commands/undo and unchanged native format. No newer path-thread, numbered-list, thread.add or AI writer foundation is introduced or claimed."
+  ],
+  "behavior_sources": [
+    {
+      "url": "https://helpx.adobe.com/illustrator/desktop/design-with-text/add-manage-text/create-text-threads-between-objects.html", "provenance_marker": "brand-ok: public behavior reference"
+    }
+  ],
+  "behavior_qualification": "Public documentation describes continuous threaded text and reflow, not boundary style precedence. The precedence rule is Vectnor’s own, adapted from upstream MIT OR Apache-2.0 source. No vendor application/install was inspected.",
+  "baseline_reproduction": {
+    "paragraph_indents": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0
+      ]
+    ]
+  },
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5550,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_regressions": 7
+    },
+    "corrected_cli_case": {
+      "paragraph_indents": [
+        [
+          0.0,
+          30.0
+        ],
+        [
+          30.0
+        ]
+      ]
+    },
+    "native_smoke": {
+      "status": "passed",
+      "native_ui_actions": {
+        "caret_at_empty_final_paragraph_in_first_frame": true,
+        "paragraph_indent_field_entered_30pt": true,
+        "preceding_paragraph_stays_0pt": true,
+        "empty_successors_receive_30pt": true,
+        "single_menu_undo_redo_exact": true,
+        "screenshots_inspected": true
+      },
+      "complete_paragraph_attributes_propagated": true,
+      "later_frame_edit_wins_and_undo_restores": true,
+      "source_text_and_indic_joiners_unchanged": true,
+      "fixed_frames_and_transforms_retained": true,
+      "native_nodes_threads_and_png_roundtrip_exact": true,
+      "source_text_objects": 4,
+      "preferences_saved": false,
+      "native_binary_sha256": "4557452558098c43f7f3e9c1784cdd332c84fe61846f3114c70bbe200bcf2df3"
+    },
+    "builds": {
+      "native_app_cli": "passed, normal features",
+      "actual_web_wasm": "passed; existing missing_links.rs dead-code warning",
+      "local_bundle": {
+        "status": "refreshed locally",
+        "profile": "local development opt-level 1, debug info disabled",
+        "binaries": [
+          {
+            "binary": "Vectnor",
+            "before": "f5588aa7529bde586e7696ed972bc2f2dddc829f881d9682777799ab87ecce60",
+            "after": "4557452558098c43f7f3e9c1784cdd332c84fe61846f3114c70bbe200bcf2df3"
+          },
+          {
+            "binary": "vectnor-cli",
+            "before": "9686b6a259049fbfa6839a38f51bc5b5bdc919a126b149994a166c9254edd539",
+            "after": "dfbbfc847372c6e52ef027f0125bdfa546d6fc1cb65b86f0c6dcd238920a9834"
+          }
+        ]
+      }
+    },
+    "owned_ai": {
+      "comparison": "Exact document.inspect, full document.node, text.thread.info, paragraph-style catalog, open result/warnings and both artboard PNGs; no canonicalization or ignored fields.",
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "original_frames_restored": 8,
+      "source_unchanged": true,
+      "artboard_pngs_identical": true
+    },
+    "performance": {
+      "before": {
+        "passing": 8,
+        "total": 10,
+        "rows": [
+          {
+            "budget": "render: fit page, 2880×1800",
+            "measured_ms": 82.91,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: background refresh after a pan",
+            "measured_ms": 84.08,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: 400% zoom, 2880×1800",
+            "measured_ms": 22.63,
+            "limit_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "hit test (per click)",
+            "measured_ms": 1.08,
+            "limit_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "budget": "save .vcnr",
+            "measured_ms": 114.17,
+            "limit_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "budget": "open .vcnr",
+            "measured_ms": 308.07,
+            "limit_ms": 300.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "export SVG",
+            "measured_ms": 286.49,
+            "limit_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "budget": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 61.92,
+            "limit_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "budget": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 3.22,
+            "limit_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "budget": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.21,
+            "limit_ms": 8.0,
+            "status": "ok"
+          }
+        ]
+      },
+      "after": {
+        "passing": 6,
+        "total": 10,
+        "rows": [
+          {
+            "budget": "render: fit page, 2880×1800",
+            "measured_ms": 128.51,
+            "limit_ms": 100.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "render: background refresh after a pan",
+            "measured_ms": 143.45,
+            "limit_ms": 100.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "render: 400% zoom, 2880×1800",
+            "measured_ms": 91.63,
+            "limit_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "hit test (per click)",
+            "measured_ms": 1.83,
+            "limit_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "budget": "save .vcnr",
+            "measured_ms": 153.79,
+            "limit_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "budget": "open .vcnr",
+            "measured_ms": 453.91,
+            "limit_ms": 300.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "export SVG",
+            "measured_ms": 458.75,
+            "limit_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "budget": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 79.12,
+            "limit_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "budget": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 3.41,
+            "limit_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "budget": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 5.01,
+            "limit_ms": 8.0,
+            "status": "ok"
+          }
+        ]
+      },
+      "qualification": "Normal development builds, same configured profile, general 50k-path budgets; changing host load. These do not measure threaded-story merge performance. No causal speedup claim. Existing exceeded budgets remain open.",
+      "paired_followup": {
+        "order": [
+          "old",
+          "new",
+          "new",
+          "old"
+        ],
+        "runs": [
+          {
+            "binary": "old",
+            "passing": 8,
+            "seconds": 21.21,
+            "rows": [
+              {
+                "budget": "render: fit page, 2880×1800",
+                "measured_ms": 78.1,
+                "limit_ms": 100.0,
+                "status": "ok"
+              },
+              {
+                "budget": "render: background refresh after a pan",
+                "measured_ms": 78.26,
+                "limit_ms": 100.0,
+                "status": "ok"
+              },
+              {
+                "budget": "render: 400% zoom, 2880×1800",
+                "measured_ms": 21.41,
+                "limit_ms": 16.0,
+                "status": "OVER"
+              },
+              {
+                "budget": "hit test (per click)",
+                "measured_ms": 1.06,
+                "limit_ms": 2.0,
+                "status": "ok"
+              },
+              {
+                "budget": "save .vcnr",
+                "measured_ms": 109.58,
+                "limit_ms": 300.0,
+                "status": "ok"
+              },
+              {
+                "budget": "open .vcnr",
+                "measured_ms": 303.09,
+                "limit_ms": 300.0,
+                "status": "OVER"
+              },
+              {
+                "budget": "export SVG",
+                "measured_ms": 281.91,
+                "limit_ms": 500.0,
+                "status": "ok"
+              },
+              {
+                "budget": "Pathfinder Unite, 1,000 paths",
+                "measured_ms": 57.32,
+                "limit_ms": 150.0,
+                "status": "ok"
+              },
+              {
+                "budget": "handle drag, 5,000-anchor path (per move)",
+                "measured_ms": 2.62,
+                "limit_ms": 8.0,
+                "status": "ok"
+              },
+              {
+                "budget": "segment drag, 5,000-anchor path (per move)",
+                "measured_ms": 2.25,
+                "limit_ms": 8.0,
+                "status": "ok"
+              }
+            ]
+          },
+          {
+            "binary": "new",
+            "passing": 8,
+            "seconds": 17.49,
+            "rows": [
+              {
+                "budget": "render: fit page, 2880×1800",
+                "measured_ms": 79.8,
+                "limit_ms": 100.0,
+                "status": "ok"
+              },
+              {
+                "budget": "render: background refresh after a pan",
+                "measured_ms": 77.68,
+                "limit_ms": 100.0,
+                "status": "ok"
+              },
+              {
+                "budget": "render: 400% zoom, 2880×1800",
+                "measured_ms": 21.5,
+                "limit_ms": 16.0,
+                "status": "OVER"
+              },
+              {
+                "budget": "hit test (per click)",
+                "measured_ms": 1.04,
+                "limit_ms": 2.0,
+                "status": "ok"
+              },
+              {
+                "budget": "save .vcnr",
+                "measured_ms": 112.13,
+                "limit_ms": 300.0,
+                "status": "ok"
+              },
+              {
+                "budget": "open .vcnr",
+                "measured_ms": 302.12,
+                "limit_ms": 300.0,
+                "status": "OVER"
+              },
+              {
+                "budget": "export SVG",
+                "measured_ms": 283.82,
+                "limit_ms": 500.0,
+                "status": "ok"
+              },
+              {
+                "budget": "Pathfinder Unite, 1,000 paths",
+                "measured_ms": 58.57,
+                "limit_ms": 150.0,
+                "status": "ok"
+              },
+              {
+                "budget": "handle drag, 5,000-anchor path (per move)",
+                "measured_ms": 3.01,
+                "limit_ms": 8.0,
+                "status": "ok"
+              },
+              {
+                "budget": "segment drag, 5,000-anchor path (per move)",
+                "measured_ms": 2.37,
+                "limit_ms": 8.0,
+                "status": "ok"
+              }
+            ]
+          },
+          {
+            "binary": "new",
+            "passing": 8,
+            "seconds": 18.39,
+            "rows": [
+              {
+                "budget": "render: fit page, 2880×1800",
+                "measured_ms": 79.81,
+                "limit_ms": 100.0,
+                "status": "ok"
+              },
+              {
+                "budget": "render: background refresh after a pan",
+                "measured_ms": 80.3,
+                "limit_ms": 100.0,
+                "status": "ok"
+              },
+              {
+                "budget": "render: 400% zoom, 2880×1800",
+                "measured_ms": 22.56,
+                "limit_ms": 16.0,
+                "status": "OVER"
+              },
+              {
+                "budget": "hit test (per click)",
+                "measured_ms": 1.02,
+                "limit_ms": 2.0,
+                "status": "ok"
+              },
+              {
+                "budget": "save .vcnr",
+                "measured_ms": 109.04,
+                "limit_ms": 300.0,
+                "status": "ok"
+              },
+              {
+                "budget": "open .vcnr",
+                "measured_ms": 300.03,
+                "limit_ms": 300.0,
+                "status": "OVER"
+              },
+              {
+                "budget": "export SVG",
+                "measured_ms": 280.57,
+                "limit_ms": 500.0,
+                "status": "ok"
+              },
+              {
+                "budget": "Pathfinder Unite, 1,000 paths",
+                "measured_ms": 57.32,
+                "limit_ms": 150.0,
+                "status": "ok"
+              },
+              {
+                "budget": "handle drag, 5,000-anchor path (per move)",
+                "measured_ms": 2.65,
+                "limit_ms": 8.0,
+                "status": "ok"
+              },
+              {
+                "budget": "segment drag, 5,000-anchor path (per move)",
+                "measured_ms": 2.26,
+                "limit_ms": 8.0,
+                "status": "ok"
+              }
+            ]
+          },
+          {
+            "binary": "old",
+            "passing": 9,
+            "seconds": 17.98,
+            "rows": [
+              {
+                "budget": "render: fit page, 2880×1800",
+                "measured_ms": 81.66,
+                "limit_ms": 100.0,
+                "status": "ok"
+              },
+              {
+                "budget": "render: background refresh after a pan",
+                "measured_ms": 78.74,
+                "limit_ms": 100.0,
+                "status": "ok"
+              },
+              {
+                "budget": "render: 400% zoom, 2880×1800",
+                "measured_ms": 21.28,
+                "limit_ms": 16.0,
+                "status": "OVER"
+              },
+              {
+                "budget": "hit test (per click)",
+                "measured_ms": 1.03,
+                "limit_ms": 2.0,
+                "status": "ok"
+              },
+              {
+                "budget": "save .vcnr",
+                "measured_ms": 109.01,
+                "limit_ms": 300.0,
+                "status": "ok"
+              },
+              {
+                "budget": "open .vcnr",
+                "measured_ms": 299.15,
+                "limit_ms": 300.0,
+                "status": "ok"
+              },
+              {
+                "budget": "export SVG",
+                "measured_ms": 281.54,
+                "limit_ms": 500.0,
+                "status": "ok"
+              },
+              {
+                "budget": "Pathfinder Unite, 1,000 paths",
+                "measured_ms": 58.13,
+                "limit_ms": 150.0,
+                "status": "ok"
+              },
+              {
+                "budget": "handle drag, 5,000-anchor path (per move)",
+                "measured_ms": 2.95,
+                "limit_ms": 8.0,
+                "status": "ok"
+              },
+              {
+                "budget": "segment drag, 5,000-anchor path (per move)",
+                "measured_ms": 2.15,
+                "limit_ms": 8.0,
+                "status": "ok"
+              }
+            ]
+          }
+        ],
+        "medians": [
+          {
+            "budget": "render: fit page, 2880×1800",
+            "old_median_ms": 79.88,
+            "new_median_ms": 79.805,
+            "new_old_ratio": 0.999
+          },
+          {
+            "budget": "render: background refresh after a pan",
+            "old_median_ms": 78.5,
+            "new_median_ms": 78.99,
+            "new_old_ratio": 1.006
+          },
+          {
+            "budget": "render: 400% zoom, 2880×1800",
+            "old_median_ms": 21.345,
+            "new_median_ms": 22.03,
+            "new_old_ratio": 1.032
+          },
+          {
+            "budget": "hit test (per click)",
+            "old_median_ms": 1.045,
+            "new_median_ms": 1.03,
+            "new_old_ratio": 0.986
+          },
+          {
+            "budget": "save .vcnr",
+            "old_median_ms": 109.295,
+            "new_median_ms": 110.585,
+            "new_old_ratio": 1.012
+          },
+          {
+            "budget": "open .vcnr",
+            "old_median_ms": 301.12,
+            "new_median_ms": 301.075,
+            "new_old_ratio": 1.0
+          },
+          {
+            "budget": "export SVG",
+            "old_median_ms": 281.725,
+            "new_median_ms": 282.195,
+            "new_old_ratio": 1.002
+          },
+          {
+            "budget": "Pathfinder Unite, 1,000 paths",
+            "old_median_ms": 57.725,
+            "new_median_ms": 57.945,
+            "new_old_ratio": 1.004
+          },
+          {
+            "budget": "handle drag, 5,000-anchor path (per move)",
+            "old_median_ms": 2.785,
+            "new_median_ms": 2.83,
+            "new_old_ratio": 1.016
+          },
+          {
+            "budget": "segment drag, 5,000-anchor path (per move)",
+            "old_median_ms": 2.2,
+            "new_median_ms": 2.315,
+            "new_old_ratio": 1.052
+          }
+        ],
+        "qualification": "Same current host, normal development binaries, two samples each in alternating order; small sample and changing host conditions. General 50k-path scene has no text threads, so it does not measure the changed paragraph merge/format commands. No causal speedup or regression attribution from these timings."
+      },
+      "assessment": "The initial6/10 after sample was not reproduced: paired rebuilt-CLI runs both pass8/10, frozen old-CLI runs pass8/10 and9/10. All ten paired median ratios are between0.986 and1.052. Small samples under changing host conditions; no causal speedup/regression attribution. Zoom and open budgets remain exceeded in the rebuilt-CLI follow-up."
+    },
+    "owner_instruction_files": "pre-existing edits preserved and excluded",
+    "no_new_dependencies_assets_fonts_or_translations": true
+  },
+  "upload": "none",
+  "catalog": {
+    "implemented": 21,
+    "pending": 241,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-13-thread-boundaries (gitignored)"
+}

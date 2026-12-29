@@ -61,6 +61,9 @@ fn refs(n: &mut Node, f: &mut impl FnMut(Ref)) {
         }
         match &mut n.kind {
             NodeKind::Text(t) => {
+                if let Some(fonts) = &mut t.file_fonts {
+                    fonts.map_keys(|key| f(Ref::Image(key)));
+                }
                 for r in &mut t.runs {
                     paint_refs(&mut r.style.fill, f);
                     paint_refs(&mut r.style.stroke, f);
@@ -228,5 +231,13 @@ pub(crate) fn adopt(dst: &mut Document, src: &Document, nodes: &mut [Node]) {
             paint_refs(&mut w.paint, &mut rename);
             dst.swatches.push(w);
         }
+    }
+    for n in nodes {
+        for note in vectnor_text::FontDb::global().bind_node_file_fonts(n, &|key| dst.images.get(key)) {
+            log::warn!("{note}");
+        }
+    }
+    for note in vectnor_text::FontDb::global().bind_document_file_fonts(dst) {
+        log::warn!("{note}");
     }
 }

@@ -1,0 +1,428 @@
+{
+  "date": "2026-12-13",
+  "task": "M7.indic-fallback-layout",
+  "baseline": "e01296f4fefe92c2b3c3ef7a812ea138f24743b3",
+  "request": "Prioritize Telugu rendering while continuing suitable PRs locally, no approvals or uploads.",
+  "root_cause": "The generic Unicode fallback covered Telugu characters but did not advertise Telugu GSUB rules. Source bytes, editing clusters and native reopen were intact while rendered consonants and marks stayed nominal.",
+  "implementation": [
+    "Cache ten-script current/legacy OpenType GSUB tag masks or AAT morx per immutable face.",
+    "Prefer loaded script-capable fallbacks; native lookup searches installed shaping fonts before accepting loaded nominal-only coverage.",
+    "Use the shared resolver for canvas text and UI fallback. Existing complete-grapheme font choice and Harfrust shaping remain.",
+    "Explicit covering fonts and document-owned outline fonts retain existing behavior. Nominal coverage remains the last resort when no shaping face exists."
+  ],
+  "scripts": [
+    "Devanagari",
+    "Bengali (including Assamese script usage)",
+    "Gujarati",
+    "Gurmukhi",
+    "Kannada",
+    "Malayalam",
+    "Odia",
+    "Tamil",
+    "Telugu",
+    "Sinhala"
+  ],
+  "references": [
+    "https://learn.microsoft.com/en-us/typography/opentype/spec/scripttags",
+    "https://learn.microsoft.com/en-us/typography/script-development/telugu"
+  ],
+  "verification": {
+    "status": "passed locally",
+    "baseline_regressions": "Two new tests fail before fix; last-resort/explicit/Latin control passes. All three pass afterward, current/legacy tags across ten scripts.",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5566,
+      "failed": 0,
+      "existing_ignored": 4
+    },
+    "baseline_live_typing": {
+      "status": "reproduced",
+      "baseline_binary_sha256": "8487632047268eeda143dd9f9b6e6fdabd351220409a7930ba2cd40cae407f70",
+      "scalar_events_preserve_source_and_active_preview": [
+        {
+          "source": "క",
+          "typing": true,
+          "caret": 3
+        },
+        {
+          "source": "క్",
+          "typing": true,
+          "caret": 6
+        },
+        {
+          "source": "క్ష",
+          "typing": true,
+          "caret": 9
+        }
+      ],
+      "source": "క్ష",
+      "native_type_tool_input_source_correct": true,
+      "live_preview_matches_one_shot_default_pixels": true,
+      "visual_review": {
+        "typed_default_font_components_separate": true,
+        "explicit_telugu_sangam_conjunct_joined": true,
+        "both_local_render_images_inspected": true
+      }
+    },
+    "independent_harfbuzz": {
+      "status": "passed",
+      "reference": "Installed independent HarfBuzz hb-shape, same exact installed face/index and default features; no vendor app used",
+      "samples": [
+        {
+          "source": "తెలుగు",
+          "family": "AF-Aaradhana",
+          "style": "Regular",
+          "glyphs": 3,
+          "gid_advance_and_ink_positions_match_harfbuzz": true
+        },
+        {
+          "source": "క్ష",
+          "family": "AF-Aaradhana",
+          "style": "Regular",
+          "glyphs": 1,
+          "gid_advance_and_ink_positions_match_harfbuzz": true
+        },
+        {
+          "source": "కి",
+          "family": "AF-Aaradhana",
+          "style": "Regular",
+          "glyphs": 1,
+          "gid_advance_and_ink_positions_match_harfbuzz": true
+        },
+        {
+          "source": "కీ",
+          "family": "AF-Aaradhana",
+          "style": "Regular",
+          "glyphs": 1,
+          "gid_advance_and_ink_positions_match_harfbuzz": true
+        },
+        {
+          "source": "కె",
+          "family": "AF-Aaradhana",
+          "style": "Regular",
+          "glyphs": 1,
+          "gid_advance_and_ink_positions_match_harfbuzz": true
+        },
+        {
+          "source": "కే",
+          "family": "AF-Aaradhana",
+          "style": "Regular",
+          "glyphs": 1,
+          "gid_advance_and_ink_positions_match_harfbuzz": true
+        },
+        {
+          "source": "కొ",
+          "family": "AF-Aaradhana",
+          "style": "Regular",
+          "glyphs": 1,
+          "gid_advance_and_ink_positions_match_harfbuzz": true
+        },
+        {
+          "source": "కో",
+          "family": "AF-Aaradhana",
+          "style": "Regular",
+          "glyphs": 1,
+          "gid_advance_and_ink_positions_match_harfbuzz": true
+        },
+        {
+          "source": "శ్రీ",
+          "family": "AF-Aaradhana",
+          "style": "Regular",
+          "glyphs": 1,
+          "gid_advance_and_ink_positions_match_harfbuzz": true
+        },
+        {
+          "source": "విద్యార్థి",
+          "family": "AF-Aaradhana",
+          "style": "Regular",
+          "glyphs": 5,
+          "gid_advance_and_ink_positions_match_harfbuzz": true
+        },
+        {
+          "source": "క్‌ష",
+          "family": "AF-Aaradhana",
+          "style": "Regular",
+          "glyphs": 3,
+          "gid_advance_and_ink_positions_match_harfbuzz": true
+        },
+        {
+          "source": "క్‍ష",
+          "family": "AF-Aaradhana",
+          "style": "Regular",
+          "glyphs": 3,
+          "gid_advance_and_ink_positions_match_harfbuzz": true
+        }
+      ],
+      "source_joiners_retained": true
+    },
+    "original_render": {
+      "status": "passed",
+      "original_sample": "Same Telugu source in default, Telugu Sangam MN and Anek Telugu requested fonts",
+      "default_fallback_pixels_corrected": true,
+      "explicit_font_rows_pixel_identical": true,
+      "before_pixel_sha256": "3fc760b16fbe7b6da5dea3b789df9b9877fa76e622f70a6ba25ce20eb4a86ea7",
+      "after_pixel_sha256": "2c04b6e60a39f42f82703032cc44a41c6ef0a110c3f76104b940799975374f4b"
+    },
+    "native_smoke": {
+      "status": "passed",
+      "live_typing": {
+        "status": "passed",
+        "type_tool_text_events_one_unicode_scalar_at_a_time": true,
+        "characters": 44,
+        "prefixes": [
+          {
+            "characters": 1,
+            "source": "క",
+            "render": "typing-prefix-1.png",
+            "typing_preview_active": true
+          },
+          {
+            "characters": 2,
+            "source": "క్",
+            "render": "typing-prefix-2.png",
+            "typing_preview_active": true
+          },
+          {
+            "characters": 3,
+            "source": "క్ష",
+            "render": "typing-prefix-3.png",
+            "typing_preview_active": true
+          },
+          {
+            "characters": 44,
+            "source": "క్ష కి కీ కె కే కొ కో తెలుగు శ్రీ విద్యార్థి",
+            "render": "typing-prefix-44.png",
+            "typing_preview_active": true
+          }
+        ],
+        "active_preview_pixels_equal_commit_and_one_shot_text": true,
+        "real_os_ime_integration_not_claimed": true
+      },
+      "existing_native_source_unchanged": true,
+      "editable_telugu_and_joiners": true,
+      "single_step_undo_redo_restore_exact_nodes_and_png": true,
+      "explicit_font_rows_unchanged": true,
+      "point_and_world_ready_area_text": true,
+      "native_reopen_preserves_complete_nodes_threads_and_png": true,
+      "first_save_pixels_unchanged": true,
+      "visual_review": {
+        "live_conjunct_gui_screenshot_inspected": true,
+        "ka_virama_sha_joins_before_typing_commit": true,
+        "full_sentence_live_gui_screenshot_inspected": true,
+        "reopened_point_and_area_gui_screenshot_inspected": true,
+        "same_scale_before_after_original_render_comparison_inspected": true
+      },
+      "preferences_saved": false,
+      "native_binary_sha256": "ba76323511f6d1409cebfedab297252b5c248d701e9012d8ae59f0bed04e4d4b"
+    },
+    "supplied_ai": {
+      "exact_json_results": {
+        "document.inspect": true,
+        "document.node": true,
+        "text.thread.info": true,
+        "paraStyle.list": true
+      },
+      "open_result_warnings_identical": true,
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "artboard_pngs_byte_identical": true,
+      "original_source_unchanged": true,
+      "no_source_bytes_decoded_dump_or_artwork_in_repository": true
+    },
+    "builds": {
+      "native_app_cli": "passed, normal features",
+      "actual_web_wasm": "passed; existing missing_links.rs dead-code warning",
+      "bundle": {
+        "status": "refreshed locally",
+        "profile": "normal native development features, opt-level1, debug info disabled",
+        "binaries": [
+          {
+            "binary": "Vectnor",
+            "before": "8487632047268eeda143dd9f9b6e6fdabd351220409a7930ba2cd40cae407f70",
+            "after": "ba76323511f6d1409cebfedab297252b5c248d701e9012d8ae59f0bed04e4d4b"
+          },
+          {
+            "binary": "vectnor-cli",
+            "before": "300ec072be4bc8a0de7c439734df95d1e82265a2e6bb695330f269a102c6132a",
+            "after": "ea50137f20d0529806e5246ef7383864b733e2d724b8a2648565b1431a9efed2"
+          }
+        ]
+      }
+    },
+    "performance": {
+      "before": {
+        "passing": 8,
+        "total": 10,
+        "rows": [
+          {
+            "budget": "render: fit page, 2880×1800",
+            "measured_ms": 81.76,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: background refresh after a pan",
+            "measured_ms": 83.31,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: 400% zoom, 2880×1800",
+            "measured_ms": 21.71,
+            "limit_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "hit test (per click)",
+            "measured_ms": 1.09,
+            "limit_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "budget": "save .vcnr",
+            "measured_ms": 115.45,
+            "limit_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "budget": "open .vcnr",
+            "measured_ms": 391.88,
+            "limit_ms": 300.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "export SVG",
+            "measured_ms": 294.54,
+            "limit_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "budget": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 60.3,
+            "limit_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "budget": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 3.67,
+            "limit_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "budget": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.9,
+            "limit_ms": 8.0,
+            "status": "ok"
+          }
+        ]
+      },
+      "after": {
+        "passing": 8,
+        "total": 10,
+        "rows": [
+          {
+            "budget": "render: fit page, 2880×1800",
+            "measured_ms": 81.34,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: background refresh after a pan",
+            "measured_ms": 80.87,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: 400% zoom, 2880×1800",
+            "measured_ms": 22.42,
+            "limit_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "hit test (per click)",
+            "measured_ms": 1.06,
+            "limit_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "budget": "save .vcnr",
+            "measured_ms": 114.04,
+            "limit_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "budget": "open .vcnr",
+            "measured_ms": 442.1,
+            "limit_ms": 300.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "export SVG",
+            "measured_ms": 461.31,
+            "limit_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "budget": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 65.34,
+            "limit_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "budget": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.9,
+            "limit_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "budget": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.3,
+            "limit_ms": 8.0,
+            "status": "ok"
+          }
+        ]
+      },
+      "qualification": "Normal development builds; general 50k-path vector budgets under changing host load, not a Telugu shaping benchmark. Exact before CLI report reused from the immediately preceding completed scope, before these changes. No causal speedup claim; existing budget shortfalls remain open."
+    },
+    "performance_baseline_provenance": {
+      "cli_sha256": "300ec072be4bc8a0de7c439734df95d1e82265a2e6bb695330f269a102c6132a",
+      "capture": "Immediately preceding completed scope, identical CLI binary; before current text changes",
+      "source_log": "plan/verification-2026-12-13-grouped-compound-clips/perf-after.log.gz",
+      "reused_exact_report": true
+    },
+    "rust_source_sha256": {
+      "crates/text/src/fontdb.rs": "672d5b37769740fd1f7bc523ea59c0d58d61d56ebad4403307db54f2eadb3317",
+      "crates/text/src/fontdb/indic.rs": "bb61b2a439dca9f6eb3b681dcc7375d60a33ea89a9956ba2dc98735a6af6a99f",
+      "crates/text/src/test_fonts.rs": "e9ad30d0a9f1046b97b394a07ccbf0f743ceb71bb9afb64036295777bd2a7149",
+      "crates/text/src/tests_indic.rs": "6f956c6e26b81db1905af82840b7f2118e00617a048d8fc4cccb8c62a136c626"
+    },
+    "owner_instruction_files": "pre-existing edits preserved/excluded"
+  },
+  "limits": [
+    "Script declarations are a fallback heuristic, not proof of all shaping features. Explicitly chosen covering fonts are not silently replaced.",
+    "Correct rendering requires an available suitable font; no Indic font binary is added. Web rendering depends on fonts available in its build/session.",
+    "This fixes the reproduced default-font canvas fallback failure. UI fallback font selection benefits, but full Indic shaping in standard egui labels is separate. Comprehensive IME, selection and editable export fidelity remain unassessed.",
+    "Independent comparison uses locally installed fonts and HarfBuzz, not a vendor application."
+  ],
+  "no_new_assets_fonts_dependencies_document_fields_or_interface_translations": true,
+  "catalog": {
+    "adapted": 24,
+    "pending": 238,
+    "total": 262,
+    "unchanged_by_this_owner_reported_correction": true
+  },
+  "local_evidence": "plan/verification-2026-12-13-telugu-fallback-layout (gitignored)",
+  "upload": "none",
+  "started_date_local": "2026-12-13",
+  "verified_date_local": "2026-12-14",
+  "verified_at": "2026-12-14T01:18:30.707231+05:30"
+}

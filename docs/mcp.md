@@ -2781,7 +2781,9 @@ itself when its window comes to the front and a font folder changed meanwhile.
 available as named: `{fonts: [{family, style, status, resolved}], count, fontsNextToDocument?}`. `status` is `missing` or
 `substitute`, as in `text.fonts`. CSS generic families such as `sans-serif`, which no font file provides, and names
 longer than 256 bytes are left out. `fontsNextToDocument` is the `Fonts` folder next to the saved document
-(File › Package writes it), when there is one and a search may start there. `text.findFontFiles {folder}` looks for
+(File › Package writes it), or next to its source file when it has no save path yet. The folder must exist,
+allow a search under the existing exclusions, and be inside the caller's automation read root when confined.
+The saved location takes precedence even when it has no Fonts folder. `text.findFontFiles {folder}` looks for
 the fonts' files in an absolute folder and its subfolders on separate threads and returns at once with
 `state: "searching"` and an `id`; `fonts: [{family, style?}]` names other fonts to look for. `text.findFontFiles {}`
 returns the last search's state with the files found so far for each font: `searching`, `done`, `stopped` (with
@@ -3111,3 +3113,21 @@ unmatched IDs drop the connection and report uncertain completion; edits are nev
 The next explicit call reconnects. A no-ID refusal from the app reports its reason and that nothing ran.
 Command batches retain the existing per-step undo behavior; an over-limit retained reply means that step
 was attempted, so inspect state before retrying. [Review and limits](vectnor/UPSTREAM_AUDIT.md).
+
+
+## Vertical character controls
+
+`text.setFormat`, `text.setStyle` and `text.setRangeStyle` accept `tateChuYoko` and
+`standardVerticalRoman` booleans, and `tcyUpDown` / `tcyLeftRight` point offsets (±1296).
+`text.create` and type created in a path accept the same initial attributes. For example:
+
+```json
+{"name":"run_command","arguments":{"command":"text.setRangeStyle","params":{"id":3,"start":0,"end":4,"tateChuYoko":true,"tcyUpDown":4,"tcyLeftRight":7}}}
+```
+
+In vertical point/area type this forms a horizontal block using the first character's cell size
+and offsets. Positive values move up or right; automatic digit blocks ignore offsets. Roman
+alignment stands half-width characters upright individually. Horizontal text keeps these values
+without changing ligatures. Native files and named character styles retain them. The legacy
+vertical path renderer keeps its previous layout and stores the controls for point/area use.
+[Scope and verification](vectnor/vertical-text-controls.md).

@@ -227,6 +227,16 @@ const STEPS: [(egui::Modifiers, f64); 3] = [(egui::Modifiers::SHIFT, 10.0), (egu
 /// taken. While the pointer is over the focused field the wheel is the field's (the panel under it
 /// doesn't scroll); an unfocused field leaves the wheel to the panel and the canvas.
 fn step_value(ui: &Ui, resp: &Response, buf: &mut String, read: impl Fn(&str) -> Option<f64>, show: impl Fn(f64) -> String) -> Option<f64> {
+    let steps = field_steps(ui, resp)?;
+    // Rounded as fields show it.
+    let v = round_to(read(buf)? + steps, STEP_DECIMALS);
+    *buf = show(v);
+    ui.data_mut(|d| d.insert_temp(resp.id, buf.clone()));
+    select_all(ui, resp.id, buf);
+    Some(v)
+}
+
+fn field_steps(ui: &Ui, resp: &Response) -> Option<f64> {
     // Memory focus, as the field's highlight and its typing use: `Response::has_focus` also needs the
     // window to report keyboard focus.
     if !ui.memory(|m| m.has_focus(resp.id)) {
@@ -271,12 +281,7 @@ fn step_value(ui: &Ui, resp: &Response, buf: &mut String, read: impl Fn(&str) ->
     if steps == 0.0 {
         return None;
     }
-    // Rounded as fields show it.
-    let v = round_to(read(buf)? + steps, STEP_DECIMALS);
-    *buf = show(v);
-    ui.data_mut(|d| d.insert_temp(resp.id, buf.clone()));
-    select_all(ui, resp.id, buf);
-    Some(v)
+    Some(steps)
 }
 
 /// The flag `dialogs::show` raises while it draws the body of a dialog that has just opened; the
@@ -1117,6 +1122,54 @@ pub fn spin_field(
     spin_field_auto(ui, id, value, None, unit, width, step, min, presets).and_then(SpinPick::value)
 }
 
+/// Stroke fields may shorten the displayed number. Step and scrub the stored
+/// point value, never the rounded label. Explicit units and arithmetic still parse normally.
+pub(crate) fn weight_input(
+    ui: &mut Ui,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    value: Option<f64>,
+    unit: Unit,
+    width: f32,
+    compact: bool,
+    stops: &[f64],
+) -> Option<f64> {
+    let show = |pt| crate::panels::stroke::weight_text(unit, pt, compact);
+    let step = |pt, amount| crate::panels::stroke::weight_step(pt, amount, stops, &show);
+    let buttons = |v, up, mods: egui::Modifiers| {
+        let delta = if mods.shift {
+            10.0
+        } else if mods.command {
+            0.1
+        } else {
+            1.0
+        };
+        step(v, if up { delta } else { -delta })
+    };
+    let mut field = |ui: &mut Ui, fw| {
+        let id = ui.id().with((&id, unit.label()));
+        let shown = value.map(show).unwrap_or_default();
+        take_dialog_focus(ui, id, &shown);
+        let (buf, resp, rect) = recessed_text(ui, id, &shown, fw, 1);
+        select_all_on_focus(ui, &resp, &buf);
+        let read = typed_unit(ui.ctx(), unit);
+        let scrubbed = scrub::field(ui, id, rect, &buf, value, 6);
+        if resp.lost_focus() && buf != shown {
+            return read.parse(&buf);
+        }
+        if let Some(amount) = field_steps(ui, &resp) {
+            let from = if buf == shown { value } else { read.parse(&buf) }?;
+            let next = step(from, amount);
+            let text = show(next);
+            ui.data_mut(|d| d.insert_temp(id, text.clone()));
+            select_all(ui, id, &text);
+            return Some(next);
+        }
+        scrubbed
+    };
+    let presets = if compact { &[][..] } else { stops };
+    spin_generic(ui, value, None, width, &buttons, 0.0, presets, &show, &mut field).and_then(SpinPick::value)
+}
+
 /// What a [`spin_field_auto`] returns: a value (points), or its Auto entry.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SpinPick {
@@ -1148,7 +1201,9 @@ pub fn spin_field_auto(
     min: f64,
     presets: &[f64],
 ) -> Option<SpinPick> {
-    spin_generic(ui, value, auto, width, step, min, presets, &|v| unit.format(v), &mut |ui, fw| num_field(ui, id, value, unit, fw))
+    spin_generic(ui, value, auto, width, &|v, up, mods| spinner_step(v, step, min, up, mods), min, presets, &|v| unit.format(v), &mut |ui, fw| {
+        num_field(ui, id, value, unit, fw)
+    })
 }
 
 /// [`spin_field`] for unitless values (percent, degrees, 1/1000 em) with a display suffix; a
@@ -1167,8 +1222,10 @@ pub fn spin_plain(
 ) -> Option<f64> {
     let value = value.into();
     let fmt = |v: f64| format!("{v}{suffix}");
-    spin_generic(ui, value, None, width, step, min, presets, &fmt, &mut |ui, fw| mixed_field(ui, id, value, suffix, decimals, fw))
-        .and_then(SpinPick::value)
+    spin_generic(ui, value, None, width, &|v, up, mods| spinner_step(v, step, min, up, mods), min, presets, &fmt, &mut |ui, fw| {
+        mixed_field(ui, id, value, suffix, decimals, fw)
+    })
+    .and_then(SpinPick::value)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1177,7 +1234,7 @@ fn spin_generic(
     value: Option<f64>,
     auto: Option<bool>,
     width: f32,
-    step: f64,
+    step: &dyn Fn(f64, bool, egui::Modifiers) -> f64,
     min: f64,
     presets: &[f64],
     fmt: &dyn Fn(f64) -> String,
@@ -1215,7 +1272,7 @@ fn spin_generic(
             && let Some(v) = value
         {
             let modifiers = ui.input(|i| i.modifiers);
-            out = Some(SpinPick::Value(spinner_step(v, step, min, up.contains(p), modifiers)));
+            out = Some(SpinPick::Value(step(v, up.contains(p), modifiers)));
         }
         let fw = if presets.is_empty() { width - 15.0 } else { width - 34.0 };
         if let Some(v) = field(ui, fw) {

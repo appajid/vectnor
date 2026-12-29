@@ -2,7 +2,7 @@
 
 **Stage: alpha** · next: beta, ~13 points (ready for real work ~62% → ~75%, and reliable `.ai` exchange) and ~170–270 h away
 
-> **Last reviewed:** 2026-10-22 · **Last updated:** 2026-10-22 · **Change:** minor (multi-artboard and linked AI text recovery; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-16 · **Last updated:** 2026-12-16 · **Change:** minor (Smart Guides, stroke units and Properties controls, scores unchanged) · **Target:** public documentation and owner requirements
 
 Vectnor is a clean-room, open-source, pure-Rust reimplementation of the Adobe Illustrator workflow. It runs
 on macOS, Windows, Linux, FreeBSD and the web (WASM), and agents can drive all of it over MCP, the CLI and a JSON
@@ -17,6 +17,8 @@ app. Beta needs those closed (the beta list in [gaps.md](docs/gaps.md)). It pass
 gate: all six core workflows (path drawing and editing, paint and style, type, layers/artboards/export, print
 production, file exchange) work end to end on macOS with save and reopen, and only the last is partial, without
 blocking it ([Alpha gate](docs/roadmap.md#alpha-gate)).
+
+Local development 2026-12-12: [World-Ready paragraph composition](docs/vectnor/world-ready-composer.md) adds mixed-font paragraph layout and Indic syllable protection. Verified locally; parity estimates above are unchanged.
 
 ## Headline numbers
 
@@ -114,6 +116,16 @@ Ranked; detail in [docs/roadmap.md](docs/roadmap.md) and [docs/gaps.md](docs/gap
 
 | Date | What landed |
 |---|---|
+| 2026-12-16 | M2.ui-refresh adds guide labels, stroke unit sizing and tool settings in Properties. [UI review](docs/vectnor/ui-review-2026-12-16.md) |
+| 2026-12-16 | M7.font-preview-range: repeated font previews preserve the whole original selection across linked-frame reflow (#11599). |
+| 2026-12-15 | M4.ai-bounding-crop: AI Bounding Box imports retain editable pasteboard artwork after original-page validation (#11533). |
+| 2026-12-15 | M7.type-proportions-safety: finite document type defaults and native save/load integration (#4952), retaining valid data. |
+| 2026-12-15 | M6.pathfinder-clipping: destructive operations follow clipping masks, with visible paint ownership and bounded open-Divide prerequisites (#8102). |
+| 2026-12-15 | M6.compound-transparency: compound Make/Release, whole-member Copy/Cut and nested-mask cloning retain effective appearance and ownership (#10189). |
+| 2026-12-15 | M6.cleanup-clipping-masks: Clean Up protects group/layer masks and their descendants (#9793); ordinary removal and Undo retained. |
+| 2026-12-14 | M9.outline-paint-style: live and panel Outline preserve layer transparency, blend and overprint (#7956); source and Undo retained. |
+| 2026-12-13 | #6480 plus vertical character controls, manual blocks and upright cluster layout; scores unchanged. |
+| 2026-12-12 | #8262/#8379 reuse AI text reads and move parsed text parts; behavior and scores unchanged. |
 | 2026-10-22 | Supplied two-artboard AI recovers 10 original text objects from 143 fragments, including two linked-frame pairs. Local only; scores unchanged. |
 | 2026-10-22 | Recover original AI text frames when unsupported artwork needs fallback: separate frames stay separate; multiline and styled spans stay inside their original frame. Scores unchanged; local only. |
 | 2026-10-22 | Direct AI opening avoids PDF margin fallback and recovers native structure in a supplied file. Scores unchanged; no upload. [Evidence](docs/vectnor/AI_IMPORT.md). |
@@ -143,6 +155,23 @@ The full pre-standard record of what landed is kept in [docs/roadmap.md](docs/ro
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-16 | minor | [UI review](docs/vectnor/ui-review-2026-12-16.md) covers Smart Guide labels, readable stroke units and active tool controls in Properties. Estimates unchanged. |
+| 2026-12-16 | minor | #11599: current font-picker previews keep the original Type selection across linked-frame reflow; samples and committed mixed font fields use the matching snapshot. Cancel, choice, undo and persistence verified. Scores and hours unchanged. |
+| 2026-12-15 | minor | #11533: a single-page AI Bounding Box crop validates editing data against the original page, keeps editable pasteboard artwork, and applies the crop after validation. Explicit page/PDF options and mismatched-data fallback retained; scores and hours unchanged. |
+| 2026-12-15 | minor | #4952 and required current native I/O boundaries: type proportions use finite defaults and documented ranges, saved on a copy; valid settings and language metadata retained. Scores unchanged. |
+| 2026-12-15 | minor | #8102: destructive Pathfinder uses visible clipped geometry, nested mask regions and visible source paint; bounded open-Divide prerequisites verified. Scores unchanged. |
+| 2026-12-15 | minor | #10189: compound Make/Release retain effective transparency and opacity masks; whole-member Copy/Cut and nested-mask identity prerequisites verified. Scores unchanged. |
+| 2026-12-15 | minor | #9793: Clean Up preserves the complete clipping-mask subtree in groups and layers while removing ordinary junk. Source copyright wording restored; scores unchanged. |
+| 2026-12-14 | minor | #7956: live and destructive Pathfinder Outline retain the selected fill/stroke paint, opacity, blend and overprint. Scores unchanged. |
+| 2026-12-14 | minor | #6568: middle-click tab closing uses the existing save prompt; Cancel/source and other views retained. Vectnor addition, not scored. |
+| 2026-12-14 | minor | #11663: Pathfinder Unite accepts one path/compound; Repeat uses each operation’s operand requirements. Scores unchanged. |
+| 2026-12-14 | minor | Telugu/Indic fallback prefers script shaping rules over nominal Unicode coverage; explicit font choices retained. Scores unchanged. |
+| 2026-12-13 | minor | #8129: clipping paths grouped inside compounds become editable mask subpaths; scores unchanged. |
+| 2026-12-13 | minor | #9302: imported documents offer their source Fonts folder; read roots and saved paths respected. Scores unchanged. |
+| 2026-12-13 | minor | #11674: visible font-sample ink centers in its row; clipping preserves scale. Scores unchanged. |
+| 2026-12-13 | minor | #7127: edited final insertion paragraphs retain formatting across linked-frame reflow; scores unchanged. |
+| 2026-12-13 | minor | #7385: linked-story Character, Paragraph, font and Tabs scope, mixed reads and grouped reset undo; scores unchanged. |
+| 2026-12-12 | minor | #4569 embedded font preservation: document-owned resources, native/clipboard lifecycle, edit/undo and export flags. Scores unchanged. |
 | 2026-10-22 | minor | Supplied two-artboard AI: recover translated and linked original text frames, identity point matrices, saved first baselines and script positions; 143 fragments become 10 text objects locally. Scores unchanged. [Evidence](docs/vectnor/AI_IMPORT.md#multi-artboard-linked-frames--2026-10-22). |
 | 2026-10-22 | minor | Recover original AI text frames during artwork fallback: multiline and mixed-style text stays together; ambiguous ownership stays unchanged. Scores unchanged. [Evidence](docs/vectnor/AI_IMPORT.md#original-text-frames--2026-10-22). |
 | 2026-10-22 | minor | Prefer complete AI editing data before its optional PDF drawing; local real-file check and synthetic margin/option/hostile-input coverage. Scores unchanged. [Evidence](docs/vectnor/AI_IMPORT.md). |
@@ -171,3 +200,83 @@ The full pre-standard record of what landed is kept in [docs/roadmap.md](docs/ro
 | 2026-10-02 | major | First 22-area weighted parity estimate |
 
 - 2026-10-12: completed Vectnor branding removal across UI, packaging and documentation. Feature/parity estimates unchanged.
+
+
+### 2026-12-12 local PDF/Indic follow-up
+
+#6906/#6957 preserve Indic PDF glyph appearance when mapped text cannot reproduce it, retaining individual stroke/transparency/mask state. Correctly reproduced text stays editable; native AI frames remain independent. [Details](docs/vectnor/pdf-indic-fidelity.md). This is a correctness follow-up; stage and headline estimates remain unchanged.
+
+
+## Embedded font preservation — 2026-12-12
+
+Locally adapted upstream #4569: embedded glyph programs preserve editable imported text when its font is unavailable. Native save/reopen, clipboard and placement retain document-owned resources; text edits use a substitute and undo restores the original appearance. Runtime IDs stay private, source positions and embedding flags are retained, and malformed or ambiguous sources remain conservative. Native AI recovery stays independent. Scores and hour estimates are unchanged. [Scope and limits](docs/vectnor/embedded-font-preservation.md).
+
+
+## AI text caching and ownership — 2026-12-12
+
+Locally adapted #8262/#8379: an import-scoped editing-data context reuses decoded bytes and text across native attempts and page/frame recovery, including failed reads. Stories, defaults and frames move out of the parsed tree. Document semantics, warnings, original frames, named styles and embedded-font handling remain unchanged. Scores and hour estimates are unchanged. [Scope](docs/vectnor/ai-import-text-cache.md).
+
+
+## Vertical text controls — 2026-12-13
+
+Locally adapted #6480 with its prerequisites: default-omitted vertical character controls, manual Tate-chu-yoko blocks and offsets, upright Roman alignment, combining-cluster placement and English Character menu actions through existing text commands. Horizontal ligatures retain vertical-only settings without splitting. Native persistence and named-style resets include the controls. Existing path-type, ruby and proportional-metrics limits remain separate. Scores and hour estimates are unchanged. [Scope and verification](docs/vectnor/vertical-text-controls.md).
+
+## Story-wide panel formatting — 2026-12-13
+
+Selection-tool Character, Paragraph, font and Tabs changes reach every linked frame, with mixed-value reads, preview/cancel and one-step reset undo. Explicit command targets and Type-tool ranges retain their existing scope. This is Vectnor’s documented story-formatting rule; broader type gaps, scores and hours remain unchanged. [Scope and verification](docs/vectnor/story-wide-formatting.md).
+
+## Linked-frame paragraph boundaries — 2026-12-13
+
+Formats applied to a frame’s empty final paragraph survive reflow into empty or occupied successor frames; later explicit edits retain precedence. Complete paragraph attributes, Indic source bytes, frame geometry and undo/redo are covered. This adapts #7127 to existing area-text threads; newer list/path-thread foundations remain separate. Scores and hours are unchanged. [Scope and verification](docs/vectnor/thread-boundary-formatting.md).
+
+## Font sample placement — 2026-12-13
+
+Font samples center their visible glyph ink within menu rows, including faces with unusual vertical metrics. Row clipping preserves texture scale, and blank samples retain line-box placement. Adapted #11674 to the current bitmap preview renderer; no document typography or score/hour changes. [Scope and verification](docs/vectnor/font-sample-rows.md).
+
+## Import source font folder — 2026-12-13
+
+Imported documents with no save path offer the adjacent `Fonts` folder from their source location. Saved-document paths take precedence; existing search exclusions and automation read roots still govern the offer. Source tracking covers lossless templates and survives replacement and recovery using existing session metadata. No font is loaded or installed by offering the folder. Scores and hours are unchanged. [Scope and verification](docs/vectnor/source-font-folder.md).
+
+## Grouped compound clipping paths — 2026-12-13
+
+Clipping paths held in ordinary groups inside an AI compound path become that compound’s editable subpaths. Nested ordinary groups preserve the clipping indexes, so art is clipped with the compound’s fill rule instead of painting outside the mask. Current painted-clip compatibility checks and groups outside compounds retain their existing behavior. Scores and hours are unchanged. [Scope and verification](docs/vectnor/grouped-compound-clips.md).
+
+## Indic fallback layout — 2026-12-14
+
+Fallback prefers faces with script shaping support before nominal-only Unicode coverage. This corrects the reproduced Telugu default-font case, where a generic Unicode font drew detached marks despite the source text and editing clusters being intact. Explicit covering fonts and document-owned outline fonts retain their existing behavior. No stage, parity score or remaining-hour change. [Scope and verification](docs/vectnor/telugu-fallback-layout.md).
+
+## Single-path Unite — 2026-12-14
+
+The Pathfinder panel enables Unite for one contributing path or compound, matching the existing engine command. Divide and Outline also accept one operand; other operations keep their two-operand requirement. Repeat uses the same minimum and empty/noncontributing lone objects do not count as art. No geometry algorithm, native-format field or parity-score change. [Scope and verification](docs/vectnor/single-path-unite.md).
+
+## Middle-click document tabs — 2026-12-14
+
+A middle-click on a document tab or its close box follows the existing save/close flow. Modified documents ask first and Cancel retains their source. Closing another clean tab retains the active document and remaining view settings. This Vectnor addition is not scored; the current single-view model and broader window/view gaps remain. [Scope and verification](docs/vectnor/middle-click-tabs.md).
+
+## Pathfinder Outline appearance — 2026-12-14
+
+Outline takes the top visible non-None fill, otherwise the top visible painted stroke of positive width. The 1 pt edges retain that layer’s opacity, blend and overprint independently of object transparency. Hidden/None fills and hidden/zero-width strokes are skipped; zero-opacity layers retain zero opacity. Live effects and the destructive panel command share this rule. The newer Hard Mix/Soft Mix/Trap systems are absent and remain prerequisite work; their upstream helper changes are not claimed. No score or hours change. [Scope and verification](vectnor/outline-paint-style.md).
+
+## Clean Up clipping masks — 2026-12-15
+
+Clean Up skips the complete first-child clipping-mask subtree in both clipped groups and clipped layers, including compound/group members and empty text masks. Stray points, unpainted objects and empty text outside that subtree still follow the selected cleanup options, with one Undo/Redo step. Existing first-child mask ownership is retained; no geometry algorithm, document field or score change. [Scope and verification](vectnor/cleanup-clipping-masks.md).
+
+## Compound transparency — 2026-12-15
+
+Compound Make takes the effective backmost object’s paint and inherited transparency/mask; Release gives members the compound’s values, with independent mask-art IDs. Whole-member Copy/Cut preserves the parent appearance and mask while retaining unselected siblings. Nested mask cloning and clipboard layer-ID reservation cover stored art outside layer children. Partial-anchor fragment behavior, winding and true-Compound-only Release retain their current scope. No document field or score change. [Scope and verification](vectnor/compound-transparency.md).
+
+## Pathfinder clipping — 2026-12-15
+
+Destructive Pathfinder uses the renderer’s clipping outlines, including nested Group/Layer masks, compound holes and even-odd rules. Mask paths add no shapes; hidden operands retain their role where needed. Open Divide reuses the existing bounded planar map, retains filled open contours and clips cutters with capped sampling. Layers remain excluded as operation roots; live effects and newer Compound Shape/Trap systems remain outside this adaptation. [Scope, verification and limits](vectnor/pathfinder-clipping.md).
+
+## Finite type proportions — 2026-12-15
+
+Document Setup keeps superscript/subscript sizes and positions and small caps finite and within the existing ranges. Native save normalizes its copy before JSON serialization; native load bounds older settings. Valid settings, unrelated fields, source documents and language mappings are retained. This shared prerequisite does not add AI type-proportion import or editing-data save. [Scope and verification](vectnor/type-proportions-safety.md).
+
+## AI Bounding Box crop — 2026-12-15
+
+Single-page AI/AI-template Bounding Box imports keep original editable paths beyond the page. Page dimensions are checked before cropping and the requested output frame is applied after successful native comparison. Explicit page, layer and editing-data choices retain their meaning; stale dimensions retain the cropped-PDF fallback. Broader multi-artboard crop recovery, complex masks and editable AI export remain separate. [Scope and verification](docs/vectnor/ai-bounding-crop.md).
+
+## Font-preview selection ranges — 2026-12-16
+
+Successive font-picker hover/arrow previews edit the original selected byte range even after an earlier font moves characters into another linked frame. The sample, committed style and mixed family/style fields read that same original document; other Type-tool range reads keep their live-document scope. Current caret behavior, selected-story formatting, cancel and one-step choice/undo are retained. The newer upstream wheel-preview framework is absent and remains outside this adaptation. [Scope and verification](docs/vectnor/font-preview-range.md).

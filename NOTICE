@@ -4,7 +4,7 @@ Licensed under the MIT License or the Apache License, Version 2.0, at your optio
 (LICENSE-MIT, LICENSE-APACHE).
 
 Upstream copyright notice retained under the source licence:
-Copyright (c) 2026 ArtCraft Team and the Vectnor contributors.
+Copyright (c) 2026 ArtCraft Team and the VectorCraft contributors.
 
 Third-party material
 
@@ -80,3 +80,9 @@ Indic hyphenation patterns (crates/text/patterns/):
 Copyright (C) 2016 Santhosh Thottingal, used under the MIT license option.
 Original copyright and full permission notices are preserved in each hyph-*.tex file.
 Source: hyphenation/tex-hyphen, commit 5684c0f51c0b81133db2efbe60a408b4155a3ff5.
+
+Named AI text-key mappings in crates/eps/src/import/ate/names.rs use the public
+Firepixel format mapping (Zignixx/firepixel, commit 60e3d5517df3106674b3208eb71e65471b4daec4)
+under Apache-2.0. Source: https://github.com/Zignixx/firepixel/blob/60e3d5517df3106674b3208eb71e65471b4daec4/crates/fp-fwpng/src/ate_keys.rs.
+The normalizer and additional mappings are adapted from the permissively licensed upstream PR #7735.
+The Apache-2.0 license text is in LICENSE-APACHE.

@@ -150,7 +150,7 @@ fn caps_and_feature_overrides_pass_through_to_editable_type() {
     assert_eq!(t.runs[0].text, "Mixed");
     assert!(t.runs[0].style.all_caps);
     assert_eq!(t.runs[0].style.features, ["-liga", "ss01"]);
-    assert!(loaded.warnings.iter().any(|w| w.contains("retained but not rendered")));
+    assert!(!loaded.warnings.iter().any(|w| w.contains("retained but not rendered")), "ss01 is now a rendered OpenType feature");
     let restored = vectnor_format::load(&vectnor_format::save_file(&loaded.doc)).unwrap();
     assert_eq!(texts(&restored)[0], t);
 }

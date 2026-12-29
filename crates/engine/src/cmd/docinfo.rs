@@ -146,19 +146,26 @@ fn sections(d: &Document, info: &Value, fonts: &BTreeSet<super::fonts::UsedFont>
                             // family lacks shows in another.
                             let resolved =
                                 db.resolve(family, style).map(|(f, m)| (db.face_version(family, style, version.as_deref()).unwrap_or(f), m));
-                            let detail = match resolved {
-                                Some((f, m)) if m != vectnor_text::FontMatch::Missing => {
-                                    let file =
-                                        f.path().and_then(|p| p.file_name()).map_or_else(|| "built in".into(), |n| n.to_string_lossy().into_owned());
-                                    let found = format!("{file}; {}", embedding_label(f.fs_type()));
-                                    if m == vectnor_text::FontMatch::Style {
-                                        format!("substituted: shown in {} {} ({found})", f.family, f.style)
-                                    } else {
-                                        found
+                            let carried = super::fonts::carried_face(d, family, style);
+                            let detail = if let Some(f) = carried {
+                                format!("embedded font carried by the document; {}", embedding_label(f.fs_type()))
+                            } else {
+                                match resolved {
+                                    Some((f, m)) if m != vectnor_text::FontMatch::Missing => {
+                                        let file = f
+                                            .path()
+                                            .and_then(|p| p.file_name())
+                                            .map_or_else(|| "built in".into(), |n| n.to_string_lossy().into_owned());
+                                        let found = format!("{file}; {}", embedding_label(f.fs_type()));
+                                        if m == vectnor_text::FontMatch::Style {
+                                            format!("substituted: shown in {} {} ({found})", f.family, f.style)
+                                        } else {
+                                            found
+                                        }
                                     }
+                                    Some((f, _)) => format!("missing: shown in {} {}", f.family, f.style),
+                                    None => "missing".into(),
                                 }
-                                Some((f, _)) => format!("missing: shown in {} {}", f.family, f.style),
-                                None => "missing".into(),
                             };
                             (super::fonts::font_label(used), detail)
                         })

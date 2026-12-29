@@ -19,6 +19,62 @@ use crate::{Composer, FirstBaseline, InlineGlyph, LayoutOptions, LineInfo, OtFea
 
 const EPS: f64 = 1e-6;
 
+fn ligature_carets(text: &str, g: &SGlyph, rtl: bool, upright: bool) -> Vec<(usize, f64)> {
+    use unicode_segmentation::UnicodeSegmentation;
+    let Some(s) = g.byte.checked_add(g.len).and_then(|end| text.get(g.byte..end)).filter(|_| g.len > 1) else { return Vec::new() };
+    let starts: Vec<usize> = s.grapheme_indices(true).skip(1).map(|(i, _)| g.byte + i).collect();
+    if starts.is_empty() {
+        return Vec::new();
+    }
+    let parts = starts.len() + 1;
+    let from_font = if upright {
+        let (cell, top) = upright_extent(g);
+        g.face
+            .vertical_ligature_carets(g.gid, starts.len(), top, cell)
+            .filter(|c| c.len() == starts.len() && cell > 0.0)
+            .map(|c| c.into_iter().map(|d| d / cell).collect::<Vec<f64>>())
+    } else {
+        let advance = g.face.advance(g.gid);
+        g.face
+            .ligature_carets(g.gid, starts.len())
+            .filter(|c| c.len() == starts.len() && advance > 0.0)
+            .map(|c| c.into_iter().map(|x| if rtl { 1.0 - x / advance } else { x / advance }).collect::<Vec<f64>>())
+    };
+    let mut at = from_font.unwrap_or_else(|| (1..parts).map(|j| j as f64 / parts as f64).collect());
+    at.sort_by(f64::total_cmp);
+    starts.into_iter().zip(at).collect()
+}
+
+fn takes_cell(g: &SGlyph) -> bool {
+    g.adv > 0.0 || g.face.advance(g.gid) > 0.0
+}
+
+fn keep_lone_ligature_carets(glyphs: &mut [PositionedGlyph]) {
+    if glyphs.iter().all(|g| g.carets.is_empty()) {
+        return;
+    }
+    let mut count: std::collections::HashMap<(usize, usize), usize> = std::collections::HashMap::new();
+    for g in glyphs.iter().filter(|g| g.len > 0) {
+        *count.entry((g.byte, g.len)).or_default() += 1;
+    }
+    for g in glyphs.iter_mut().filter(|g| !g.carets.is_empty()) {
+        if count.get(&(g.byte, g.len)).is_some_and(|n| *n > 1) {
+            g.carets.clear();
+        }
+    }
+}
+
+pub(super) fn upright_extent(g: &SGlyph) -> (f64, f64) {
+    match g.face.vertical_glyph(g.gid) {
+        Some((advance, origin)) => (advance, origin),
+        None => {
+            let em = g.face.units_per_em();
+            let cell = g.face.advance(g.gid).max(em);
+            (cell, EM_CENTER * em + cell * 0.5)
+        }
+    }
+}
+
 struct Ctx<'a> {
     on_path: bool,
     db: &'a FontDb,
@@ -33,6 +89,8 @@ struct Ctx<'a> {
     /// up as columns.
     vertical: bool,
     out: TextLayout,
+    /// Adjacent glyphs of an upright cluster share its turn (including Indic marks).
+    upright_cluster: Option<(usize, usize, Affine, f64)>,
 }
 
 impl Ctx<'_> {
@@ -47,11 +105,13 @@ impl Ctx<'_> {
         let levels = bidi.map_or(&[][..], |b| &b.levels);
         shape_range(self.db, self.text, r, &self.runs, &self.inlines, &self.opts.features, levels, &mut v);
         if self.vertical {
-            tate_chu_yoko(&mut v, |g| self.style_at(g.byte).size);
+            tate_chu_yoko(&mut v, |g| self.style_at(g.byte));
             // An upright glyph advances down the column by its vertical advance (the font's vertical
             // metrics; without them at least one em, as CJK fonts' is), centred across it: a narrow
             // mark like § must not overlap its neighbours.
-            for g in v.iter_mut().filter(|g| g.adv > 0.0 && stands_upright(g)) {
+            for i in 0..v.len() {
+                let continues = i.checked_sub(1).and_then(|p| v.get(p)).zip(v.get(i)).is_some_and(|(a, b)| a.byte == b.byte);
+                let Some(g) = v.get_mut(i).filter(|g| g.adv > 0.0 && !continues && stands_upright(g)) else { continue };
                 let extra = upright_cell(g) - g.face.advance(g.gid) * g.sx;
                 g.dx += extra * 0.5;
                 g.adv += extra;
@@ -61,6 +121,7 @@ impl Ctx<'_> {
     }
 
     fn emit(&mut self, g: &SGlyph, pre: Affine, origin: Point, angle: f64, advance: f64, line: usize) {
+        let cluster = self.upright_cluster.take();
         let src = if g.inline.is_some() { std::sync::Arc::new(BezPath::new()) } else { self.db.outline(&g.face, g.gid) };
         // A glyph whose leading space was taken off (mojikumi) is drawn that much earlier: an
         // upright one in vertical type by moving it up the column once it stands upright.
@@ -70,7 +131,9 @@ impl Ctx<'_> {
             // Inline graphics: art space to glyph space (no font outline).
             Some(ib) => Affine::translate((-lead, -g.bshift)) * ib.xf,
             None => {
-                Affine::rotate(-g.rotation.to_radians()) * Affine::translate((g.dx - lead, g.dy - g.bshift)) * Affine::scale_non_uniform(g.sx, g.sy)
+                Affine::rotate(-g.rotation.to_radians())
+                    * Affine::translate((g.kern_shift + g.dx - lead, g.dy - g.bshift))
+                    * Affine::scale_non_uniform(g.sx, g.sy)
             }
         };
         let mut m = pre * local;
@@ -79,23 +142,27 @@ impl Ctx<'_> {
             m = Affine::rotate_about(std::f64::consts::FRAC_PI_2, origin) * m;
         } else if let (true, Some(t)) = (self.vertical, g.tcy) {
             // Tate-chu-yoko: the block set across the column, centred on its em of it.
-            let em = self.style_at(g.byte).size;
+            let em = t.em;
             let start = origin.x - t.pen;
             let centre = Point::new(start + em * 0.5, origin.y - g.face.ideographic_centre() * em);
             let across = Affine::translate((centre.x - t.width * 0.5 + t.ink - origin.x, 0.0));
             let squeeze = Affine::translate((centre.x, 0.0)) * Affine::scale_non_uniform(t.squeeze, 1.0) * Affine::translate((-centre.x, 0.0));
-            m = Affine::rotate_about(-std::f64::consts::FRAC_PI_2, centre) * squeeze * across * m;
+            m = Affine::translate((-t.up, -t.right)) * Affine::rotate_about(-std::f64::consts::FRAC_PI_2, centre) * squeeze * across * m;
         } else if self.vertical && stands_upright(g) {
-            // Turned about the centre of its cell, which the column's centre line runs through: the
-            // middle of its own cell, not of its advance (tracking and justification add space
-            // after the cell, and must not push the glyph off the centre line).
-            let em = self.style_at(g.byte).size;
-            let cell = if g.adv > 0.0 { upright_cell(g) } else { advance };
-            // A leading space taken off moves it up the column after the turn (moving the
-            // turning point instead would move it across the column too).
-            m = Affine::translate((-g.lead, 0.0))
-                * Affine::rotate_about(-std::f64::consts::FRAC_PI_2, Point::new(origin.x + cell * 0.5, origin.y - upright_centre(g, cell, em)))
-                * m;
+            let next = self.out.glyphs.len();
+            let after_base = self.out.glyphs.last().is_some_and(|p| p.byte == g.byte && p.line == line && p.len > 0);
+            if let Some((_, _, turn, after)) = cluster.filter(|c| c.0 == g.byte && c.1 == next && after_base && g.len > 0) {
+                m = turn * Affine::translate((after - origin.x, 0.0)) * m;
+                self.upright_cluster = Some((g.byte, next + 1, turn, after));
+            } else {
+                let em = self.style_at(g.byte).size;
+                let cell = if takes_cell(g) { upright_cell(g) } else { advance };
+                let turn = Affine::translate((-g.lead, 0.0))
+                    * Affine::rotate_about(-std::f64::consts::FRAC_PI_2, Point::new(origin.x + cell * 0.5, origin.y - upright_centre(g, cell, em)));
+                m = turn * m;
+                let across = g.face.advance(g.gid) * g.sx;
+                self.upright_cluster = (g.len > 0).then_some((g.byte, next + 1, turn, origin.x + (cell - across) * 0.5 + across));
+            }
         }
         // Control characters (tabs) and soft hyphens draw nothing (fonts map them to .notdef).
         let outline = if src.elements().is_empty() || g.is_soft_hyphen() || g.ch.is_control() {
@@ -108,6 +175,29 @@ impl Ctx<'_> {
             p
         };
         let font_id = g.face.id();
+        // Its own width along the baseline: its font advance through its size, scale and the glyph
+        // scaling `pre` adds. In vertical type, an upright glyph's own length down the column is
+        // its cell with the Proportional Metrics change to it, and a tate-chu-yoko glyph takes its
+        // advance, as an inline graphic does.
+        let upright = self.vertical && g.inline.is_none() && g.tcy.is_none() && takes_cell(g) && stands_upright(g);
+        let width = if g.inline.is_some() || (self.vertical && g.tcy.is_some()) {
+            advance
+        } else if upright {
+            Some(upright_cell(g)).filter(|w| w.is_finite() && *w > 0.0).unwrap_or(advance)
+        } else {
+            let [a, b, ..] = pre.as_coeffs();
+            Some(g.face.advance(g.gid) * g.sx * a.hypot(b)).filter(|w| w.is_finite()).unwrap_or(advance)
+        };
+        // Where its own width starts along its advance: the shaper's placement, a leading space
+        // taken off and right-to-left manual kerning move the glyph along the line. An upright or
+        // tate-chu-yoko glyph in vertical type starts its cell at the start of its advance.
+        let width_start = if g.inline.is_none() && !upright && !(self.vertical && g.tcy.is_some()) {
+            let [a, b, ..] = pre.as_coeffs();
+            Some((g.kern_shift + g.dx - g.lead) * a.hypot(b)).filter(|s| s.is_finite()).unwrap_or(0.0)
+        } else {
+            0.0
+        };
+
         if let Some(art) = g.inline.as_ref().and_then(|ib| ib.art) {
             self.out.inlines.push(InlineGlyph { run: g.run, byte: g.byte, glyph: self.out.glyphs.len(), xf: m, bounds: m.transform_rect_bbox(art) });
         }
@@ -125,6 +215,9 @@ impl Ctx<'_> {
             xf: m,
             // Vertical type keeps its logical order down the column.
             rtl: g.level.is_rtl() && !self.vertical,
+            carets: if g.inline.is_some() { Vec::new() } else { ligature_carets(self.text, g, g.level.is_rtl() && !self.vertical, upright) },
+            width,
+            width_start,
         });
     }
 }
@@ -192,6 +285,39 @@ const SHRINK_PASSES: usize = 11;
 /// Lay out a text object with explicit options (area type rows/columns, inset, first baseline,
 /// fit, composer, OpenType features).
 pub fn layout_with(db: &FontDb, t: &TextObject, opts: &LayoutOptions) -> TextLayout {
+    // The existing vertical path renderer turns glyphs across the path and has no manual
+    // block composer. Keep the saved controls, but do not collapse its advances into cells.
+    let path_controls = (t.vertical
+        && matches!(t.kind, TextKind::OnPath { .. })
+        && t.runs.iter().any(|r| {
+            let s = &r.style;
+            s.tate_chu_yoko || s.standard_vertical_roman || s.tcy_up_down != 0.0 || s.tcy_left_right != 0.0
+        }))
+    .then(|| {
+        let mut copy = t.clone();
+        for r in &mut copy.runs {
+            r.style.tate_chu_yoko = false;
+            r.style.standard_vertical_roman = false;
+            r.style.tcy_up_down = 0.0;
+            r.style.tcy_left_right = 0.0;
+        }
+        copy
+    });
+    let t = path_controls.as_ref().unwrap_or(t);
+    let file_faces = db.file_faces(t);
+    let mut carried;
+    let t = if file_faces.is_empty() {
+        t
+    } else {
+        carried = t.clone();
+        for (r, face) in carried.runs.iter_mut().zip(&file_faces) {
+            if let Some(face) = face {
+                r.style.file_font_id = Some(face.id());
+                r.style.font_version = None;
+            }
+        }
+        &carried
+    };
     let first = layout_once(db, t, opts);
     match (opts.fit.min_scale(), &t.kind) {
         (Some(min), TextKind::Area { .. }) if first.overflow => shrink_to_fit(db, t, opts, min).unwrap_or(first),
@@ -256,6 +382,9 @@ fn scaled(t: &TextObject, f: f64) -> TextObject {
         r.style.size *= f;
         r.style.leading = r.style.leading.map(|l| l * f);
         r.style.baseline_shift *= f;
+        let (up, right) = r.style.tcy_offsets();
+        r.style.tcy_up_down = up * f;
+        r.style.tcy_left_right = right * f;
         if let Some(a) = &mut r.inline {
             a.baseline_shift *= f;
         }
@@ -293,8 +422,18 @@ fn layout_once(db: &FontDb, t: &TextObject, opts: &LayoutOptions) -> TextLayout 
     } else {
         opts
     };
-    let mut cx =
-        Ctx { on_path: is_on_path, db, text: &text, runs, inlines, default: CharStyle::default(), opts, vertical, out: TextLayout::default() };
+    let mut cx = Ctx {
+        on_path: is_on_path,
+        db,
+        text: &text,
+        runs,
+        inlines,
+        default: CharStyle::default(),
+        opts,
+        vertical,
+        out: TextLayout::default(),
+        upright_cluster: None,
+    };
     // Vertical type: line space turned a quarter turn clockwise (lines become columns, each next
     // one to the left). Point type's anchor is on the first column's centre line. Vertical path
     // type stays on its path (each glyph turned across it in `emit`).
@@ -303,8 +442,7 @@ fn layout_once(db: &FontDb, t: &TextObject, opts: &LayoutOptions) -> TextLayout 
         TextKind::OnPath { .. } => Affine::IDENTITY,
         TextKind::Point => {
             let first = cx.style_at(0);
-            let centre =
-                db.face_version(&first.font_family, &first.font_style, first.font_version.as_deref()).map_or(EM_CENTER, |f| f.ideographic_centre());
+            let centre = db.style_face(first).map_or(EM_CENTER, |f| f.ideographic_centre());
             Affine::translate((-centre * first.size, 0.0)) * QUARTER_TURN
         }
         _ => QUARTER_TURN,
@@ -342,6 +480,7 @@ fn layout_once(db: &FontDb, t: &TextObject, opts: &LayoutOptions) -> TextLayout 
         cx.out.vertical = true;
         cx.out.line_xf = line_xf;
     }
+    keep_lone_ligature_carets(&mut cx.out.glyphs);
     finish_bounds(&mut cx.out);
     cx.out
 }
@@ -349,29 +488,40 @@ fn layout_once(db: &FontDb, t: &TextObject, opts: &LayoutOptions) -> TextLayout 
 /// Tate-chu-yoko: a run of two or three half-width digits (`10`月, `100`年) stands upright across
 /// the column as one block one em long, squeezed to the em when wider; longer numbers (`2026`)
 /// stay on their side.
-fn tate_chu_yoko(g: &mut [SGlyph], size: impl Fn(&SGlyph) -> f64) {
-    let digits: Vec<bool> = g.iter().map(|g| g.ch.is_ascii_digit()).collect();
-    let digit = |i: usize| digits.get(i).copied().unwrap_or(false);
+/// Manual blocks take precedence over automatic two/three-digit blocks. Paragraph and soft
+/// line boundaries and inline art cannot be swallowed into a block. First-character size and
+/// offsets apply to the whole block, even when later characters have another size or font.
+fn tate_chu_yoko<'s>(g: &mut [SGlyph], style: impl Fn(&SGlyph) -> &'s CharStyle) {
+    let eligible = |g: &SGlyph| g.inline.is_none() && !g.ch.is_control() && !matches!(g.ch, '\u{2028}' | '\u{2029}');
+    let manual: Vec<bool> = g.iter().map(|g| eligible(g) && style(g).tate_chu_yoko).collect();
+    let digits: Vec<bool> = g.iter().map(|g| eligible(g) && g.ch.is_ascii_digit()).collect();
     let mut i = 0;
     while i < g.len() {
-        if !digit(i) {
+        let marked = manual.get(i).copied().unwrap_or(false);
+        if !marked && !digits.get(i).copied().unwrap_or(false) {
             i += 1;
             continue;
         }
-        let mut end = i;
-        while digit(end) {
+        let mut end = i + 1;
+        while manual.get(end).copied().unwrap_or(false) == marked && (marked || digits.get(end).copied().unwrap_or(false)) && end < g.len() {
             end += 1;
         }
-        if (2..=3).contains(&(end - i)) {
-            let em = size(&g[i]);
-            let width: f64 = g[i..end].iter().map(|g| g.adv).sum();
-            let squeeze = if width > em && width > 0.0 { em / width } else { 1.0 };
-            let mut ink = 0.0;
-            for (k, gl) in g[i..end].iter_mut().enumerate() {
-                let adv = gl.adv;
-                gl.tcy = Some(Tcy { pen: if k == 0 { 0.0 } else { em }, ink, width, squeeze });
-                gl.adv = if k == 0 { em } else { 0.0 };
-                ink += adv;
+        if marked || (2..=3).contains(&(end - i)) {
+            let Some(first) = g.get(i) else { break };
+            let st = style(first);
+            let em = st.size;
+            let (up, right) = if marked { st.tcy_offsets() } else { (0.0, 0.0) };
+            let Some(block) = g.get_mut(i..end) else { break };
+            let width: f64 = block.iter().map(|g| g.adv).sum();
+            if em.is_finite() && em > 0.0 && width.is_finite() {
+                let squeeze = if width > em { em / width } else { 1.0 };
+                let mut ink = 0.0;
+                for (k, gl) in block.iter_mut().enumerate() {
+                    let adv = gl.adv;
+                    gl.tcy = Some(Tcy { pen: if k == 0 { 0.0 } else { em }, ink, width, squeeze, em, up, right });
+                    gl.adv = if k == 0 { em } else { 0.0 };
+                    ink += adv;
+                }
             }
         }
         i = end;
@@ -539,7 +689,7 @@ fn stands_upright(g: &SGlyph) -> bool {
         | 0xE000..=0xFAFF | 0xFE10..=0xFE1F | 0xFE30..=0xFE4F | 0xFE50..=0xFE6F | 0xFF00..=0xFFE7
         | 0x1F000..=0x1FAFF | 0x20000..=0x3FFFF);
     if !upright {
-        return false;
+        return g.vertical_roman && g.tcy.is_none() && g.inline.is_none() && !g.ch.is_whitespace() && !g.ch.is_control();
     }
     let needs_vertical_form = matches!(c,
         0x3001 | 0x3002 | 0x3008..=0x3011 | 0x3013..=0x301F | 0x3030 | 0x30A0 | 0x30FC
@@ -1052,7 +1202,7 @@ fn break_line(text: &str, g: &[SGlyph], i: usize, width: f64, hyphenate: bool, b
     while j < g.len() {
         let gl = &g[j];
         let mut cluster_end = j + 1;
-        while g.get(cluster_end).is_some_and(|next| next.byte == gl.byte) {
+        while g.get(cluster_end).is_some_and(|next| next.byte == gl.byte || next.continues_tcy()) {
             cluster_end += 1;
         }
         let cluster_width: f64 = g[j..cluster_end].iter().map(|glyph| glyph.adv).sum();
@@ -1155,6 +1305,7 @@ mod wrapping_tests {
                 len,
                 run: 0,
                 adv,
+                kern_shift: 0.0,
                 dx: 0.0,
                 dy: 0.0,
                 sx: 1.0,
@@ -1168,6 +1319,7 @@ mod wrapping_tests {
                 xh: 4.0,
                 ch,
                 tcy: None,
+                vertical_roman: false,
                 inline: None,
                 hyphen_language: crate::hyphen::Language::English,
                 lead: 0.0,
@@ -1348,7 +1500,7 @@ fn hyphen_breaks(text: &str, g: &[SGlyph], ws: usize, we: usize) -> Vec<usize> {
         .filter_map(|ci| {
             let byte = *offs.get(ci)?;
             // Only at cluster starts (not inside a ligature).
-            (a + 1..b).find(|&k| g[k].byte == byte && g[k - 1].byte != byte)
+            (a + 1..b).find(|&k| g[k].byte == byte && g[k - 1].byte != byte && !g[k].continues_tcy())
         })
         .collect()
 }
@@ -1377,9 +1529,59 @@ fn candidates(text: &str, g: &[SGlyph], hyphenate: bool, kinsoku: Kinsoku) -> Ve
             v.push(Breakpoint { end: k, hyphen: hyphen_glyph(&g[k - 1]).adv });
         }
     }
+    // A manual block may contain spaces or hyphens; none is an interior line break.
+    v.retain(|b| !g.get(b.end).is_some_and(SGlyph::continues_tcy));
     v.sort_by_key(|b| b.end);
     v.dedup_by_key(|b| b.end);
     v
+}
+
+/// Extra letter spacing must never split a shaped/Unicode syllable or a cursive join.
+fn safe_justification_gap(a: &SGlyph, b: &SGlyph) -> bool {
+    use unicode_script::{Script, UnicodeScript};
+    let cursive = |ch: char| matches!(ch.script(), Script::Arabic | Script::Syriac | Script::Mandaic | Script::Nko);
+    a.byte != b.byte && !b.continues_tcy() && !cursive(a.ch) && !cursive(b.ch)
+}
+
+/// Shared metrics for a multilingual paragraph: tall fallback-font marks and rotated glyphs
+/// contribute to automatic leading. Explicit leading remains an intentional user setting.
+fn world_ready_metrics(cx: &Ctx<'_>, glyphs: &[SGlyph]) -> Option<Metrics> {
+    let mut result: Option<Metrics> = None;
+    let mut automatic = false;
+    for g in glyphs {
+        let mut m = Metrics::of(g);
+        automatic |= cx.style_at(g.byte).leading.is_none();
+        if g.inline.is_none() {
+            let outline = cx.db.outline(&g.face, g.gid);
+            if !outline.elements().is_empty() {
+                let local =
+                    Affine::rotate(-g.rotation.to_radians()) * Affine::translate((g.dx, g.dy - g.bshift)) * Affine::scale_non_uniform(g.sx, g.sy);
+                let bounds = local.transform_rect_bbox(outline.bounding_box());
+                if bounds.is_finite() {
+                    m.asc = m.asc.max(-bounds.y0);
+                    m.desc = m.desc.max(bounds.y1);
+                    if cx.style_at(g.byte).leading.is_none() {
+                        m.lead = m.lead.max(m.asc + m.desc);
+                    }
+                }
+            }
+        }
+        result = Some(match result {
+            None => m,
+            Some(prev) => Metrics {
+                asc: prev.asc.max(m.asc),
+                desc: prev.desc.max(m.desc),
+                lead: prev.lead.max(m.lead),
+                cap: prev.cap.max(m.cap),
+                xh: prev.xh.max(m.xh),
+                top: prev.top.max(m.top),
+            },
+        });
+    }
+    if automatic && let Some(m) = &mut result {
+        m.lead = m.lead.max(m.asc + m.desc);
+    }
+    result
 }
 
 /// Paragraphs longer than this (glyphs) are always broken line by line.
@@ -1393,11 +1595,12 @@ fn compose_para(cx: &Ctx<'_>, sg: &[SGlyph], para: &ParaStyle, pen: &Pen<'_>, rt
     // A paragraph whose commas or full stops may hang is composed line by line (as the Japanese
     // single-line composer does).
     let may_hang = para.burasagari != Burasagari::None && sg.iter().any(hangs);
-    if composer != Composer::EveryLine || pen.regions.is_none() || sg.len() < 2 || sg.len() > MAX_COMPOSE_GLYPHS || may_hang {
+    if composer == Composer::SingleLine || pen.regions.is_none() || sg.len() < 2 || sg.len() > MAX_COMPOSE_GLYPHS || may_hang {
         return None;
     }
-    let m = Metrics::of(&sg[0]);
-    if sg.iter().any(|g| Metrics::of(g) != m) {
+    let world_ready = composer == Composer::WorldReadyParagraph;
+    let m = if world_ready { world_ready_metrics(cx, sg)? } else { Metrics::of(&sg[0]) };
+    if !world_ready && sg.iter().any(|g| Metrics::of(g) != m) {
         return None;
     }
     // Line widths are independent of the breaks when every line has the same metrics.
@@ -1468,19 +1671,20 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], t: &TextObject, regions: Optio
             let (asc, desc, lead) = style_metrics(cx.db, cx.style_at(pr.start));
             let st = cx.style_at(pr.start);
             let (cap, xh) = cap_x_heights(cx.db, st);
-            let centre =
-                cx.db.face_version(&st.font_family, &st.font_style, st.font_version.as_deref()).map_or(EM_CENTER, |f| f.ideographic_centre());
+            let centre = cx.db.style_face(st).map_or(EM_CENTER, |f| f.ideographic_centre());
             Metrics { asc, desc, lead, cap, xh, top: (centre + 0.5) * st.size * st.v_scale / 100.0 }
         };
         if pi > 0 {
             pen.pending += para.space_before;
         }
+        let world_ready = cx.opts.composer.unwrap_or(para.composer) == Composer::WorldReadyParagraph;
+        let paragraph_metrics = world_ready.then(|| world_ready_metrics(cx, &sg)).flatten();
         let n = sg.len();
         let composed = compose_para(cx, &sg, para, &pen, rtl);
         let mut li_para = 0;
         let mut i = 0;
         loop {
-            let est = if i < n { Metrics::of(&sg[i]) } else { pm };
+            let est = paragraph_metrics.unwrap_or_else(|| if i < n { Metrics::of(&sg[i]) } else { pm });
             let first_line = li_para == 0;
             let ind_l = para.left_indent + if first_line { para.first_line_indent } else { 0.0 };
             // Mojikumi: an opening bracket starting a line is set flush with the line's start (the
@@ -1509,7 +1713,7 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], t: &TextObject, regions: Optio
                     _ if i < n => break_line(cx.text, &sg, i, width, para.hyphenate, para.burasagari, para.kinsoku),
                     _ => (n, false),
                 };
-                let m = Metrics::max(&sg[i..end]).unwrap_or(pm);
+                let m = paragraph_metrics.unwrap_or_else(|| Metrics::max(&sg[i..end]).unwrap_or(pm));
                 baseline += if same_baseline || (pen.regions.is_none() && first_in_region) {
                     0.0
                 } else if pen.model == LeadingModel::EmBoxTop {
@@ -1582,10 +1786,9 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], t: &TextObject, regions: Optio
             // gaps next to a CJK character, not inside a Latin word or a tate-chu-yoko block.
             let cjk_gap = |j: usize| {
                 j + 1 < body
-                    && sg
-                        .get(j)
-                        .zip(sg.get(j + 1))
-                        .is_some_and(|(a, b)| !a.is_space() && !b.is_space() && !b.continues_tcy() && a.ch != '\t' && (is_cjk(a.ch) || is_cjk(b.ch)))
+                    && sg.get(j).zip(sg.get(j + 1)).is_some_and(|(a, b)| {
+                        !a.is_space() && !b.is_space() && !b.continues_tcy() && a.byte != b.byte && a.ch != '\t' && (is_cjk(a.ch) || is_cjk(b.ch))
+                    })
             };
             let cjk_gaps = (i..body).filter(|&j| cjk_gap(j)).count();
             if justify && (width - w).abs() > EPS {
@@ -1598,7 +1801,9 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], t: &TextObject, regions: Optio
                     per_space =
                         ((width - w) / spaces as f64).max(-sg[i..body].iter().filter(|g| g.is_space()).map(|g| g.adv).fold(f64::MAX, f64::min));
                 } else if para.justify == Justify::JustifyAll && width > w {
-                    let gaps = sg.get(i + 1..body).map_or(0, |s| s.iter().filter(|g| !g.continues_tcy()).count());
+                    let gaps = (i..body)
+                        .filter(|&j| sg.get(j).zip(sg.get(j + 1)).is_some_and(|(a, b)| j + 1 < body && safe_justification_gap(a, b)))
+                        .count();
                     if gaps > 0 {
                         per_gap = (width - w) / gaps as f64;
                     }
@@ -1662,7 +1867,7 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], t: &TextObject, regions: Optio
                         if cjk_gap(j) {
                             adv += per_cjk;
                         }
-                    } else if j + 1 < body && sg.get(j + 1).is_some_and(|next| !next.continues_tcy()) {
+                    } else if j + 1 < body && sg.get(j + 1).is_some_and(|next| safe_justification_gap(g, next)) {
                         // Between glyphs, never inside a tate-chu-yoko block (one cell).
                         adv += per_gap;
                     }

@@ -1,0 +1,289 @@
+{
+  "date": "2026-12-13",
+  "task": "M0.grouped-compound-clips",
+  "baseline": "f17dea5c4f33da826e05f1ff470f351051fcb959",
+  "selected": [
+    {
+      "number": 8129,
+      "title": ".ai import: clipping paths grouped in a compound path are its subpaths",
+      "url": "https://github.com/storytold/vectorcraft/pull/8129",
+      "head_sha": "3d2bbf5d695a396cc7b46897495430ebee8f123b",
+      "base_sha": "4cae5249e8807bf8e2bd3514d2a4a52c76fc988b",
+      "merge_commit_sha": "5dddce1425467415e5714fc238444d0726ce13d7",
+      "merged": true,
+      "head_repo_full_name": "jmverges/vectorcraft"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "pr": 8129,
+      "path": "crates/eps/src/import/ai/read/containers.rs",
+      "head": "3d2bbf5d695a396cc7b46897495430ebee8f123b",
+      "blob_sha1": "46743e9d7092a8180bf8fe9c2c569687120d4a6d",
+      "sha256": "6f50b5d7d92fdbc8e092c52d5f6bd5a63610cb0e6c5fc0b6e13f5027fc03dde9",
+      "url": "https://github.com/storytold/vectorcraft/blob/3d2bbf5d695a396cc7b46897495430ebee8f123b/crates/eps/src/import/ai/read/containers.rs"
+    },
+    {
+      "pr": 8129,
+      "path": "crates/eps/src/import/ai/tests.rs",
+      "head": "3d2bbf5d695a396cc7b46897495430ebee8f123b",
+      "blob_sha1": "ab7165c7a18ce3356c49f26cd0bcb6b87b1f6094",
+      "sha256": "f5e934b544fd6b91bab1d3df4bad48e306b86bc15358eb9f359229ec2e63a498",
+      "url": "https://github.com/storytold/vectorcraft/blob/3d2bbf5d695a396cc7b46897495430ebee8f123b/crates/eps/src/import/ai/tests.rs"
+    }
+  ],
+  "adaptation": [
+    "Existing monolithic AI reader lifts all-clipping ordinary groups only inside a compound path, directly or through other ordinary groups. Both paths and clipping indexes propagate. The compound mask keeps its existing fill rule and paint policy.",
+    "Frame scan stops at other container kinds. The current standalone-group clipping behavior is preserved; newer upstream standalone-mask intersection and general compound-group flattening/appearance systems are not introduced.",
+    "Existing same-paint compound masks supported, conflicting painted subpaths still decline native artwork. Existing bounded add operation retains node/depth/operand safety limits; hidden-comment marking follows the existing add path.",
+    "Four original regressions compare grouped with ungrouped geometry/pixels, art before/after mask, nested groups, even-odd holes,300 sibling subpaths/native format, shared/incompatible paint and standalone groups. Three grouped clipping sequences extend the existing importer fuzz token corpus.",
+    "No document fields, assets, fonts, dependencies or interface translations added. No new AI writer/legacy-type claim. Only public MIT OR Apache-2.0 source and original geometry, no vendor application/install inspection."
+  ],
+  "other_reviewed_candidates": [
+    {
+      "number": 5811,
+      "state": "deferred",
+      "reason": "Newer legacy-type reader foundations absent; current AI reader marks legacy type unsupported."
+    },
+    {
+      "number": 11262,
+      "state": "deferred",
+      "reason": "Current reader already keeps baseline positions at defaults, but complete document-proportion import/save requires further work and newer AI editing writer foundations."
+    },
+    {
+      "number": 11272,
+      "state": "deferred",
+      "reason": "Full import/save scope depends on newer AI text/writer systems."
+    },
+    {
+      "number": 11599,
+      "state": "deferred",
+      "reason": "Needs newer story-range and font-field interaction prerequisites."
+    }
+  ],
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5563,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_regressions": 4
+    },
+    "baseline": "Three of four new tests fail before the fix; standalone-group control passes. Original grouped AI draws an unmasked red square while equivalent ungrouped masks draw three separate windows.",
+    "focused": "Four regressions pass, including even-odd holes and native serialization, plus existing malformed-input corpus with new grouped tokens.",
+    "original_synthetic_ai": {
+      "status": "passed",
+      "original_handwritten_inputs": true,
+      "baseline_grouping_changes_pixels": true,
+      "after_grouped_and_ungrouped_pixels_exact": true,
+      "ungrouped_pixels_unchanged": true,
+      "comparison": "Exact decoded RGBA pixels and dimensions; PNG title metadata differs between input names.",
+      "pixel_sha256": {
+        "before_grouped": "147bb25db8447700d9386fe0bdc9fedcf161fc8c015ebe4ff489ab96c6c76652",
+        "before_oracle": "262867c72cde6482547c0729d1261db99711375ab2fa070720c1e0a655900f97",
+        "after_grouped": "262867c72cde6482547c0729d1261db99711375ab2fa070720c1e0a655900f97",
+        "after_oracle": "262867c72cde6482547c0729d1261db99711375ab2fa070720c1e0a655900f97"
+      }
+    },
+    "native_smoke": {
+      "status": "passed",
+      "original_ai_opens_as_editable_compound_mask": true,
+      "three_distinct_clipping_subpaths": true,
+      "one_subpath_moves_independently": true,
+      "single_undo_restores_exact_nodes_and_png": true,
+      "native_nodes_threads_and_png_reopen_exact": true,
+      "first_save_pixels_unchanged": "creation-time PNG metadata only; reopen export snapshot after save",
+      "indic_source_and_joiners_unchanged": true,
+      "synthetic_ai_source_unchanged": true,
+      "visual_review": {
+        "initial_mask_screenshot_inspected": true,
+        "three_disjoint_windows_visible": true,
+        "editable_compound_structure_confirmed": true
+      },
+      "preferences_saved": false,
+      "native_binary_sha256": "8487632047268eeda143dd9f9b6e6fdabd351220409a7930ba2cd40cae407f70"
+    },
+    "builds": {
+      "native_app_cli": "passed, normal features",
+      "actual_web_wasm": "passed; existing missing_links.rs dead-code warning",
+      "local_bundle": {
+        "status": "refreshed locally",
+        "profile": "local development opt-level 1, debug info disabled",
+        "binaries": [
+          {
+            "binary": "Vectnor",
+            "before": "8c8eafaa669b9837780d0439e8a0819ec2159dbe921fbb8a011699918affb90a",
+            "after": "8487632047268eeda143dd9f9b6e6fdabd351220409a7930ba2cd40cae407f70"
+          },
+          {
+            "binary": "vectnor-cli",
+            "before": "1bf9bb82b203788cc76566afa14be0a1f83b0b249ac42c4a42a15182cb18307f",
+            "after": "300ec072be4bc8a0de7c439734df95d1e82265a2e6bb695330f269a102c6132a"
+          }
+        ]
+      }
+    },
+    "owned_ai": {
+      "comparison": "Exact document.inspect, complete document.node, threads, paragraph catalog, open result/warnings and both artboard PNGs; no canonicalization or ignored fields.",
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "original_frames_restored": 8,
+      "source_unchanged": true,
+      "artboard_pngs_identical": true
+    },
+    "performance": {
+      "before": {
+        "passing": 8,
+        "total": 10,
+        "rows": [
+          {
+            "budget": "render: fit page, 2880×1800",
+            "measured_ms": 78.45,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: background refresh after a pan",
+            "measured_ms": 78.08,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: 400% zoom, 2880×1800",
+            "measured_ms": 21.24,
+            "limit_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "hit test (per click)",
+            "measured_ms": 1.22,
+            "limit_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "budget": "save .vcnr",
+            "measured_ms": 112.95,
+            "limit_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "budget": "open .vcnr",
+            "measured_ms": 444.02,
+            "limit_ms": 300.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "export SVG",
+            "measured_ms": 432.75,
+            "limit_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "budget": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 83.13,
+            "limit_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "budget": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 3.61,
+            "limit_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "budget": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.24,
+            "limit_ms": 8.0,
+            "status": "ok"
+          }
+        ]
+      },
+      "after": {
+        "passing": 8,
+        "total": 10,
+        "rows": [
+          {
+            "budget": "render: fit page, 2880×1800",
+            "measured_ms": 81.76,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: background refresh after a pan",
+            "measured_ms": 83.31,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: 400% zoom, 2880×1800",
+            "measured_ms": 21.71,
+            "limit_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "hit test (per click)",
+            "measured_ms": 1.09,
+            "limit_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "budget": "save .vcnr",
+            "measured_ms": 115.45,
+            "limit_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "budget": "open .vcnr",
+            "measured_ms": 391.88,
+            "limit_ms": 300.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "export SVG",
+            "measured_ms": 294.54,
+            "limit_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "budget": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 60.3,
+            "limit_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "budget": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 3.67,
+            "limit_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "budget": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.9,
+            "limit_ms": 8.0,
+            "status": "ok"
+          }
+        ]
+      },
+      "qualification": "Normal development builds; general 50k-path budgets under changing host load, not a direct import benchmark. No causal speedup claim. Existing shortfalls remain open. Importer depth/node/operand caps retained."
+    },
+    "owner_instruction_files": "pre-existing edits preserved and excluded",
+    "no_new_repository_dependencies_assets_fonts_or_translations": true
+  },
+  "upload": "none",
+  "catalog": {
+    "implemented": 24,
+    "pending": 238,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-13-grouped-compound-clips (gitignored)"
+}

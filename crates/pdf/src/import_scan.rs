@@ -16,7 +16,7 @@ use hayro_interpret::CacheKey;
 use hayro_syntax::Pdf;
 use hayro_syntax::content::TypedIter;
 use hayro_syntax::content::ops::TypedInstruction;
-use hayro_syntax::object::{Array, Dict, FromBytes, MaybeRef, Name, Object, ObjectIdentifier, dict_or_stream};
+use hayro_syntax::object::{Array, Dict, FromBytes, MaybeRef, Name, Object, ObjectIdentifier, Stream, dict_or_stream};
 use hayro_syntax::page::{Page, Resources};
 
 /// The interpreter's limit on nested form XObjects.
@@ -296,7 +296,13 @@ impl Walker<'_, '_> {
             if let Some(f) = res.fonts.get::<Dict<'_>>(key.as_ref())
                 && let Some(name) = f.get::<Name<'_>>(b"BaseFont")
             {
-                self.fonts.entry(f.cache_key()).or_insert_with(|| (String::from_utf8_lossy(name.as_ref()).into_owned(), embeds_glyphs(&f)));
+                self.fonts.entry(f.cache_key()).or_insert_with(|| FontNote {
+                    name: String::from_utf8_lossy(name.as_ref()).into_owned(),
+                    embedded: embeds_glyphs(&f),
+                    vertical: f.get::<Name<'_>>(b"Subtype").is_some_and(|s| s.as_ref() == b"Type0")
+                        && (f.get::<Name<'_>>(b"Encoding").is_some_and(|n| n.as_ref().ends_with(b"-V"))
+                            || f.get::<Stream<'_>>(b"Encoding").is_some_and(|s| s.dict().get::<i32>(b"WMode") == Some(1))),
+                });
             }
         }
     }
@@ -374,7 +380,14 @@ impl Walker<'_, '_> {
 
 /// The fonts of a document by cache key: base font name, and whether the file carries the glyphs
 /// ([`embeds_glyphs`]).
-pub(crate) type FontNames = HashMap<u128, (String, bool)>;
+pub(crate) type FontNames = HashMap<u128, FontNote>;
+
+pub(crate) struct FontNote {
+    pub name: String,
+    pub embedded: bool,
+    /// The font explicitly uses a vertical encoding (ISO 32000-1, §9.7.5).
+    pub vertical: bool,
+}
 
 /// Whether font `f` carries its own glyphs: a font program in its descriptor (a composite font's in
 /// its descendant's), or a Type 3 font's glyph procedures. A font that doesn't is drawn with a

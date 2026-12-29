@@ -1,0 +1,438 @@
+{
+  "date": "2026-12-11",
+  "task": "M0.ai-indic-priority",
+  "baseline": "655448d",
+  "upstream": "https://github.com/storytold/vectorcraft",
+  "selected_count": 8,
+  "selected": [
+    {
+      "number": 10152,
+      "url": "https://github.com/storytold/vectorcraft/pull/10152",
+      "title": ".ai import: threaded area type takes the page's type in its later frames",
+      "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "jmverges",
+      "head": "39e8a88fefe12de8369aa6a45f19f172dc6d2c09",
+      "upstream_status": "open",
+      "local_scope": "Later linked frames use their own region and the complete story for page-word checks; original frame paths and first baselines are retained. Adapted from an open upstream proposal, not an upstream merge."
+    },
+    {
+      "number": 10206,
+      "url": "https://github.com/storytold/vectorcraft/pull/10206",
+      "title": ".ai import: a word the page draws from two text objects in a row is their type",
+      "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "jmverges",
+      "head": "dc5958913555e422e649d5662320cfa0ef5ee175",
+      "upstream_status": "merged",
+      "local_scope": "Bounded word attribution recognizes the last word of one original text object followed by the first of a second along its baseline. Original nodes remain separate; reversed order reports a loss warning. Adapted to the older planner as a diagnostic when all shown slots are readable."
+    },
+    {
+      "number": 7735,
+      "url": "https://github.com/storytold/vectorcraft/pull/7735",
+      "title": ".ai import: files saved for version 11 take their type from the text document",
+      "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "head": "e328b4178eee0cee27d0d4b74dc3de137f9c9e0a",
+      "upstream_status": "merged",
+      "local_scope": "Contextual normalization of version-11 named ATE keys, mixed numeric/named dictionaries, named run references and layout strikes. Numeric keys win. Newer font-version selection and paragraph-direction models are not introduced."
+    },
+    {
+      "number": 2182,
+      "url": "https://github.com/storytold/vectorcraft/pull/2182",
+      "title": "PDF/.ai import: a .ai saved without PDF compatibility is placed and pasted from its editing data",
+      "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "head": "30203e60a1595c070c54eef0d2bc400333d01d90",
+      "upstream_status": "merged",
+      "local_scope": "Place and clipboard PDF flavor fall back to native AI editing data when the PDF is only a placeholder. Place reads the selected native artboard and all visible layers; clipboard retains the complete document including hidden state. Ordinary PDF errors remain errors. Local prerequisites: retain hidden-layer state when flattening the clipboard; share the renderer's visible-art bounds for placement; probe all PDF pages on errors so native artboard 2 can be placed from a one-page placeholder without masking real PDF page errors."
+    },
+    {
+      "number": 2948,
+      "url": "https://github.com/storytold/vectorcraft/pull/2948",
+      "title": "PDF/.ai import: a .ai saved without PDF compatibility opens when pages names every page",
+      "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "head": "cec31c5f4abf034c3732b1f887b140955ef73b88",
+      "upstream_status": "merged",
+      "local_scope": "An explicit range selecting all placeholder PDF pages permits native editing-data opening. Invalid ranges and real PDF subset semantics remain unchanged."
+    },
+    {
+      "number": 10962,
+      "url": "https://github.com/storytold/vectorcraft/pull/10962",
+      "title": "Locale: numeric and unit fields read Unicode digits (carries #10596)",
+      "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "head": "8235762c4c3fa4a883e6ebeae840f78126c0bd3a",
+      "upstream_status": "merged",
+      "local_scope": "Adaptation to the older document parser without a dependency upgrade: Unicode 16 decimal digits in measurement arithmetic, unitless fields, export screen sizes and raster resolution. Mixed digit sets inside a number are rejected; existing unit syntax, finite checks and input/depth bounds remain. No UI translations or locale decimal-separator changes."
+    },
+    {
+      "number": 6500,
+      "url": "https://github.com/storytold/vectorcraft/pull/6500",
+      "title": ".ai import: stroked type keeps its cap, join and miter limit",
+      "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "jmverges",
+      "head": "83245cfe54a659fa1450995994d5747fc7a6de59",
+      "upstream_status": "merged",
+      "local_scope": "ATE character styles retain text-stroke cap, join and bounded miter limit through normal style inheritance; unstroked runs keep default stroke settings."
+    },
+    {
+      "number": 6928,
+      "url": "https://github.com/storytold/vectorcraft/pull/6928",
+      "title": ".ai import: type keeps the manual kerning of its text document",
+      "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "jmverges",
+      "head": "e988ea6dfdef0953dd940318737bd681def84336",
+      "upstream_status": "merged",
+      "local_scope": "Bounded manual-kerning runs split character style runs without altering Unicode text or original object/frame ownership. Invalid lengths stop reading, invalid values use automatic kerning. A local shaping correction applies horizontal scale to manual kerning.",
+      "compatibility_note": "Run lengths keep this branch's existing scalar-count interpretation; no speculative change to private-format UTF-16 count semantics. Tests preserve supplementary text and Indic glyph/source clusters."
+    }
+  ],
+  "verified_postimages": [
+    {
+      "pr": 2182,
+      "head": "30203e60a1595c070c54eef0d2bc400333d01d90",
+      "path": "crates/engine/src/cmd/fileio/load.rs",
+      "blob": "7dc335fc8274793e3cc982b339dc7197daecdc6e",
+      "sha256": "0a3a9d0f6b57291af3c7c9627e946a3903167237726c8f0e025a51b2ffc49d9f"
+    },
+    {
+      "pr": 2182,
+      "head": "30203e60a1595c070c54eef0d2bc400333d01d90",
+      "path": "crates/engine/src/cmd/clipboard/flavours.rs",
+      "blob": "4d3a97281dafec65428c624a11736eef04e3721a",
+      "sha256": "b3c858470f5b41b1d7ffc4a003759a5f3e98ecaa2192ca8bbc40cc1a51c10575"
+    },
+    {
+      "pr": 2182,
+      "head": "30203e60a1595c070c54eef0d2bc400333d01d90",
+      "path": "crates/engine/src/cmd/place/mod.rs",
+      "blob": "e4fde0331789979343657f45c4bddf2dd0ae788d",
+      "sha256": "b9b84865fad657cb01edb1a76b50a8dc863c79ac531fee57c20952f06b524946"
+    },
+    {
+      "pr": 2182,
+      "head": "30203e60a1595c070c54eef0d2bc400333d01d90",
+      "path": "crates/engine/src/cmd/fileio/tests_aiimport.rs",
+      "blob": "0593dbf285b8760c6956142d5ec8b90408d586d2",
+      "sha256": "75c9dc6089e81d4c76348936cda3596558607d32aa3b4a8e196bbb522770d95e"
+    },
+    {
+      "pr": 2182,
+      "head": "30203e60a1595c070c54eef0d2bc400333d01d90",
+      "path": "crates/engine/src/tests_links.rs",
+      "blob": "28b49ee3f6ccca75909041903dbc33c7ee739a80",
+      "sha256": "25729b5b6630785d3aa6d24a0d5de8efcfc3672020e8d40e707550c9cffd386d"
+    },
+    {
+      "pr": 2948,
+      "head": "cec31c5f4abf034c3732b1f887b140955ef73b88",
+      "path": "crates/engine/src/cmd/fileio/load.rs",
+      "blob": "1b35be8697e715e588aa46fe0ca93ee2deb64eba",
+      "sha256": "a6a8aeb4ded2fb4dd5a2243bdc34691211f984203d066f749e14dfd4d3f7bd76"
+    },
+    {
+      "pr": 2948,
+      "head": "cec31c5f4abf034c3732b1f887b140955ef73b88",
+      "path": "crates/engine/src/cmd/fileio/tests_aiimport.rs",
+      "blob": "d66f766d46c7f1e3f7b1f2543a515e630348faa9",
+      "sha256": "deede1fe5ff6b88d11e826d39c9e16418aab97f5f1e5bdc862a5616ef3a55bc5"
+    },
+    {
+      "pr": 6500,
+      "head": "83245cfe54a659fa1450995994d5747fc7a6de59",
+      "path": "crates/eps/src/import/ate.rs",
+      "blob": "194c0ff1e2b5d367a32507b13a2cbdce2f5d1bb9",
+      "sha256": "526579fb40e88e00529744b0e49dc9897a526000bcb20beccc378ca362423855"
+    },
+    {
+      "pr": 6500,
+      "head": "83245cfe54a659fa1450995994d5747fc7a6de59",
+      "path": "crates/eps/src/import/tests_native.rs",
+      "blob": "867d36d1a2e7e0907e4ae0206c4be7365cfd39a1",
+      "sha256": "2f3ac857e9156c04893d4483c7a51ff81b8efa1f1b106c998c05389ba867e97c"
+    },
+    {
+      "pr": 6928,
+      "head": "e988ea6dfdef0953dd940318737bd681def84336",
+      "path": "crates/eps/src/import/ate.rs",
+      "blob": "f0a26d91f13bb04d2652e97d88d3f7efb62a52cc",
+      "sha256": "1b093ea142303a98953e638b58c47df2dd945bf41213ad3e16790fd33a74d314"
+    },
+    {
+      "pr": 6928,
+      "head": "e988ea6dfdef0953dd940318737bd681def84336",
+      "path": "crates/eps/src/import/tests_native.rs",
+      "blob": "f9e99f26d7d3f30863bc970c4acf0c1970af39e3",
+      "sha256": "fc30cefb5cc5df465962d8b52650acfa25d0ca7863f58e3a729cc637fbbaed9c"
+    },
+    {
+      "pr": 7735,
+      "head": "e328b4178eee0cee27d0d4b74dc3de137f9c9e0a",
+      "path": "crates/eps/src/import/ate.rs",
+      "blob": "0c73b65092d6fe47882470344019668388af1dd9",
+      "sha256": "560d33e6ee09c47e39048c95dd82e62ee12f040e78cb2502823a48fc6a198bc2"
+    },
+    {
+      "pr": 7735,
+      "head": "e328b4178eee0cee27d0d4b74dc3de137f9c9e0a",
+      "path": "crates/eps/src/import/ate/names.rs",
+      "blob": "614be3f2274b1f79fe406c200403522aa3f593b8",
+      "sha256": "83648e2ad96157c15e577dec5a349980fc1d0d221b7ce423a9c67492700d9fb9"
+    },
+    {
+      "pr": 7735,
+      "head": "e328b4178eee0cee27d0d4b74dc3de137f9c9e0a",
+      "path": "crates/eps/src/import/tests_native.rs",
+      "blob": "407ca72e9ab885c993f128c9d8be4c4a9e67f5f9",
+      "sha256": "3b4578f159ce1e37bba4a087cda5a00eac2c0526a77da57cc07f8f083f93f1c1"
+    },
+    {
+      "pr": 10152,
+      "head": "39e8a88fefe12de8369aa6a45f19f172dc6d2c09",
+      "path": "crates/eps/src/import/native/plan.rs",
+      "blob": "ff0762d2e85f2f7b62f88aa788bb95cecf894c04",
+      "sha256": "d5bf6bf515662db4d4b320b3bbb582aa8ea545999a97618857f13ec5b32ae094"
+    },
+    {
+      "pr": 10152,
+      "head": "39e8a88fefe12de8369aa6a45f19f172dc6d2c09",
+      "path": "crates/eps/src/import/tests_native.rs",
+      "blob": "584b1c493dfbc52298357343b703cbe0ead259b7",
+      "sha256": "e10140fd90401310dd13b45f536639f5e90980fa5c03690338a9139ce8c54119"
+    },
+    {
+      "pr": 10206,
+      "head": "dc5958913555e422e649d5662320cfa0ef5ee175",
+      "path": "crates/eps/src/import/native/plan.rs",
+      "blob": "a23e8ea32492cb959b4cabccfa547efe1fcb26ef",
+      "sha256": "580177ef9886e2d30c056d536b5305b1f400b588a3a5787e2a14982dea979823"
+    },
+    {
+      "pr": 10206,
+      "head": "dc5958913555e422e649d5662320cfa0ef5ee175",
+      "path": "crates/eps/src/import/tests_native.rs",
+      "blob": "28faccac69be4e6400f604f2b749963df9ef1ad0",
+      "sha256": "251dbc812012b661bcbef29869c0daa4de42045195a246a585bc1f502721c673"
+    },
+    {
+      "pr": 10962,
+      "head": "8235762c4c3fa4a883e6ebeae840f78126c0bd3a",
+      "path": "crates/doc/src/units.rs",
+      "blob": "1ef44c041363bcd5d765d667c01ee6c8a1176eb5",
+      "sha256": "be4435a6ef3083ca72cb4945c27fd93f5be8a4b834be05196641d998bd349a47"
+    },
+    {
+      "pr": 10962,
+      "head": "8235762c4c3fa4a883e6ebeae840f78126c0bd3a",
+      "path": "crates/doc/src/tests/units.rs",
+      "blob": "b024bf9008599c6c67486d88448ec926cc96292d",
+      "sha256": "412ba126d8dcb46ead5a2bc1372fa9de0e16e56b5e755d864c822de9d6a33207"
+    },
+    {
+      "pr": 10962,
+      "head": "8235762c4c3fa4a883e6ebeae840f78126c0bd3a",
+      "path": "crates/engine/src/cmd/fileio/screens.rs",
+      "blob": "ebfe16728102179681f4771ac0ee80dbedaf6f64",
+      "sha256": "d6d4b706f692894506a2397996976b764c7c5d0331407ec827699b3d7765189e"
+    },
+    {
+      "pr": 10962,
+      "head": "8235762c4c3fa4a883e6ebeae840f78126c0bd3a",
+      "path": "crates/engine/src/cmd/rasterfx.rs",
+      "blob": "144753274330776a494f896bad5775b5b3ee373c",
+      "sha256": "4d302f8b91dce7be067919e404b0a9a2bc1e4c516b66eeefc00a598ac504aeed"
+    }
+  ],
+  "unicode_data": {
+    "url": "https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt",
+    "version": "16.0.0",
+    "sha256": "ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f",
+    "decimalZeros": [
+      48,
+      1632,
+      1776,
+      1984,
+      2406,
+      2534,
+      2662,
+      2790,
+      2918,
+      3046,
+      3174,
+      3302,
+      3430,
+      3558,
+      3664,
+      3792,
+      3872,
+      4160,
+      4240,
+      6112,
+      6160,
+      6470,
+      6608,
+      6784,
+      6800,
+      6992,
+      7088,
+      7232,
+      7248,
+      42528,
+      43216,
+      43264,
+      43472,
+      43504,
+      43600,
+      44016,
+      65296,
+      66720,
+      68912,
+      68928,
+      69734,
+      69872,
+      69942,
+      70096,
+      70384,
+      70736,
+      70864,
+      71248,
+      71360,
+      71376,
+      71386,
+      71472,
+      71904,
+      72016,
+      72688,
+      72784,
+      73040,
+      73120,
+      73552,
+      90416,
+      92768,
+      92864,
+      93008,
+      93552,
+      118000,
+      120782,
+      120792,
+      120802,
+      120812,
+      120822,
+      123200,
+      123632,
+      124144,
+      124401,
+      125264,
+      130032
+    ]
+  },
+  "licensing": {
+    "named_keys_source": "https://github.com/Zignixx/firepixel/blob/60e3d5517df3106674b3208eb71e65471b4daec4/crates/fp-fwpng/src/ate_keys.rs",
+    "license": "Apache-2.0; pinned LICENSE inspected; attribution in NOTICE and source, full text in LICENSE-APACHE"
+  },
+  "deferred": [
+    {
+      "number": 8262,
+      "reason": "Requires newer native-layer construction/cache pipeline absent on this branch; do not port only its instrumentation."
+    },
+    {
+      "number": 8379,
+      "reason": "Story extraction optimization targets newer value/cache ownership; preserve this branch's shared Arc<Story> until that pipeline is adapted."
+    },
+    {
+      "numbers": [
+        10327,
+        11082
+      ],
+      "reason": "Next AI fidelity chain: named paragraph-style catalog, then style-definition source scaling."
+    },
+    {
+      "numbers": [
+        5225,
+        6084
+      ],
+      "reason": "Next Indic shaping/caret chain: joined cluster and ligature caret fidelity; larger font/shaping API prerequisites need their own adaptation."
+    }
+  ],
+  "validation": {
+    "status": "passed: all eight CI gates, actual native app/CLI, actual web frontend and native roundtrip",
+    "ci_gates": [
+      "fmt",
+      "clippy",
+      "test",
+      "assets",
+      "brands",
+      "cleanroom",
+      "layers",
+      "wasm"
+    ],
+    "workspace_tests": {
+      "passed": 5399,
+      "failed": 0,
+      "ignored": 4,
+      "new_regressions": 24
+    },
+    "importer_tests": {
+      "passed": 229,
+      "failed": 0
+    },
+    "source_postimages": 22,
+    "notes": "No upload. No original user documents committed. No font/dependency additions. Scores unchanged.",
+    "actual_native_build": "cargo build --offline -p vectnor -p vectnor-cli",
+    "actual_web_build": {
+      "command": "cargo check --offline -p vectnor-web --target wasm32-unknown-unknown",
+      "result": "passed",
+      "existing_warning": "unused ask_update_changed in the untouched missing_links.rs on wasm"
+    },
+    "native": {
+      "status": "passed",
+      "text_objects": 10,
+      "linked_pairs": [
+        [
+          173,
+          210
+        ],
+        [
+          159,
+          247
+        ]
+      ],
+      "telugu_joiner_edit_undo_redo": true,
+      "indic_resolution": 300,
+      "native_json_roundtrip": "exact",
+      "both_artboard_png_roundtrips": "exact SHA-256",
+      "original_source_unchanged": true,
+      "source_sha256": "3e01d6b49c2e42291bc979d0e0812534ff6465c839584942745a7791f96b44e4",
+      "menu_entries": 1228
+    },
+    "owned_ai_comparison": {
+      "status": "passed",
+      "all_imported_node_data_identical": true,
+      "linked_pairs_identical": true,
+      "both_artboards_pixel_identical": true,
+      "source_sha256": "3e01d6b49c2e42291bc979d0e0812534ff6465c839584942745a7791f96b44e4",
+      "warnings_identical": true
+    },
+    "local_bundle_sha256": {
+      "vectnor": "c960b76d5078ab57b3673051d096230dd21920139ddc82c2b9b13736e98ac2a6",
+      "vectnor-cli": "658853c3c7e15d5523ba736e0e03b41a4ffdceb199cc7951b49405199f3b1ba0",
+      "NOTICE": "20c1f7e72600d964118c264d07fafb3d29e11713cb1c0a4f583bc4865ed822be"
+    },
+    "performance": {
+      "baseline_budgets_passed": 5,
+      "updated_budgets_passed": 9,
+      "total_budgets": 10,
+      "remaining": "400% zoom rendering 21.54 ms vs 16 ms budget",
+      "interpretation": "Host load changed during builds; these timings establish no causal performance improvement. Supplied AI benchmark 4 threads: 256.0 ms/frame before, 98.1 after; same 117 drawn objects."
+    },
+    "existing_limitations": [
+      "Supplied AI retains its original missing-font substitution and two overflowing frames. No frames auto-grow to conceal overflow.",
+      "Pixel comparisons use the prior local build. No proprietary application was launched or inspected.",
+      "Named paragraph catalogs/source scaling and broader ligature caret/joined-word alternate chains remain deferred."
+    ]
+  },
+  "local_shaping_fixes": [
+    "Manual kerning follows horizontal scale.",
+    "Character/kerning boundaries inside a grapheme take effect at the next grapheme, keeping the complete Indic syllable/combining sequence in one fallback/shaping span with its starting style. Original runs remain intact for editing; source-run attribution is retained. Tested glyph IDs and byte clusters, plus a bundled-font mid-grapheme font/size/kerning case."
+  ]
+}

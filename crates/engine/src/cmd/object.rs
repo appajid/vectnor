@@ -105,8 +105,24 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("object.unlockAll", "Unlock All", ["Object"], Some("Cmd+Alt+2"), "{}", has_doc, unlock_all),
         cmd!("object.hide", "Selection", ["Object", "Hide"], Some("Cmd+3"), "{}", has_selection, hide),
         cmd!("object.showAll", "Show All", ["Object"], Some("Cmd+Alt+3"), "{}", has_doc, show_all),
-        cmd!("object.compoundPath.make", "Make", ["Object", "Compound Path"], Some("Cmd+8"), "{}", has_selection, compound_make),
-        cmd!("object.compoundPath.release", "Release", ["Object", "Compound Path"], Some("Cmd+Alt+Shift+8"), "{}", has_selection, compound_release),
+        cmd!(
+            "object.compoundPath.make",
+            "Make",
+            ["Object", "Compound Path"],
+            Some("Cmd+8"),
+            "{} make a compound path from paths or groups of paths, with the backmost path's paint, inherited transparency and opacity mask",
+            has_selection,
+            compound_make
+        ),
+        cmd!(
+            "object.compoundPath.release",
+            "Release",
+            ["Object", "Compound Path"],
+            Some("Cmd+Alt+Shift+8"),
+            "{} release compound members with their compound's paint, transparency and opacity mask; non-compound selections remain unchanged",
+            has_selection,
+            compound_release
+        ),
         cmd!(
             "object.clippingMask.make",
             "Make",
@@ -574,27 +590,19 @@ fn compound_make(s: &mut Session, _: &Value) -> Result<Value> {
     let ids = selected_roots(s)?;
     let Some(top) = ids.last().copied() else { return Err(EngineError::Other("nothing selected".into())) };
     let id = s.edit("Make Compound Path", |d, sel| {
-        let appearance = d.node(top).map(|n| n.appearance.clone()).unwrap_or_default();
         let (par, idx, _) = d.position(top).ok_or(EngineError::NoNode(top))?;
         let mut paths: Vec<Arc<Node>> = vec![];
+        let mut backmost = None;
         for id in &ids {
-            let n = d.node(*id).cloned().ok_or(EngineError::NoNode(*id))?;
-            match &n.kind {
-                NodeKind::Path { .. } => paths.push(Arc::new(n)),
-                NodeKind::Compound { children, .. } => paths.extend(children.iter().cloned()),
-                NodeKind::Group { .. } => {
-                    n.walk(&mut |c| {
-                        if matches!(c.kind, NodeKind::Path { .. }) {
-                            paths.push(Arc::new(c.clone()))
-                        }
-                    });
-                }
-                _ => return Err(EngineError::Other("compound paths can only contain paths".into())),
-            }
+            let n = d.node(*id).ok_or(EngineError::NoNode(*id))?;
+            compound_members(n, &mut backmost, &mut paths)?;
         }
+        let backmost = backmost.ok_or_else(|| EngineError::Other("compound paths require path geometry".into()))?;
         let cid = d.alloc_id();
         let mut c = Node::new(cid, NodeKind::Compound { children: vec![], rule: FillRule::NonZero });
-        c.appearance = appearance;
+        c.appearance = backmost.appearance.clone();
+        copy_transparency(&mut c, &backmost);
+        let mask_from = matches!(backmost.kind, NodeKind::Path { .. }).then_some(backmost.id);
         d.insert(par, idx + 1, c)?;
         for id in &ids {
             d.remove(*id)?;
@@ -603,6 +611,10 @@ fn compound_make(s: &mut Session, _: &Value) -> Result<Value> {
         for mut p in paths {
             let pn = Arc::make_mut(&mut p);
             pn.appearance = Appearance::default();
+            if mask_from == Some(pn.id) {
+                // The mask now belongs to the compound; its stored art must occur only once.
+                pn.mask = None;
+            }
             if let NodeKind::Path { live, .. } = &mut pn.kind {
                 *live = None;
             }
@@ -614,8 +626,59 @@ fn compound_make(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(json!({ "id": id.0 }))
 }
 
+/// Gather paths in paint order, retaining the effective backmost object's appearance. Group
+/// transparency is inherited only by the source first found in that group. Unsupported leaves
+/// are rejected before editing, rather than silently discarding editable group contents.
+fn compound_members(n: &Node, backmost: &mut Option<Node>, paths: &mut Vec<Arc<Node>>) -> Result<()> {
+    match &n.kind {
+        NodeKind::Path { .. } => paths.push(Arc::new(n.clone())),
+        NodeKind::Compound { children, .. } => {
+            if children.iter().any(|c| !matches!(c.kind, NodeKind::Path { .. })) {
+                return Err(EngineError::Other("compound paths require paths or groups of paths".into()));
+            }
+            if children.is_empty() {
+                return Ok(());
+            }
+            paths.extend(children.iter().cloned());
+        }
+        NodeKind::Group { children, .. } => {
+            let found = backmost.is_some();
+            for child in children {
+                compound_members(child, backmost, paths)?;
+            }
+            if !found && let Some(member) = backmost {
+                member.opacity *= n.opacity;
+                if member.blend == Default::default() {
+                    member.blend = n.blend;
+                }
+                if member.knockout == Default::default() {
+                    member.knockout = n.knockout;
+                }
+                member.isolate |= n.isolate;
+                member.knockout_shape |= n.knockout_shape;
+                if member.mask.is_none() {
+                    member.mask = n.mask.clone();
+                }
+            }
+            return Ok(());
+        }
+        _ => return Err(EngineError::Other("compound paths require paths or groups of paths".into())),
+    }
+    backmost.get_or_insert_with(|| n.clone());
+    Ok(())
+}
+
+/// Copy object transparency separately from its paint, including owned opacity-mask art.
+pub(super) fn copy_transparency(to: &mut Node, from: &Node) {
+    (to.opacity, to.blend, to.isolate, to.knockout, to.knockout_shape) = (from.opacity, from.blend, from.isolate, from.knockout, from.knockout_shape);
+    to.mask = from.mask.clone();
+}
+
 fn compound_release(s: &mut Session, _: &Value) -> Result<Value> {
     let ids = selected_roots(s)?;
+    if !ids.iter().any(|id| s.active().and_then(|st| st.doc.node(*id)).is_some_and(|n| matches!(n.kind, NodeKind::Compound { .. }))) {
+        return ok();
+    }
     s.edit("Release Compound Path", |d, sel| {
         let mut out = vec![];
         for id in &ids {
@@ -626,6 +689,15 @@ fn compound_release(s: &mut Session, _: &Value) -> Result<Value> {
             for (k, c) in children.iter().enumerate() {
                 let mut c = (**c).clone();
                 c.appearance = n.appearance.clone();
+                let own_mask = c.mask.clone();
+                copy_transparency(&mut c, &n);
+                if n.mask.is_none() {
+                    c.mask = own_mask;
+                } else if k > 0
+                    && let Some(mask) = &mut c.mask
+                {
+                    mask.art = Arc::new(d.reid(&mask.art));
+                }
                 out.push(c.id);
                 d.insert(par, idx + k, c)?;
             }

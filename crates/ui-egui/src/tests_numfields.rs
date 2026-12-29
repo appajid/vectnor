@@ -366,3 +366,53 @@ fn a_press_on_the_canvas_commits_to_the_object_being_edited() {
 fn pointer_button(pos: Pos2, pressed: bool) -> Event {
     Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }
 }
+
+#[test]
+fn ui_refresh_weight_precision_survives_blur_typing_and_fine_steps() {
+    use crate::panels::stroke::{weight_presets, weight_text};
+    let mut f = Field::new();
+    let unit = Unit::Millimeters;
+    let original = 1.234567;
+    let draw =
+        |ui: &mut egui::Ui| ui.horizontal(|ui| widgets::weight_input(ui, "test", Some(original), unit, 86.0, true, &weight_presets(unit))).inner;
+    f.frame(vec![], &draw);
+    f.frame(f.click(1), &draw);
+    assert_eq!(f.frame(vec![enter()], &draw), None);
+    f.frame(f.click(1), &draw);
+    f.frame(vec![], &draw);
+    assert_eq!(f.frame(vec![key(Key::ArrowUp, Modifiers::COMMAND)], &draw), Some(original + 0.1));
+    f.frame(vec![Event::Text("1.23456789 mm".into())], &draw);
+    let value = f.frame(vec![enter()], &draw).unwrap();
+    assert!((value - unit.to_pt(1.23456789)).abs() < 1e-10);
+    assert_eq!(weight_text(Unit::Inches, 0.02, true), "0.0003 in");
+    assert_eq!(weight_text(unit, 1.0, true), "0.35 mm");
+}
+
+#[test]
+fn ui_refresh_weight_has_room_for_its_unit_at_both_scales() {
+    use crate::panels::stroke::{weight_presets, weight_text, weight_width};
+    for scale in [1.0, 2.0] {
+        let f = Field::new();
+        f.ctx.set_pixels_per_point(scale);
+        for unit in [Unit::Points, Unit::Pixels, Unit::Millimeters, Unit::Centimeters, Unit::Picas, Unit::Inches] {
+            for compact in [true, false] {
+                let weight = Some(999.98765);
+                let expected = weight_text(unit, 999.98765, compact);
+                let mut out = f.ctx.run_ui(Default::default(), |ui| {
+                    ui.horizontal(|ui| {
+                        let w = weight_width(ui, unit, weight, compact);
+                        widgets::weight_input(ui, "test", weight, unit, w, compact, &weight_presets(unit));
+                    });
+                });
+                out.textures_delta.clear();
+                assert!(
+                    out.shapes.iter().any(|s| {
+                        let egui::Shape::Text(t) = &s.shape else { return false };
+                        t.galley.text() == expected && s.clip_rect.expand(0.5).contains_rect(Rect::from_min_size(t.pos, t.galley.size()))
+                    }),
+                    "{expected} at {scale}"
+                );
+            }
+        }
+    }
+}

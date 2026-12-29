@@ -35,7 +35,7 @@ fn native(layers: &str) -> String {
 }
 
 /// A layer as the format writes it.
-fn layer(name: &str, visible: bool, body: &str) -> String {
+pub(super) fn layer(name: &str, visible: bool, body: &str) -> String {
     format!("%AI5_BeginLayer\n{} 1 1 1 0 0 1 0 79 128 255 0 50 0 Lb\n({name}) Ln\n{body}\nLB\n%AI5_EndLayer--\n", u8::from(visible))
 }
 
@@ -314,9 +314,9 @@ fn custom_colours_open_paths_and_planar_group_marks_are_read() {
 /// A text document of `stories` (each as the text, its alignment code, its anchor and the frame's
 /// translation, and the start of its first line from the anchor), one font and a 14 point default.
 /// A story: its text, alignment code, anchor, frame translation and first line's start.
-type Story<'a> = (&'a str, u8, (f64, f64), (f64, f64), f64);
+pub(super) type Story<'a> = (&'a str, u8, (f64, f64), (f64, f64), f64);
 
-fn text_document(stories: &[Story<'_>]) -> String {
+pub(super) fn text_document(stories: &[Story<'_>]) -> String {
     let story = |(text, align, anchor, _t, start): &Story<'_>| {
         let n = text.chars().count();
         format!(
@@ -338,7 +338,7 @@ fn text_document(stories: &[Story<'_>]) -> String {
 
 /// The editing copy of a 100 × 100 file with `layers` and the text `document`; its template box is
 /// centred at (50, 50).
-fn native_with_text(layers: &str, document: &str) -> String {
+pub(super) fn native_with_text(layers: &str, document: &str) -> String {
     let lines: Vec<String> = ascii85(document.as_bytes()).as_bytes().chunks(60).map(|c| format!("%{}", String::from_utf8_lossy(c))).collect();
     format!(
         "%!PS-Adobe-3.0 \n%%BoundingBox: 0 0 100 100\n%%HiResBoundingBox: 0 0 100 100\n%AI3_Cropmarks: 0 0 100 100\n%AI3_TemplateBox: 50 50 50 50\n\
@@ -347,8 +347,17 @@ fn native_with_text(layers: &str, document: &str) -> String {
     )
 }
 
+/// Keep the ASCII85 end marker on one physical line in generated fixtures.
+pub(super) fn unsplit_document(document: &str) -> String {
+    let mut document = document.to_string();
+    while ascii85(document.as_bytes()).len() % 60 == 1 {
+        document.push('\n');
+    }
+    document
+}
+
 /// A text object of story `story`, as the layers hold it.
-fn text_object(story: u32) -> String {
+pub(super) fn text_object(story: u32) -> String {
     format!("/AI11Text :\n0 /FreeUndo ,\n0 /FrameIndex ,\n{story} /StoryIndex ,\n2 /TextAntialiasing ,\n;\n")
 }
 
@@ -931,4 +940,322 @@ fn a_painted_clipping_path_keeps_the_editing_structure_when_it_matches_the_page(
     assert_eq!(names(&r.document), ["Painted Clip"], "{:?}", r.warnings);
     assert_eq!(kinds(&r.document.layers[0]), ["clip[2]"]);
     assert!(r.document.layers[0].children().unwrap()[0].children().unwrap()[0].appearance.fill().is_some());
+}
+
+#[test]
+fn editing_data_resolves_direct_paragraph_sheet_references() {
+    let stories = [("Heading\r", 0, (8200.0, 8180.0), (0.0, 0.0), 0.0), ("Invalid\r", 0, (8200.0, 8160.0), (0.0, 0.0), 0.0)];
+    let mut doc = text_document(&stories)
+        .replacen(
+            "/0 << /1 ",
+            "/0 << /6 << /0 [ << /0 << /0 (Normal) /5 << /4 3 /9 false >> >> >> \
+             << /0 << /0 (Heading) /5 << /2 8 >> /6 0 >> >> ] >> /1 ",
+            1,
+        )
+        .replacen("/0 << /0 << /0 () /5 << /0 0 >> /6 0 >> >>", "/0 << /0 1 >>", 1)
+        .replacen("/0 << /0 << /0 () /5 << /0 0 >> /6 0 >> >>", "/0 << /0 1.5 >>", 1);
+    while ascii85(doc.as_bytes()).len() % 60 == 1 {
+        doc.push('\n');
+    }
+    let layers = layer("Back", true, &square(10, 10)) + &layer("Spare", false, &(text_object(0) + &text_object(1)));
+    let result = import(&eps(&page_square(10, 10), &native_with_text(&layers, &doc))).unwrap();
+    let text = text_of(&result.document.layers[1]);
+    assert_eq!(text.len(), 2);
+    assert_eq!(text[0].plain_text(), "Heading");
+    assert_eq!(text[0].para.left_indent, 8.0);
+    assert_eq!(text[0].para.space_before, 3.0);
+    assert_eq!(text[1].plain_text(), "Invalid");
+    assert_eq!(text[1].para.left_indent, 0.0);
+}
+
+fn named_text_document(stories: &[Story<'_>]) -> String {
+    let story = |(text, align, anchor, _t, start): &Story<'_>| {
+        let n = text.chars().count();
+        format!(
+            "<< /Model << /Text ({text}) /ParagraphRun << /RunArray [ << /RunData << /ParagraphSheet << /Name () /Features << /Justification {align} >> /Parent 0 >> >> /Length {n} >> ] >> \
+             /StyleRun << /RunArray [ << /RunData << /StyleSheet << /Name () /Parent 0 /Features << /Font 0 /FontSize 14.0 /FillColor << /StreamTag /CAITextPaint /Color << /Type 2 /Values [ 1.0 0.0 1.0 0.0 0.0 ] >> >> >> >> >> /Length {n} >> ] >> >> \
+             /View << /Frames [ << /Resource 0 >> ] /Strikes [ << /StreamTag /PathSelectGroupCharacter /Children [ << /StreamTag /FrameStrike /Transform << /Origin [ {} {} ] >> \
+             /Children [ << /StreamTag /RowColStrike /Children [ << /StreamTag /RowColStrike /Children [ << /StreamTag /LineStrike /Children [ \
+             << /StreamTag /Segment /Transform << /Origin [ {start} 0.0 ] >> /Mapping << /CharacterCount {n} >> >> ] >> ] >> ] >> ] >> ] >> ] >> >>",
+            anchor.0, anchor.1
+        )
+    };
+    let frame = |(_, _, _, t, _): &Story<'_>| format!("<< /Resource << /Point [ 0 0 ] /Data << /FrameMatrix [ 1 0 0 1 {} {} ] >> >> >>", t.0, t.1);
+    format!(
+        "/DocumentResources << /FontSet << /Resources [ << /Resource << /StreamTag /CoolTypeFont /Identifier << /Name (Helvetica) >> >> >> ] >> \
+         /TextFrameSet << /Resources [ {} ] >> >>\n/DocumentObjects << /TextObjects [ {} ] /OriginalNormalStyleFeatures << /FontSize 12.0 >> >>\n",
+        stories.iter().map(frame).collect::<Vec<_>>().join(" "),
+        stories.iter().map(story).collect::<Vec<_>>().join(" ")
+    )
+}
+
+#[test]
+fn a_text_document_with_named_keys_gives_type_off_the_page_too() {
+    // Files saved for version 11 write the text document's keys by name. Story 1 is off the page:
+    // only the text document has it, and story 0 stays in its own text object.
+    let stories = [("Hi there\r", 0, (8200.0, 8180.0), (0.0, 0.0), 0.0), ("Away\r", 0, (8300.0, 8180.0), (0.0, 0.0), 0.0)];
+    let art = native_with_text(&layer("Art", true, &(text_object(0) + &text_object(1))), &named_text_document(&stories));
+    let page = "0 0 0 1 setcmykcolor /Helvetica findfont 14 scalefont setfont 58.5 61.5 moveto (Hi there) show";
+    let r = import(&eps(page, &art)).unwrap();
+    let texts = text_of(&r.document.layers[0]);
+    assert_eq!(texts.iter().map(|t| t.plain_text()).collect::<Vec<_>>(), ["Hi there", "Away"], "{:?}", r.warnings);
+    let x = |t: &vectnor_doc::TextObject| t.xf.as_coeffs()[4];
+    assert!((x(texts[0]) - 58.5).abs() < 1e-6 && (x(texts[1]) - 158.5).abs() < 1e-6, "{:?} {:?}", texts[0].xf, texts[1].xf);
+}
+
+#[test]
+fn a_text_document_with_named_keys_reads_as_the_same_one_with_numbers() {
+    // Type on a hidden layer comes only from the text document: its styles, paints, frames and
+    // layout read the same whichever way its keys are written.
+    let stories = [("Hi there\r", 0, (8200.0, 8180.0), (0.0, 0.0), 0.0), ("Mid\r", 2, (8191.5, 8191.5), (0.0, 0.0), -10.0)];
+    let spare = |doc: &str| {
+        let art = native_with_text(&(layer("Back", true, &square(10, 10)) + &layer("Spare", false, &(text_object(0) + &text_object(1)))), doc);
+        let r = import(&eps(&page_square(10, 10), &art)).unwrap();
+        let texts: Vec<vectnor_doc::TextObject> = text_of(&r.document.layers[1]).into_iter().cloned().collect();
+        (texts, r.warnings)
+    };
+    let (numbered, _) = spare(&text_document(&stories));
+    let (named, warnings) = spare(&named_text_document(&stories));
+    assert_eq!(numbered.len(), 2);
+    assert_eq!(named, numbered, "{warnings:?}");
+    assert_eq!(named[1].para.justify, vectnor_doc::Justify::Center);
+    let magenta = vectnor_color::Paint::solid(vectnor_color::Color::cmyk(0.0, 1.0, 0.0, 0.0));
+    assert_eq!(named[0].runs[0].style.fill, magenta);
+}
+
+#[test]
+fn stroked_type_keeps_its_cap_join_and_miter_limit() {
+    // GUARDS: type strokes came in with a miter join at a limit of 10 whatever the file said, so
+    // type the file strokes with round or bevel joins, or a lower limit, drew spikes at its corners.
+    // Four runs over "abcdefgh": "ab" stroked with round caps and joins at a miter limit of 4, "cd"
+    // with projecting caps and bevel joins at 2.5, "ef" stroked without the keys (the defaults), and
+    // "gh" with the keys but no stroke.
+    use vectnor_doc::{LineCap, LineJoin};
+    let doc = text_document(&[("abcdefgh\r", 0, (8200.0, 8180.0), (0.0, 0.0), 0.0)]);
+    let run = |n: u32, own: &str| {
+        format!(
+            "<< /0 << /0 << /0 () /5 0 /6 << /0 0 /1 14.0 {own}/53 << /99 /CAITextPaint /0 << /0 2 /1 [ 1.0 0.0 1.0 0.0 0.0 ] >> >> >> >> >> /1 {n} >>"
+        )
+    };
+    let one = run(9, "");
+    assert!(doc.contains(&one));
+    let stroke = "/54 << /99 /CAITextPaint /0 << /0 2 /1 [ 1.0 0.0 0.0 0.0 1.0 ] >> >> /57 true /63 3.0 ";
+    let runs = [
+        run(2, &format!("{stroke}/61 1 /62 1 /64 4.0 ")),
+        run(2, &format!("{stroke}/61 2 /62 2 /64 2.5 ")),
+        run(2, stroke),
+        run(3, "/61 1 /62 1 /64 4.0 "),
+    ];
+    let doc = doc.replacen(&one, &runs.join(" "), 1);
+    let art = native_with_text(&(layer("Back", true, &square(10, 10)) + &layer("Spare", false, &text_object(0))), &doc);
+    let r = import(&eps(&page_square(10, 10), &art)).unwrap();
+    let texts = text_of(&r.document.layers[1]);
+    assert_eq!(texts.len(), 1, "{:?}", r.warnings);
+    let strokes: Vec<(String, f64, LineCap, LineJoin, f64)> = texts[0]
+        .runs
+        .iter()
+        .map(|r| (r.text.clone(), r.style.stroke_width, r.style.stroke_cap, r.style.stroke_join, r.style.stroke_miter_limit))
+        .collect();
+    assert_eq!(
+        strokes,
+        [
+            ("ab".to_string(), 3.0, LineCap::Round, LineJoin::Round, 4.0),
+            ("cd".to_string(), 3.0, LineCap::Square, LineJoin::Bevel, 2.5),
+            ("ef".to_string(), 3.0, LineCap::Butt, LineJoin::Miter, 10.0),
+            ("gh".to_string(), 0.0, LineCap::Butt, LineJoin::Miter, 10.0),
+        ]
+    );
+}
+
+#[test]
+fn threaded_area_type_takes_the_pages_type_in_its_later_frames() {
+    // Two frames side by side, 20 points tall: one line of 14 point type each, so the story's second
+    // paragraph flows into the second frame. Source Sans 3 is bundled, so the lines don't hang on
+    // the fonts installed.
+    let frame = |rect: (f64, f64, f64, f64)| {
+        format!("<< /0 << /0 [ 0 0 ] /1 << /0 [ {} ] >> /2 << /0 1 >> >> >>", canvas_rect(rect.0, rect.1, rect.2, rect.3))
+    };
+    let frames = [frame((10.0, 60.0, 45.0, 80.0)), frame((55.0, 60.0, 90.0, 80.0))];
+    let doc =
+        document_of(&frames, &[story("ONE\\rTWO\\r", &[0, 1], "/0 0", "/0 0 /1 14.0")]).replacen("/0 (Helvetica)", "/0 (SourceSans3-Regular)", 1);
+    let art = native_with_text(&layer("Art", true, &(frame_object(0, 0) + &frame_object(0, 1))), &doc);
+    // The page draws each paragraph on the first line of its frame.
+    let page = "0 0 0 1 setcmykcolor /SourceSans3-Regular findfont 14 scalefont setfont 10 66 moveto (ONE) show 55 66 moveto (TWO) show";
+    let r = import(&eps(page, &art)).unwrap();
+    assert_eq!(names(&r.document), ["Art"], "{:?}", r.warnings);
+    assert_eq!(text_of(&r.document.layers[0]).len(), 2, "{:?}", r.warnings);
+    assert_eq!(r.document.text_threads.len(), 1, "{:?}", r.warnings);
+    assert!(!r.warnings.iter().any(|w| crate::is_loss(w)), "{:?}", r.warnings);
+}
+
+/// The page's "2014" drawn as one piece 20 points across the art, and two text objects "20" and
+/// "14" anchored at `twenty` and `fourteen`, set in the bundled Source Sans 3 at 14 points (a digit
+/// 6.958 points wide) so that where they draw doesn't hang on the fonts installed.
+fn word_of_two_text_objects(fourteen: f64, twenty: f64) -> crate::import::Imported {
+    let stories = [("20\r", 0, (twenty, 8180.0), (0.0, 0.0), 0.0), ("14\r", 0, (fourteen, 8180.0), (0.0, 0.0), 0.0)];
+    let doc = text_document(&stories).replacen("/0 (Helvetica)", "/0 (SourceSans3-Regular)", 1);
+    let art = native_with_text(&layer("Art", true, &(text_object(0) + &text_object(1))), &doc);
+    let page = "0 1 0 0 setcmykcolor /SourceSans3-Regular findfont 14 scalefont setfont 20 61.5 moveto (2014) show";
+    import(&eps(page, &art)).unwrap()
+}
+
+/// The page can draw two text objects as one word: "20" and "14" set one after the other come out
+/// of the page as one piece, "2014", that neither spells. The word is the last word of the one
+/// joined to the first word of the one after it, so the page's type is theirs and nothing is noted
+/// as left out.
+#[test]
+fn a_word_the_page_draws_from_two_text_objects_in_a_row_is_their_type() {
+    let r = word_of_two_text_objects(8161.5 + 13.916, 8161.5);
+    assert_eq!(names(&r.document), ["Art"], "{:?}", r.warnings);
+    let texts: Vec<String> = text_of(&r.document.layers[0]).iter().map(|t| t.plain_text()).collect();
+    assert_eq!(texts, ["20", "14"], "{:?}", r.warnings);
+    assert!(!r.warnings.iter().any(|w| crate::is_loss(w)), "{:?}", r.warnings);
+}
+
+/// The two text objects the other way round ("14" before "20") don't make the page's "2014": its
+/// word keeps the loss note.
+#[test]
+fn two_text_objects_the_other_way_round_arent_the_word_the_page_draws() {
+    let r = word_of_two_text_objects(8161.5, 8161.5 + 13.916);
+    assert!(r.warnings.iter().any(|w| w.contains("some of the page's type has no text object in the layers")), "{:?}", r.warnings);
+}
+
+#[test]
+fn page_word_check_budget_retains_the_original_editable_object() {
+    let text = "a ".repeat(2100);
+    let story = format!("{text}\r");
+    let doc = text_document(&[(&story, 0, (8200.0, 8180.0), (0.0, 0.0), 0.0)]);
+    let art = native_with_text(&layer("Art", true, &text_object(0)), &doc);
+    let page = format!("0 0 0 1 setcmykcolor /Helvetica findfont 14 scalefont setfont 58.5 61.5 moveto ({text}) show");
+    let r = import(&eps(&page, &art)).unwrap();
+    let texts = text_of(&r.document.layers[0]);
+    assert_eq!(texts.len(), 1, "{:?}", r.warnings);
+    assert_eq!(texts[0].plain_text(), text);
+    assert!(r.warnings.iter().any(|w| w.contains("within the import budget")), "{:?}", r.warnings);
+}
+
+#[test]
+fn editing_data_keeps_named_paragraph_styles_and_local_overrides() {
+    let stories = [("Styled\r", 0, (8200.0, 8180.0), (0.0, 0.0), 0.0), ("Plain\r", 0, (8200.0, 8160.0), (0.0, 0.0), 0.0)];
+    let mut doc = text_document(&stories)
+        .replacen(
+            "/0 << /1 ",
+            r"/0 << /6 << /0 [ << /0 << /0 (Normal) /5 << /4 3 /9 false >> >> >>
+         << /0 << /0 (\376\377\000H\000e\000a\000d\000i\000n\000g) /5 << /2 8 >> /6 0 >> >> ] >> /1 ",
+            1,
+        )
+        .replacen("/5 << /0 0 >> /6 0", "/5 << /0 0 /2 19 >> /6 1", 1);
+    // Keep ASCII85's end marker on one line after inserting the style definitions.
+    while ascii85(doc.as_bytes()).len() % 60 == 1 {
+        doc.push('\n');
+    }
+    let layers = layer("Back", true, &square(10, 10)) + &layer("Spare", false, &(text_object(0) + &text_object(1)));
+    let art = native_with_text(&layers, &doc);
+    let result = import(&eps(&page_square(10, 10), &art)).unwrap();
+    assert_eq!(names(&result.document), ["Back", "Spare"], "{:?}", result.warnings);
+    let catalog = &result.document.para_styles;
+    let heading = catalog.iter().find(|style| style.name == "Heading").expect("the named sheet is in the document catalog");
+    assert_eq!(heading.attrs["left_indent"].as_f64(), Some(8.0));
+    assert_eq!(heading.attrs["space_before"].as_f64(), Some(3.0));
+    assert_eq!(heading.attrs["hyphenate"].as_bool(), Some(false));
+    let texts = text_of(&result.document.layers[1]);
+    assert_eq!(texts.len(), 2);
+    assert_eq!(texts[0].para.style_name.as_deref(), Some("Heading"));
+    assert_eq!(texts[0].para.left_indent, 19.0);
+    assert_eq!(texts[0].para.space_before, 3.0);
+    assert!(!texts[0].para.hyphenate);
+    assert!(texts[1].para.style_name.is_none(), "source Normal keeps normal paragraph identity");
+}
+
+fn heading_type_at_scales(stories: &[(f64, &str)]) -> (Vec<vectnor_doc::TextStyleDef>, Vec<vectnor_doc::TextObject>) {
+    let scales: Vec<f64> = stories.iter().map(|(s, _)| *s).collect();
+    let stories: Vec<Story<'_>> =
+        stories.iter().enumerate().map(|(i, (_, text))| (*text, 0, (8200.0, 8180.0 - 20.0 * i as f64), (0.0, 0.0), 0.0)).collect();
+    let mut doc = text_document(&stories).replacen(
+        "/0 << /1 ",
+        r"/0 << /6 << /0 [ << /0 << /0 (Normal) /5 << /4 3 >> >> >>
+         << /0 << /0 (\376\377\000H\000e\000a\000d\000i\000n\000g) /5 << /2 8 >> /6 0 >> >> ] >> /1 ",
+        1,
+    );
+    // Each replacement takes the next frame, story and paragraph still as `text_document` writes
+    // them: frame `i` gets scale `scales[i]`, and story `i` flows through frame `i`.
+    for (i, s) in scales.iter().enumerate() {
+        doc = doc
+            .replacen("/2 [ 1 0 0 1 ", &format!("/2 [ {s:?} 0 0 {s:?} "), 1)
+            .replacen("/1 << /0 [ << /0 0 >> ] /2 [", &format!("/1 << /0 [ << /0 {i} >> ]  /2 ["), 1)
+            .replacen("/5 << /0 0 >> /6 0", "/5 << /0 0 >> /6 1", 1);
+    }
+    while ascii85(doc.as_bytes()).len() % 60 == 1 {
+        doc.push('\n');
+    }
+    let objects: String = (0..scales.len()).map(|i| text_object(i as u32)).collect();
+    let art = native_with_text(&(layer("Back", true, &square(10, 10)) + &layer("Spare", false, &objects)), &doc);
+    let result = import(&eps(&page_square(10, 10), &art)).unwrap();
+    let texts = text_of(&result.document.layers[1]).into_iter().cloned().collect();
+    (result.document.para_styles.clone(), texts)
+}
+
+#[test]
+fn paragraph_styles_are_defined_at_the_scale_of_the_type_that_links_them() {
+    let heading =
+        |catalog: &[vectnor_doc::TextStyleDef]| catalog.iter().find(|s| s.name == "Heading").expect("Heading is in the catalog").attrs.clone();
+    let styled = "Styled\r";
+    let (catalog, texts) = heading_type_at_scales(&[(2.0, styled)]);
+    assert_eq!(texts.len(), 1);
+    let para = &texts[0].para;
+    assert_eq!(para.style_name.as_deref(), Some("Heading"));
+    assert_eq!((para.left_indent, para.space_before), (16.0, 6.0));
+    assert_eq!(heading(&catalog), para.style_attrs(), "the linked paragraph has no overrides");
+
+    let (catalog, texts) = heading_type_at_scales(&[(1.0, styled)]);
+    assert_eq!((texts[0].para.left_indent, texts[0].para.space_before), (8.0, 3.0));
+    assert_eq!(heading(&catalog), texts[0].para.style_attrs());
+
+    // Type at several scales: the style takes the scale most of it has; a tie goes to scale 1.
+    let (catalog, texts) = heading_type_at_scales(&[(1.0, styled), (0.5, styled), (0.5, styled)]);
+    assert_eq!(texts.len(), 3);
+    assert_eq!(heading(&catalog), texts[1].para.style_attrs());
+    assert_eq!(heading(&catalog)["left_indent"].as_f64(), Some(4.0));
+    let (catalog, texts) = heading_type_at_scales(&[(0.5, styled), (1.0, styled)]);
+    assert_eq!(heading(&catalog), texts[1].para.style_attrs());
+    assert_eq!(heading(&catalog)["left_indent"].as_f64(), Some(8.0));
+
+    // Blank point type makes no text object, so its scale doesn't count.
+    let (catalog, texts) = heading_type_at_scales(&[(1.0, styled), (2.0, "  \r"), (2.0, "  \r")]);
+    assert_eq!(texts.len(), 1);
+    assert_eq!(heading(&catalog), texts[0].para.style_attrs());
+}
+
+#[test]
+fn empty_threaded_frames_do_not_set_the_scale_of_the_styles_they_do_not_hold() {
+    let frame =
+        |x: f64, matrix: &str| format!("<< /0 << /0 [ 0 0 ] /1 << /0 [ {} ] >> /2 << /0 1 {matrix} >> >> >>", canvas_rect(x, 60.0, x + 20.0, 80.0));
+    // Twice the size, about the frame's own corner on the canvas.
+    let twice = |x: f64| {
+        let (cx, cy) = canvas(x, 80.0);
+        format!("/2 [ 2 0 0 2 {} {} ]", -cx, -cy)
+    };
+    let frames = [frame(10.0, ""), frame(40.0, &twice(40.0)), frame(70.0, &twice(70.0))];
+    // "Normal text\r" (12 characters) in Normal, then "Heading\r" (8) linked to Heading.
+    let story = "<< /0 << /0 (Normal text\\rHeading\\r) /5 << /0 [ << /0 << /0 << /0 () /5 << /0 0 >> /6 0 >> >> /1 12 >> \
+                 << /0 << /0 << /0 () /5 << /0 0 >> /6 1 >> >> /1 8 >> ] >> \
+                 /6 << /0 [ << /0 << /0 << /0 () /5 0 /6 << /1 10.0 >> >> >> /1 20 >> ] >> >> /1 << /0 [ << /0 0 >> << /0 1 >> << /0 2 >> ] >> >>";
+    let mut doc = document_of(&frames, &[story.to_string()]).replacen(
+        "/0 << /1 ",
+        r"/0 << /6 << /0 [ << /0 << /0 (Normal) /5 << /4 3 >> >> >>
+         << /0 << /0 (\376\377\000H\000e\000a\000d\000i\000n\000g) /5 << /2 8 >> /6 0 >> >> ] >> /1 ",
+        1,
+    );
+    while ascii85(doc.as_bytes()).len() % 60 == 1 {
+        doc.push('\n');
+    }
+    let objects = frame_object(0, 0) + &frame_object(0, 1) + &frame_object(0, 2);
+    let art = native_with_text(&(layer("Back", true, &square(10, 10)) + &layer("Spare", false, &objects)), &doc);
+    let r = import(&eps(&page_square(10, 10), &art)).unwrap();
+    let texts = text_of(&r.document.layers[1]);
+    assert_eq!(texts.len(), 3, "{:?}", r.warnings);
+    let heading_para = texts[0].para_at(1);
+    assert_eq!(heading_para.style_name.as_deref(), Some("Heading"));
+    let heading = r.document.para_styles.iter().find(|s| s.name == "Heading").expect("Heading is in the catalog");
+    assert_eq!(heading.attrs, heading_para.style_attrs(), "the linked paragraph has no overrides");
 }

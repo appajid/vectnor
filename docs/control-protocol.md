@@ -717,3 +717,16 @@ distortions or mesh rows and columns, Reset, Envelope Options); each runs an `ob
 | 2026-10-12 | minor | Freehand Tool Options and path.freehand record the per-tool Keep selected choice for finished/continued strokes. |
 | 2026-10-12 | minor | New-guide Alt/Option switches preview and snapping orientation; existing-guide Alt-drag copying preserved. |
 | 2026-10-12 | minor | Lost-reply errors require inspection before repeating an edit; remote MCP never automatically resends it. |
+
+
+### Vertical character controls
+
+With Type preferences `showEastAsianOptions` enabled, the Character panel menu exposes Standard
+Vertical Roman Alignment, Tate-chu-yoko and Tate-chu-yoko Settings (Up/Down and Left/Right).
+These use the existing text commands and their range/selection undo behavior. Through
+`engine.execute`, `text.setFormat`, `text.setStyle`, `text.setRangeStyle` and `text.create`
+accept `tateChuYoko`, `standardVerticalRoman`, `tcyUpDown` and `tcyLeftRight`. Offsets are
+finite points, bounded to ±1296, positive up/right, and apply to the first character's manual
+block in vertical point/area text. Horizontal ligatures stay whole across these settings.
+The legacy path renderer preserves its layout and stored settings. See
+[scope and verification](vectnor/vertical-text-controls.md).

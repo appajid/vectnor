@@ -1,6 +1,6 @@
 # UI and interaction parity
 
-> **Last reviewed:** 2026-10-22 · **Last updated:** 2026-10-22 · **Change:** minor (reviewed input, editing and file fixes; scores unchanged) · **Target:** public documentation and owner requirements
+> **Last reviewed:** 2026-12-16 · **Last updated:** 2026-12-16 · **Change:** minor (Smart Guides, stroke units and Properties controls, scores unchanged) · **Target:** public documentation and owner requirements
 
 How Vectnor's tools, handles, snapping and panels behave next to Illustrator's. A vector illustrator's
 trust is in the details: where a handle lands, what Shift and Alt do mid-drag, what a smart guide snaps to,
@@ -154,12 +154,25 @@ Layers panel. Eligible parameter-free panel commands and Duplicate can now recei
 | Canvas context menu | done | Layers rows, panels and type have none (gap) |
 | Blend panel (30.7) | missing | Blend Options dialog exists |
 | SVG Interactivity, Retype, Comments, Version History panels | missing | the last two are cloud features (out of scope) |
+| Middle-click a document tab or its × to close it (Vectnor addition; not scored) | done | Existing unsaved-change prompt; Cancel/source and other documents’ views preserved. [Evidence](vectnor/middle-click-tabs.md). |
 | Workspaces (save, reset, switch) | done | Welcome hides editing controls without changing the saved workspace; document tabs and New/Open return to editing. |
 | Canvas scrollbars when zoomed in (project owner requirement) | done | Overflowing axes get draggable scrollbars; ranges follow rotated artboards/artwork and free panning. Fit, Welcome and Presentation hide them. |
 | Welcome page without editing tools or panels (project owner requirement) | done | `lib.rs` gates the editor workspace while `menus::home_showing` is true. Recent files are artwork thumbnail cards; the page scrolls in short windows. |
 | Preferences: every option acts | partial | ~17 stored but unused (#394) |
 
 ## Reviewed correctness fixes
+
+- [UI review](vectnor/ui-review-2026-12-16.md) covers six-point Selection guide labels (#12286, #12365), unit-aware stroke controls (#12340) and Properties tool dialogs and Liquify fields (#12325). Preview effects remain partial.
+
+- Current font-picker previews, samples and mixed family/style reads retain the original Type selection across linked-frame reflow (#11599). [Evidence](vectnor/font-preview-range.md).
+
+- Native documents open with bounded Document Setup type defaults; valid values and existing language mappings remain exact. Saving normalizes a copy, preserving source state (#4952). [Evidence](vectnor/type-proportions-safety.md).
+
+- Destructive Pathfinder follows visible nested mask regions, visible source paint and empty-operand roles; bounded open Divide retains source fills, with atomic limit/error handling and exact history (#8102). [Evidence and sampling limits](vectnor/pathfinder-clipping.md).
+
+- Compound Make/Release and whole-member Copy/Cut retain effective paint/transparency/masks; Cut keeps unselected siblings, Copy pins inherited gradients and nested mask copies have independent stored IDs (#10189). [Evidence](vectnor/compound-transparency.md).
+
+- Clean Up retains complete clipping-mask subtrees in groups and layers, including compound/group members and blank text; ordinary junk removal and Undo/Redo remain active (#9793). [Evidence](vectnor/cleanup-clipping-masks.md).
 
 - Shape Builder line grids merge through shared edges; persisted loose-piece cutting regression fixed. Other region cases remain.
 - Paint/Appearance restore a visible 1 pt stroke when adding color to an unpainted zero-width stroke; explicit painted zero widths and other appearance items remain.
@@ -193,6 +206,14 @@ Exact-size rectangle/ellipse Alt-click uses the click as its centre; Polygon/Sta
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-16 | minor | [UI review](vectnor/ui-review-2026-12-16.md) covers Smart Guide labels, readable stroke units and active tool controls in Properties. Estimates unchanged. |
+| 2026-12-16 | minor | #11599: current font-picker previews keep the original Type selection across linked-frame reflow; samples and committed mixed font fields use the matching snapshot. Cancel, choice, undo and persistence verified. Scores and hours unchanged. |
+| 2026-12-15 | minor | #4952 and required current native I/O boundaries: type proportions use finite defaults and documented ranges, saved on a copy; valid settings and language metadata retained. Scores unchanged. |
+| 2026-12-15 | minor | #8102: destructive Pathfinder uses visible clipped geometry, nested mask regions and visible source paint; bounded open-Divide prerequisites verified. Scores unchanged. |
+| 2026-12-15 | minor | #10189: compound Make/Release retain effective transparency and opacity masks; whole-member Copy/Cut and nested-mask identity prerequisites verified. Scores unchanged. |
+| 2026-12-15 | minor | #9793: Clean Up preserves the complete clipping-mask subtree in groups and layers while removing ordinary junk. Source copyright wording restored; scores unchanged. |
+| 2026-12-14 | minor | #6568: middle-click tab closing uses the existing save prompt; Cancel/source and other views retained. Vectnor addition, not scored. |
+| 2026-12-14 | minor | #11663: Pathfinder Unite accepts one path/compound; Repeat uses each operation’s operand requirements. Scores unchanged. |
 | 2026-10-22 | minor | Nineteen reviewed upstream scopes for ordered Indic/AltGr input, threaded text, brush references, clipping, EPS/CSS, exact-size shapes, Recent tabs and panel scrolling. Scores unchanged; no upload. [Audit](vectnor/UPSTREAM_AUDIT.md). |
 | 2026-10-21 | minor | Thirty-two reviewed local upstream adaptations: Indic caret/joiners, style resets, selection, bounded mesh/EMF processing, CSV/SVG and raster-scale export correctness. Scores unchanged; no upload. [Audit](vectnor/UPSTREAM_AUDIT.md). |
 | 2026-10-17 | minor | Eighteen reviewed upstream adaptations for save/export safety, bounded processing, automation framing and editing; scores unchanged. [Audit](vectnor/UPSTREAM_AUDIT.md). No upload. |
@@ -209,3 +230,31 @@ Exact-size rectangle/ellipse Alt-click uses the click as its centre; Polygon/Sta
 | 2026-10-10 | major | First checklist, built from the tool sources and tests against Illustrator 2026's public documentation |
 
 | 2026-10-12 | minor | Removed retired branding, upstream promotional links and screenshots; Vectnor platform identity and supplied artwork remain. Parity estimates unchanged. |
+
+## Single-path Unite — 2026-12-14
+
+The Pathfinder panel enables Unite for one contributing path or compound, matching the existing engine command. Divide and Outline also accept one operand; other operations keep their two-operand requirement. Repeat uses the same minimum and empty/noncontributing lone objects do not count as art. No geometry algorithm, native-format field or parity-score change. [Scope and verification](vectnor/single-path-unite.md).
+
+## Middle-click document tabs — 2026-12-14
+
+A middle-click on a document tab or its close box follows the existing save/close flow. Modified documents ask first and Cancel retains their source. Closing another clean tab retains the active document and remaining view settings. This Vectnor addition is not scored; the current single-view model and broader window/view gaps remain. [Scope and verification](vectnor/middle-click-tabs.md).
+
+## Clean Up clipping masks — 2026-12-15
+
+Clean Up skips the complete first-child clipping-mask subtree in both clipped groups and clipped layers, including compound/group members and empty text masks. Stray points, unpainted objects and empty text outside that subtree still follow the selected cleanup options, with one Undo/Redo step. Existing first-child mask ownership is retained; no geometry algorithm, document field or score change. [Scope and verification](vectnor/cleanup-clipping-masks.md).
+
+## Compound transparency — 2026-12-15
+
+Compound Make takes the effective backmost object’s paint and inherited transparency/mask; Release gives members the compound’s values, with independent mask-art IDs. Whole-member Copy/Cut preserves the parent appearance and mask while retaining unselected siblings. Nested mask cloning and clipboard layer-ID reservation cover stored art outside layer children. Partial-anchor fragment behavior, winding and true-Compound-only Release retain their current scope. No document field or score change. [Scope and verification](vectnor/compound-transparency.md).
+
+## Pathfinder clipping — 2026-12-15
+
+Destructive Pathfinder uses the renderer’s clipping outlines, including nested Group/Layer masks, compound holes and even-odd rules. Mask paths add no shapes; hidden operands retain their role where needed. Open Divide reuses the existing bounded planar map, retains filled open contours and clips cutters with capped sampling. Layers remain excluded as operation roots; live effects and newer Compound Shape/Trap systems remain outside this adaptation. [Scope, verification and limits](vectnor/pathfinder-clipping.md).
+
+## Finite type proportions — 2026-12-15
+
+Document Setup keeps superscript/subscript sizes and positions and small caps finite and within the existing ranges. Native save normalizes its copy before JSON serialization; native load bounds older settings. Valid settings, unrelated fields, source documents and language mappings are retained. This shared prerequisite does not add AI type-proportion import or editing-data save. [Scope and verification](vectnor/type-proportions-safety.md).
+
+## Font-preview selection ranges — 2026-12-16
+
+Successive font-picker hover/arrow previews edit the original selected byte range even after an earlier font moves characters into another linked frame. The sample, committed style and mixed family/style fields read that same original document; other Type-tool range reads keep their live-document scope. Current caret behavior, selected-story formatting, cancel and one-step choice/undo are retained. The newer upstream wheel-preview framework is absent and remains outside this adaptation. [Scope and verification](vectnor/font-preview-range.md).

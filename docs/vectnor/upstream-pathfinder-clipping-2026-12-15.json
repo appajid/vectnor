@@ -1,0 +1,791 @@
+{
+  "date": "2026-12-15",
+  "verified_at": "2026-12-15T03:56:02.004542+05:30",
+  "task": "M6.pathfinder-clipping",
+  "baseline": "fadf736b45e7a6ca0a43694635ca63ae0d3a8b3a",
+  "selected": [
+    {
+      "number": 8102,
+      "title": "Fix #8093: Pathfinder takes a clip group's members where its mask shows them",
+      "url": "https://github.com/storytold/vectorcraft/pull/8102",
+      "head_sha": "ab141cfa109e704b7c3b7dbf96fa88a8bf0824f0",
+      "base_sha": "ed6f22a84cb4f43869c6d954c1abe3ace503233e",
+      "merge_commit_sha": "f11272cfe1240ce765125237c12a0825f0c7f248",
+      "merged": true,
+      "head_repo_full_name": "slafebre/vectorcraft"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "path": "crates/engine/src/cmd/pathops.rs",
+      "blob_sha1": "70de82fa650a301d6904d30c3c41a4462943a6d8",
+      "sha256": "1621609a66525a4e1ce901b13a898eb0211d357155881747f5eec28d2e81d962",
+      "url": "https://github.com/storytold/vectorcraft/blob/ab141cfa109e704b7c3b7dbf96fa88a8bf0824f0/crates/engine/src/cmd/pathops.rs"
+    },
+    {
+      "path": "crates/engine/src/tests.rs",
+      "blob_sha1": "df99a503d385b84826cd55752e86ac90aeb4aacc",
+      "sha256": "4cab966524ec8e1cb3f05ce3db789ee9d558aafd3e668f8210d51a3d8ea3f12f",
+      "url": "https://github.com/storytold/vectorcraft/blob/ab141cfa109e704b7c3b7dbf96fa88a8bf0824f0/crates/engine/src/tests.rs"
+    },
+    {
+      "path": "crates/engine/src/tests/pathfinder_clip.rs",
+      "blob_sha1": "5091b7db8088d941cd2e7ca24f9bb4965b4431ab",
+      "sha256": "67a43494587e21dec6f7a7a149b8e75ac954dab4d80a38969861c47f38640219",
+      "url": "https://github.com/storytold/vectorcraft/blob/ab141cfa109e704b7c3b7dbf96fa88a8bf0824f0/crates/engine/src/tests/pathfinder_clip.rs"
+    },
+    {
+      "path": "docs/target-app-parity.md",
+      "blob_sha1": "7fc85cda4ea4de58dfdd00a5df1767e53962c8f5",
+      "sha256": "569b711adaa6581b013c6deec208dcd49c26894f6f4c6be8f2446f0dd0dfaf61",
+      "url": "https://github.com/storytold/vectorcraft/blob/ab141cfa109e704b7c3b7dbf96fa88a8bf0824f0/docs/target-app-parity.md"
+    }
+  ],
+  "supporting_source": [
+    {
+      "url": "https://github.com/slafebre/vectorcraft/blob/ab141cfa109e704b7c3b7dbf96fa88a8bf0824f0/crates/engine/src/cmd/draw2.rs",
+      "blob_sha1": "9055e83844584aad9786950d8266b918e37434c6",
+      "sha256": "61670385389efb03b4b739ed7b0b8e122538039abcf01ff483afcf681923ab28"
+    },
+    {
+      "url": "https://github.com/slafebre/vectorcraft/blob/ab141cfa109e704b7c3b7dbf96fa88a8bf0824f0/crates/engine/src/cmd/draw2/cut.rs",
+      "blob_sha1": "bb75329765785261e1f5d78cd4bfa5fe9f434539",
+      "sha256": "f6c31bb439d32c71acc44ae7104d2372854b1839d1c0214f3b5e5e5185414c29"
+    }
+  ],
+  "source_licence": {
+    "url": "https://github.com/slafebre/vectorcraft/blob/ab141cfa109e704b7c3b7dbf96fa88a8bf0824f0/LICENSE-MIT",
+    "blob_sha1": "ac0ca44a4bfdf33240b8a5bcc76ae3b8df5ac388",
+    "existing_project_mit_notice_matches_exactly": true
+  },
+  "adaptation": [
+    "Destructive Pathfinder recursively collects visible leaf geometry using the same clip_outline and fill rules as the renderer. Nested masks intersect; empty regions hide their art, mask paths add no operands.",
+    "Among other shape-mode operands a group is the union of visible members with the topmost visible leaf style. Hidden operands remain empty shapes only for Intersect, Minus Front, Minus Back and Crop, where position matters.",
+    "Crop eligibility counts group operand shapes and skips the complete first clipping-mask subtree, including group/compound masks. Layers remain excluded as roots.",
+    "Current open-Divide prerequisite reuses the existing Live Paint/Shape Builder planar map, closes filled open area contours, retains source fill ownership, caps open-edge requests at 4096 segments and refuses failed maps atomically. Closed-only Pathfinder is unchanged.",
+    "Clipped open cutters use bounded derivative-based samples and bisection. Existing eraser callers retain exactly 24 samples through the compatibility wrapper; only Pathfinder requests distance sampling.",
+    "All path anchors and handles are validated before mask outlining and booleans. Existing layer-root selection and empty-result refusal are preserved. No document field, dependency, font, asset or interface translation added."
+  ],
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5607,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_test_functions": 18
+    },
+    "baseline": {
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--lib",
+        "pathfinder_clip",
+        "--no-fail-fast",
+        "--",
+        "--nocapture"
+      ],
+      "exit_code": 101,
+      "passed": 0,
+      "failed": 17,
+      "compile_errors": 0,
+      "setup_correction_only": "Explicit selection before mask creation; select an ordinary owner around a clipping layer. Production untouched.",
+      "original_runtime_cases_failed": 7,
+      "first_setup_run_not_counted": true
+    },
+    "focused_after": {
+      "binary": "/tmp/vectnor-joined-text-2026-12-12/target/debug/deps/vectnor_engine-79a4b339c432a789",
+      "sha256": "54a721f32c532ccb9267c3af91571fc43993bd8462cee38d4ca5e4dcd03c7dc1",
+      "binary_newer_than_source_snapshot": true,
+      "test_functions": 18,
+      "exit_code": 0
+    },
+    "test_setup": "A first run failed the older explicit-selection precondition and is not counted as bug evidence. Corrected old baseline has seventeen genuine failures. A first production focused run passed fifteen; Crop exposed its two-object eligibility prerequisite and later malformed-handle combinations reached the existing Session::edit canvas guard. Crop now counts group shapes; malformed programmatic data is constructed directly in the test while shipping validation is retained. An eighteenth regression covers eligibility and whole-mask counting. The incomplete first full CI was stopped through only its own compiler descendant; the final run passes every gate.",
+    "focused_coverage": "All ten operations, visible paint ownership, nested and curved masks, group/compound/even-odd masks in Group/Layer containers, hidden operands/empty masks, open cutter clipping and derivative sampling, ordinary Divide/open-filled contour prerequisites, invalid handles, bounded maps, atomic errors and exact history.",
+    "original_runtime_fixtures": {
+      "phase": "after",
+      "cli_sha256": "89468d15255afba36e9e2a5126e0cb8b9294d8e1ae55e9b5043e6857fce43c8d",
+      "cases": [
+        {
+          "case": "pair",
+          "measured": {
+            "pieces": 3,
+            "area": 8750.0,
+            "bounds": [
+              25.0,
+              25.0,
+              125.0,
+              125.0
+            ]
+          },
+          "expected": {
+            "pieces": 3,
+            "area": 8750,
+            "bounds": [
+              25,
+              25,
+              125,
+              125
+            ]
+          },
+          "geometry_matches": true,
+          "expected_png_equal": true,
+          "passed": true
+        },
+        {
+          "case": "nested",
+          "measured": {
+            "pieces": 1,
+            "area": 10000.0,
+            "bounds": [
+              0.0,
+              50.0,
+              100.0,
+              150.0
+            ]
+          },
+          "expected": {
+            "pieces": 1,
+            "area": 10000,
+            "bounds": [
+              0,
+              50,
+              100,
+              150
+            ]
+          },
+          "geometry_matches": true,
+          "expected_png_equal": true,
+          "passed": true
+        },
+        {
+          "case": "group-mask",
+          "measured": {
+            "pieces": 2,
+            "area": 10000.0,
+            "bounds": [
+              0.0,
+              0.0,
+              200.0,
+              100.0
+            ]
+          },
+          "expected": {
+            "pieces": 2,
+            "area": 10000,
+            "bounds": [
+              0,
+              0,
+              200,
+              100
+            ]
+          },
+          "geometry_matches": true,
+          "expected_png_equal": true,
+          "passed": true
+        },
+        {
+          "case": "layer-evenodd",
+          "measured": {
+            "pieces": 1,
+            "area": 7500.0,
+            "bounds": [
+              0.0,
+              0.0,
+              100.0,
+              100.0
+            ]
+          },
+          "expected": {
+            "pieces": 1,
+            "area": 7500,
+            "bounds": [
+              0,
+              0,
+              100,
+              100
+            ]
+          },
+          "geometry_matches": true,
+          "expected_png_equal": true,
+          "passed": true
+        },
+        {
+          "case": "hidden-style",
+          "measured": {
+            "pieces": 1,
+            "area": 17500.0,
+            "bounds": [
+              0.0,
+              0.0,
+              150.0,
+              150.0
+            ]
+          },
+          "expected": {
+            "pieces": 1,
+            "area": 17500,
+            "bounds": [
+              0,
+              0,
+              150,
+              150
+            ]
+          },
+          "geometry_matches": true,
+          "expected_png_equal": true,
+          "passed": true
+        },
+        {
+          "case": "cutting-line",
+          "measured": {
+            "pieces": 3,
+            "area": 20000.000000064752,
+            "bounds": [
+              0.0,
+              -8.321201505623321e-10,
+              100.0,
+              300.0
+            ]
+          },
+          "expected": {
+            "pieces": 3,
+            "area": 20000,
+            "bounds": [
+              0,
+              0,
+              100,
+              300
+            ]
+          },
+          "geometry_matches": true,
+          "expected_png_equal": true,
+          "passed": true
+        },
+        {
+          "case": "long-cutter",
+          "measured": {
+            "pieces": 2,
+            "area": 9999.999999982516,
+            "bounds": [
+              0.0,
+              0.0,
+              100.0,
+              100.00000000084106
+            ]
+          },
+          "expected": {
+            "pieces": 2,
+            "area": 10000,
+            "bounds": [
+              0,
+              0,
+              100,
+              100
+            ]
+          },
+          "geometry_matches": true,
+          "expected_png_equal": true,
+          "passed": true
+        }
+      ],
+      "passed": 7,
+      "comparison": "Original straight polygon area/bounds and face-count oracles; expected native artwork byte-identical PNGs. No supplied-AI content used."
+    },
+    "native": {
+      "status": "passed",
+      "native_binary_sha256": "9fd6c8cee6f5cea8f653e210a4c17b6e53bf55a10d8fa098d4e3061df6239ecb",
+      "checks": [
+        {
+          "case": "pair",
+          "expected_png_equal": true,
+          "geometry": {
+            "pieces": 3,
+            "area": 8750.0,
+            "bounds": [
+              25.0,
+              25.0,
+              125.0,
+              125.0
+            ]
+          },
+          "expected": {
+            "pieces": 3,
+            "area": 8750,
+            "bounds": [
+              25,
+              25,
+              125,
+              125
+            ]
+          },
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-pathfinder-clipping-2026-12-15/native-pair-screen.png"
+          }
+        },
+        {
+          "case": "nested",
+          "expected_png_equal": true,
+          "geometry": {
+            "pieces": 1,
+            "area": 10000.0,
+            "bounds": [
+              0.0,
+              50.0,
+              100.0,
+              150.0
+            ]
+          },
+          "expected": {
+            "pieces": 1,
+            "area": 10000,
+            "bounds": [
+              0,
+              50,
+              100,
+              150
+            ]
+          },
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "not requested"
+          }
+        },
+        {
+          "case": "group-mask",
+          "expected_png_equal": true,
+          "geometry": {
+            "pieces": 2,
+            "area": 10000.0,
+            "bounds": [
+              0.0,
+              0.0,
+              200.0,
+              100.0
+            ]
+          },
+          "expected": {
+            "pieces": 2,
+            "area": 10000,
+            "bounds": [
+              0,
+              0,
+              200,
+              100
+            ]
+          },
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "not requested"
+          }
+        },
+        {
+          "case": "layer-evenodd",
+          "expected_png_equal": true,
+          "geometry": {
+            "pieces": 1,
+            "area": 7500.0,
+            "bounds": [
+              0.0,
+              0.0,
+              100.0,
+              100.0
+            ]
+          },
+          "expected": {
+            "pieces": 1,
+            "area": 7500,
+            "bounds": [
+              0,
+              0,
+              100,
+              100
+            ]
+          },
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-pathfinder-clipping-2026-12-15/native-layer-evenodd-screen.png"
+          }
+        },
+        {
+          "case": "hidden-style",
+          "expected_png_equal": true,
+          "geometry": {
+            "pieces": 1,
+            "area": 17500.0,
+            "bounds": [
+              0.0,
+              0.0,
+              150.0,
+              150.0
+            ]
+          },
+          "expected": {
+            "pieces": 1,
+            "area": 17500,
+            "bounds": [
+              0,
+              0,
+              150,
+              150
+            ]
+          },
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-pathfinder-clipping-2026-12-15/native-hidden-style-screen.png"
+          }
+        },
+        {
+          "case": "cutting-line",
+          "expected_png_equal": true,
+          "geometry": {
+            "pieces": 3,
+            "area": 20000.000000064752,
+            "bounds": [
+              0.0,
+              -8.321201505623321e-10,
+              100.0,
+              300.0
+            ]
+          },
+          "expected": {
+            "pieces": 3,
+            "area": 20000,
+            "bounds": [
+              0,
+              0,
+              100,
+              300
+            ]
+          },
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-pathfinder-clipping-2026-12-15/native-cutting-line-screen.png"
+          }
+        },
+        {
+          "case": "long-cutter",
+          "expected_png_equal": true,
+          "geometry": {
+            "pieces": 2,
+            "area": 9999.999999982516,
+            "bounds": [
+              0.0,
+              0.0,
+              100.0,
+              100.00000000084106
+            ]
+          },
+          "expected": {
+            "pieces": 2,
+            "area": 10000,
+            "bounds": [
+              0,
+              0,
+              100,
+              100
+            ]
+          },
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "not requested"
+          }
+        },
+        {
+          "case": "crop-pair",
+          "expected_png_equal": true,
+          "geometry": {
+            "pieces": 1,
+            "area": 2500.0,
+            "bounds": [
+              50.0,
+              50.0,
+              100.0,
+              100.0
+            ]
+          },
+          "expected": {
+            "pieces": 1,
+            "area": 2500,
+            "bounds": [
+              50,
+              50,
+              100,
+              100
+            ]
+          },
+          "undo_redo_source_exact_including_ids": true,
+          "disk_close_reopen_exact_including_ids": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-pathfinder-clipping-2026-12-15/native-crop-pair-screen.png"
+          }
+        }
+      ],
+      "preferences_saved": false,
+      "input_qualification": "Explicit native commands on generated fixtures; no OS pointer or keyboard input claimed.",
+      "visual_inspection": {
+        "status": "passed",
+        "real_app_screenshots": [
+          "pair",
+          "layer-evenodd",
+          "hidden-style",
+          "cutting-line",
+          "crop-pair"
+        ],
+        "cpu_before_after_expected": [
+          "group-mask",
+          "layer-evenodd"
+        ],
+        "observed": "Visible red/blue pair stays clipped; even-odd layer retains its square hole; hidden blue member contributes no Unite area or style; red square divides into two faces while the lower blue square remains whole; Crop gives the literal 50-by-50 red intersection. CPU group-mask images change from an unclipped full rectangle to the expected two disjoint strips, and layer images retain the expected hole.",
+        "qualification": "Actual app screenshots and generated CPU artwork inspected; native commands only, no OS pointer/keyboard claim."
+      }
+    },
+    "fresh_supplied_ai": {
+      "status": "passed",
+      "comparison": "Exact JSON equality, without canonicalization or ignored fields",
+      "equal_results": {
+        "document.inspect": true,
+        "document.node": true,
+        "text.thread.info": true,
+        "paraStyle.list": true
+      },
+      "open_result_and_warnings_unchanged": true,
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "artboards": [
+        {
+          "artboard": 0,
+          "before_sha256": "225ad4915734d2c1133cd8eb11c2f8871497fadddbb818785adbc361d4eefaa3",
+          "after_sha256": "225ad4915734d2c1133cd8eb11c2f8871497fadddbb818785adbc361d4eefaa3"
+        },
+        {
+          "artboard": 1,
+          "before_sha256": "8d2ad1a4c8fde059d8b5550ba7653ae7249eeb20dbe716545333c5aa8445fec0",
+          "after_sha256": "8d2ad1a4c8fde059d8b5550ba7653ae7249eeb20dbe716545333c5aa8445fec0"
+        }
+      ],
+      "source_sha256": "3e01d6b49c2e42291bc979d0e0812534ff6465c839584942745a7791f96b44e4",
+      "source_unchanged": true,
+      "cli_sha256": "89468d15255afba36e9e2a5126e0cb8b9294d8e1ae55e9b5043e6857fce43c8d"
+    },
+    "performance": {
+      "before": {
+        "rows": [
+          {
+            "metric": "render: fit page, 2880×1800",
+            "measured_ms": 127.25,
+            "budget_ms": 100.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "render: background refresh after a pan",
+            "measured_ms": 101.73,
+            "budget_ms": 100.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "render: 400% zoom, 2880×1800",
+            "measured_ms": 30.83,
+            "budget_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "hit test (per click)",
+            "measured_ms": 1.28,
+            "budget_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "metric": "save .vcnr",
+            "measured_ms": 122.09,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "open .vcnr",
+            "measured_ms": 356.98,
+            "budget_ms": 300.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "export SVG",
+            "measured_ms": 298.69,
+            "budget_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "metric": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 61.94,
+            "budget_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "metric": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 3.62,
+            "budget_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "metric": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.62,
+            "budget_ms": 8.0,
+            "status": "ok"
+          }
+        ],
+        "passed_budgets": 6,
+        "reported_environment": "Vectnor performance budgets — 50000 paths, 12 cores, load average 34.6",
+        "busy_warning": true,
+        "timing_claim": "Own builds/apps completed before measurement; general host load not controlled, no speed claim"
+      },
+      "after": {
+        "rows": [
+          {
+            "metric": "render: fit page, 2880×1800",
+            "measured_ms": 77.67,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: background refresh after a pan",
+            "measured_ms": 77.05,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: 400% zoom, 2880×1800",
+            "measured_ms": 21.01,
+            "budget_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "hit test (per click)",
+            "measured_ms": 1.05,
+            "budget_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "metric": "save .vcnr",
+            "measured_ms": 107.47,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "open .vcnr",
+            "measured_ms": 297.54,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "export SVG",
+            "measured_ms": 274.47,
+            "budget_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "metric": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 55.55,
+            "budget_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "metric": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.58,
+            "budget_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "metric": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.27,
+            "budget_ms": 8.0,
+            "status": "ok"
+          }
+        ],
+        "passed_budgets": 9,
+        "reported_environment": "Vectnor performance budgets — 50000 paths, 12 cores, load average 4.3",
+        "busy_warning": false,
+        "timing_claim": "Own builds/apps completed before measurement; general host load not controlled, no speed claim"
+      },
+      "claim": "No speed improvement claimed; load warnings and existing general budget misses retained."
+    },
+    "builds": [
+      {
+        "name": "ci",
+        "exit_code": 0,
+        "elapsed_seconds": 1191.96
+      },
+      {
+        "name": "native-build",
+        "exit_code": 0,
+        "elapsed_seconds": 182.8
+      },
+      {
+        "name": "web-build",
+        "exit_code": 0,
+        "elapsed_seconds": 139.66
+      }
+    ],
+    "local_bundle": [
+      {
+        "name": "Vectnor",
+        "before": "5e8fff8b5b633bc89037ceb64cd293cba104457b83b009790f294277b805aac4",
+        "after": "9fd6c8cee6f5cea8f653e210a4c17b6e53bf55a10d8fa098d4e3061df6239ecb"
+      },
+      {
+        "name": "vectnor-cli",
+        "before": "e0e4216c4573e301669cae8e02e08eaeac9a5b9c974a097c28fcd6f139510f21",
+        "after": "89468d15255afba36e9e2a5126e0cb8b9294d8e1ae55e9b5043e6857fce43c8d"
+      }
+    ],
+    "rust_source_sha256": {
+      "crates/engine/src/cmd/pathops.rs": "b7e636c9c69803ac0ad724f611cff6d8d886c0dc731da5febdd8d8df42165b0b",
+      "crates/engine/src/cmd/draw2.rs": "ed56b37831a61a1eff91d1d256da49d933bbabdf6ea88117037cf01fb20abc3b",
+      "crates/engine/src/tests_pathops.rs": "dcf86a20d5781c9e04c028bf3e9913fd4a6cbf394806141a0249ca9ccc2a7432",
+      "crates/engine/src/tests_pathfinderclip.rs": "d59b2cd6d50dadc9559e97e8754825f1a4c6a66a197f65dc501c271a1c4d8537"
+    },
+    "environment": {
+      "reusable_rust_cache": "/Volumes/Seagate/Vectnor-Development-Cache/2026-12-14-single-path-unite/target",
+      "ci_temp_apfs_guest": "/private/tmp/vectnor-ci-apfs-2026-12-15",
+      "normal_build_temp": "external HFS",
+      "shared_owned_apfs_image": "Preserved from cleanup scope; no physical disk formatted"
+    },
+    "owner_instruction_files": "pre-existing edits preserved and excluded"
+  },
+  "limits": [
+    "Open cutter intervals between samples can be missed, especially at the 4096-sample-per-segment cap. Areas use exact topology booleans, with the existing curve refit precision.",
+    "Destructive Pathfinder only. Live Pathfinder effects, Make Compound Shape, Trap, newer precision preferences and segment selection systems are not introduced or claimed.",
+    "Open Divide supports at most 4096 total segments and refuses unsupported/failed maps instead of silently omitting cuts. Existing atomic empty-output refusal retained.",
+    "Layers remain excluded as destructive-operation roots; a selected ordinary group may contain clipping layers. Group masks are tested as supported imported native hierarchies, without broadening Make Clipping Mask.",
+    "Native checks use explicit commands on generated documents, not OS pointer/keyboard input. No supplied-AI bytes, decoded dumps or artwork enter repository evidence.",
+    "Scores and hour estimates unchanged; general performance budget, busy-host measurement, HFS link-watch and temporal importer/font determinism gaps remain open."
+  ],
+  "catalog": {
+    "adapted": 30,
+    "pending": 232,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-15-pathfinder-clipping (gitignored)",
+  "upload": "none"
+}

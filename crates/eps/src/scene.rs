@@ -251,6 +251,10 @@ impl<'a> Scene<'a> {
         if !force && !n.visible {
             return;
         }
+        // EPS has no opacity: emitting transparent art here would make it opaque.
+        if n.opacity.is_nan() || n.opacity <= 0.0 {
+            return;
+        }
         if let NodeKind::Layer { template: true, .. } = n.kind {
             return;
         }
@@ -344,7 +348,7 @@ impl<'a> Scene<'a> {
             return;
         }
         let bounds = bp.bounding_box();
-        for item in &n.appearance.items {
+        for item in n.appearance.items.iter().filter(|i| i.opacity() > 0.0) {
             match item {
                 AppearanceItem::Fill(fl) if fl.visible && !fl.paint.is_none() => {
                     self.note_item(fl.opacity, fl.blend);
@@ -589,7 +593,7 @@ impl<'a> Scene<'a> {
 
     /// Some of a type object's own fills and strokes on its glyph outlines `bp` (bounds `tb`).
     fn text_items(&mut self, items: &[AppearanceItem], bp: &BezPath, tb: Rect) {
-        for item in items {
+        for item in items.iter().filter(|i| i.opacity() > 0.0) {
             match item {
                 AppearanceItem::Fill(fl) if fl.visible && !fl.paint.is_none() => {
                     self.note_item(fl.opacity, fl.blend);

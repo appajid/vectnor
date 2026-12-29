@@ -27,6 +27,9 @@ pub struct CharStyle {
     pub font_family: String,
     #[serde(default = "regular")]
     pub font_style: String,
+    /// Validated runtime file-font selection, never accepted from serialized character styles.
+    #[serde(skip)]
+    pub file_font_id: Option<u32>,
     /// Which installed version of the font (its version string) when several versions of the
     /// family and style are installed and the text was set in one the family and style alone
     /// wouldn't pick (an imported file's type matched to it); None = the one they pick.
@@ -63,7 +66,7 @@ pub struct CharStyle {
     #[serde(default)]
     pub all_caps: bool,
     /// OpenType features that differ from the defaults (OpenType panel), as tags: `"dlig"` turns
-    /// a feature on, `"-liga"` off.
+    /// a feature on, `"-liga"` off; `"salt=2"` chooses the second alternate.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub features: Vec<String>,
     /// Character style (Character Styles panel) these attributes come from; None = Normal.
@@ -95,9 +98,43 @@ pub struct CharStyle {
     /// their line line up with it.
     #[serde(default, rename = "charAlign", skip_serializing_if = "crate::skip::is_default")]
     pub char_align: CharAlign,
+    /// Mark a horizontal block across one em of a vertical column. Horizontal text is unchanged.
+    #[serde(default, rename = "tateChuYoko", skip_serializing_if = "crate::skip::is_default")]
+    pub tate_chu_yoko: bool,
+    /// Manual Tate-chu-yoko block offset in points: positive moves up. Its first character wins.
+    #[serde(default, rename = "tcyUpDown", skip_serializing_if = "crate::skip::is_default")]
+    pub tcy_up_down: f64,
+    /// Manual Tate-chu-yoko block offset in points: positive moves right.
+    #[serde(default, rename = "tcyLeftRight", skip_serializing_if = "crate::skip::is_default")]
+    pub tcy_left_right: f64,
+    /// Stand half-width characters upright individually in vertical point/area text.
+    #[serde(default, rename = "standardVerticalRoman", skip_serializing_if = "crate::skip::is_default")]
+    pub standard_vertical_roman: bool,
     /// BCP 47 shaping language; none preserves the existing English default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    /// Another glyph of the font for the run's first character (Glyphs panel › Show › Alternates
+    /// for Current Selection). The text keeps the character; layout draws the chosen glyph while
+    /// the run starts with that character and is set in the face the choice names, and the
+    /// default glyph otherwise. Saved only when set.
+    #[serde(default, rename = "glyphAlternate", skip_serializing_if = "Option::is_none")]
+    pub glyph_alternate: Option<GlyphChoice>,
+}
+
+/// A glyph chosen for one character ([`CharStyle::glyph_alternate`]): the glyph id and the face it
+/// belongs to, named by its PostScript name and version string, so that a glyph id is never used
+/// in another font or another version of the font.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct GlyphChoice {
+    /// The character the glyph is drawn for.
+    pub ch: char,
+    /// The glyph id in the face.
+    pub gid: u32,
+    /// The face's PostScript name (`SourceSans3-Regular`).
+    pub font: String,
+    /// The face's version string (`Version 3.052`); empty when it has none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub version: String,
 }
 
 /// Where a character smaller than the largest on its line lines up with it: on the Roman
@@ -183,6 +220,7 @@ impl Default for CharStyle {
         Self {
             font_family: "Source Sans 3".into(),
             font_style: "Regular".into(),
+            file_font_id: None,
             font_version: None,
             size: 12.0,
             leading: None,
@@ -208,13 +246,26 @@ impl Default for CharStyle {
             stroke_dash: None,
             position: CharPosition::Normal,
             char_align: CharAlign::RomanBaseline,
+            tate_chu_yoko: false,
+            tcy_up_down: 0.0,
+            tcy_left_right: 0.0,
+            standard_vertical_roman: false,
             language: None,
+            glyph_alternate: None,
             small_caps: None,
         }
     }
 }
 
 impl CharStyle {
+    /// Same point limit as the baseline-shift controls. Bound file/style values at use as well
+    /// as command input; non-finite offsets cannot enter a glyph transform.
+    pub const MAX_TCY_OFFSET: f64 = 1296.0;
+
+    pub fn tcy_offsets(&self) -> (f64, f64) {
+        let bounded = |v: f64| if v.is_finite() { v.clamp(-Self::MAX_TCY_OFFSET, Self::MAX_TCY_OFFSET) } else { 0.0 };
+        (bounded(self.tcy_up_down), bounded(self.tcy_left_right))
+    }
     pub fn effective_leading(&self) -> f64 {
         self.leading.unwrap_or(self.size * 1.2)
     }
@@ -308,6 +359,10 @@ pub enum Composer {
     /// spacing, ragged lines an even rag.
     #[default]
     EveryLine,
+    /// Whole-paragraph composition for mixed scripts and fonts: shared safe line metrics,
+    /// contextual shaping, bidirectional order and spacing only at editing-syllable boundaries.
+    #[serde(rename = "worldReady", alias = "worldReadyParagraph")]
+    WorldReadyParagraph,
 }
 
 impl Composer {
@@ -330,7 +385,7 @@ pub struct ParaStyle {
     pub space_before: f64,
     pub space_after: f64,
     pub hyphenate: bool,
-    /// Line breaking: Single-line or Every-line Composer.
+    /// Line breaking: Single-line, Every-line or World-Ready Paragraph Composer.
     pub composer: Composer,
     /// Tab stops (Tabs panel), sorted by position.
     pub tabs: Vec<TabStop>,
@@ -478,6 +533,33 @@ impl From<ParaStyleFile> for ParaStyle {
             burasagari,
             kinsoku,
         }
+    }
+}
+
+impl ParaStyle {
+    /// All supported paragraph attributes of a reusable named style, including omitted defaults.
+    /// Auto alignment uses the command representation; a definition never refers to itself.
+    pub fn style_attrs(&self) -> serde_json::Map<String, serde_json::Value> {
+        let mut attrs = match serde_json::to_value(self) {
+            Ok(serde_json::Value::Object(attrs)) => attrs,
+            _ => serde_json::Map::new(),
+        };
+        if attrs.remove("justify_auto") == Some(serde_json::Value::Bool(true)) {
+            attrs.insert("justify".into(), serde_json::Value::String("Auto".into()));
+        }
+        attrs.remove("style_name");
+        for (key, value) in [
+            ("composer", serde_json::json!(self.composer)),
+            ("tabs", serde_json::json!(self.tabs)),
+            ("mojikumi", serde_json::json!(self.mojikumi)),
+            ("direction", serde_json::json!(self.direction)),
+            ("leading_model", serde_json::json!(self.leading_model)),
+            ("burasagari", serde_json::json!(self.burasagari)),
+            ("kinsoku", serde_json::json!(self.kinsoku)),
+        ] {
+            attrs.insert(key.into(), value);
+        }
+        attrs
     }
 }
 
@@ -927,6 +1009,9 @@ pub struct TextObject {
     /// Maps text space (origin = first baseline start for point type) to the document.
     pub xf: Affine,
     pub runs: Vec<TextRun>,
+    /// Fonts carried by the source document while its original text is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_fonts: Option<Box<crate::FileFonts>>,
     #[serde(default)]
     pub para: ParaStyle,
     /// Per-paragraph attributes (see the type's docs); empty = every paragraph uses `para`.
@@ -965,6 +1050,7 @@ impl TextObject {
             kind: TextKind::Point,
             xf: Affine::translate(origin.to_vec2()),
             runs: vec![TextRun::new(text, style)],
+            file_fonts: None,
             para: ParaStyle::default(),
             paras: Vec::new(),
             area: AreaOptions::default(),
@@ -979,6 +1065,16 @@ impl TextObject {
     pub fn plain_text(&self) -> String {
         self.runs.iter().map(|r| r.text.as_str()).collect()
     }
+    /// Active carried fonts, bounded and valid only while the original source text remains.
+    pub fn file_fonts_in_use(&self) -> &[crate::FileFont] {
+        match self.file_fonts.as_deref() {
+            Some(f) if f.text == crate::text_hash(self.runs.iter().map(|r| r.text.as_str())) => {
+                f.fonts.get(..f.fonts.len().min(crate::MAX_FILE_FONTS)).unwrap_or_default()
+            }
+            _ => &[],
+        }
+    }
+
     /// Number of paragraphs (`\n`-separated; empty text has one).
     pub fn paragraph_count(&self) -> usize {
         1 + self.runs.iter().map(|r| r.text.bytes().filter(|&b| b == b'\n').count()).sum::<usize>()
@@ -1337,5 +1433,37 @@ mod tests {
         assert_eq!(serde_json::from_str::<ParaStyle>(&json).unwrap(), p);
         // Files from before the flag keep their alignment.
         assert_eq!(serde_json::from_str::<ParaStyle>(r#"{"justify":"Center"}"#).unwrap().justify, Justify::Center);
+    }
+}
+
+#[cfg(test)]
+mod vertical_controls_tests {
+    use super::*;
+
+    #[test]
+    fn old_character_styles_default_vertical_controls_without_serialization_changes() {
+        let mut v = serde_json::to_value(CharStyle::default()).unwrap();
+        for key in ["tateChuYoko", "standardVerticalRoman", "tcyUpDown", "tcyLeftRight"] {
+            assert!(v.get(key).is_none());
+        }
+        let old: CharStyle = serde_json::from_value(v.clone()).unwrap();
+        assert!(!old.tate_chu_yoko && !old.standard_vertical_roman);
+        assert_eq!(old.tcy_offsets(), (0.0, 0.0));
+        v["tateChuYoko"] = serde_json::json!(true);
+        v["standardVerticalRoman"] = serde_json::json!(true);
+        v["tcyUpDown"] = serde_json::json!(4.0);
+        v["tcyLeftRight"] = serde_json::json!(-7.0);
+        let new: CharStyle = serde_json::from_value(v.clone()).unwrap();
+        assert_eq!(serde_json::to_value(new).unwrap(), v);
+    }
+
+    #[test]
+    fn vertical_offsets_from_programmatic_and_file_styles_are_bounded_at_use() {
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let st = CharStyle { tcy_up_down: value, tcy_left_right: value, ..Default::default() };
+            assert_eq!(st.tcy_offsets(), (0.0, 0.0));
+        }
+        let st = CharStyle { tcy_up_down: 1e99, tcy_left_right: -1e99, ..Default::default() };
+        assert_eq!(st.tcy_offsets(), (1296.0, -1296.0));
     }
 }

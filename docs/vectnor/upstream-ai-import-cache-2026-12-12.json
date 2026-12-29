@@ -1,0 +1,201 @@
+{
+  "date": "2026-12-12",
+  "task": "M0.ai-import-text-cache",
+  "baseline": "632c7eca1e50f0ebaa5cd9816d55e2882cc51496",
+  "selected": [
+    {
+      "number": 8262,
+      "title": ".ai import: a file opened without its PDF part reads its text document once",
+      "url": "https://github.com/storytold/vectorcraft/pull/8262",
+      "head": "40ceb9258a1a1547a03f22bf4bdaafc75a968cbf",
+      "base": "9a01d266b0438f96608c9f75b51437f912587d22",
+      "merge": "932d4d151f0e2b9b5ed71946774cf317d8688154",
+      "merged": true
+    },
+    {
+      "number": 8379,
+      "title": "PDF/.ai import: the text document reader moves its stories out instead of copying them",
+      "url": "https://github.com/storytold/vectorcraft/pull/8379",
+      "head": "8c343ea3573e3c3c48897b554170969647a6a5e5",
+      "base": "ee60c51fd978838559f923fb92c6d018fc907c55",
+      "merge": "01279f1d036f9222ed022b7aa4535ee49e0ab6dc",
+      "merged": true
+    }
+  ],
+  "verified_postimages": [
+    {
+      "n": 8262,
+      "path": "crates/eps/src/import/native/build.rs",
+      "bytes": 178011,
+      "head": "40ceb9258a1a1547a03f22bf4bdaafc75a968cbf",
+      "blob": "86d6976d897c39ea8cd4658286a753d3284752bc",
+      "sha256": "ff7c27f8f6ae8f05a4cab6589a504fd1f0a0665670580d6a3155c640b557e2fa"
+    },
+    {
+      "n": 8262,
+      "path": "crates/eps/src/import/native/layers.rs",
+      "bytes": 38408,
+      "head": "40ceb9258a1a1547a03f22bf4bdaafc75a968cbf",
+      "blob": "d46da2b8ff290b4959d50376820e9576ce51e44b",
+      "sha256": "67711db04bf6b05e48a5ae94cfe6281c9fc80c10bc9a3ef9cf398b846657c798"
+    },
+    {
+      "n": 8262,
+      "path": "crates/eps/src/import/ate.rs",
+      "bytes": 158816,
+      "head": "40ceb9258a1a1547a03f22bf4bdaafc75a968cbf",
+      "blob": "c971b250f2847c040cdc7f7e10cb64514f9d427a",
+      "sha256": "390e807620f4d61cadacc7c88533515c6ec89f37acdf0fb29e3149c0e3dea3e6"
+    },
+    {
+      "n": 8379,
+      "path": "crates/eps/src/import/ate.rs",
+      "bytes": 165113,
+      "head": "8c343ea3573e3c3c48897b554170969647a6a5e5",
+      "blob": "622d1902ff44c79818c00ced9f98750b83633a89",
+      "sha256": "930f26daa71c29fb13307231d7175e86dea7fca886859e51194422e71b504d40"
+    }
+  ],
+  "adaptation": [
+    "One import-scoped AiLayers context shares decoded editing bytes and cached text, including negative reads, through native opening, PDF fallback and original-frame recovery.",
+    "The current raw frames live inside Texts, so there is no separate byte-level frame scanner to transplant. No live-envelope or shared-library migration.",
+    "Failed structural reads are remembered; the distinct read_for_text recovery parser remains authoritative for frame identities. Successful artwork structures are rebuilt without retaining cloned artwork.",
+    "Required paths are validated before moving stories, defaults and frames; named styles, scales, limits and wrong-type fallbacks retain their prior behavior.",
+    "Existing public convenience functions remain available, and the engine carries the context only within the same document open."
+  ],
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "steps": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5519,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_regressions": 10
+    },
+    "timing": {
+      "profile": "local development opt-level 1, dependencies opt-level 2, debug info disabled",
+      "method": "wall clock; 2000 original synthetic stories; two warm-up pairs then seven alternating pairs; same process per test; no concurrent builds during timing",
+      "results": {
+        "ownership": {
+          "copy_ms": [
+            28.133458,
+            27.639833,
+            26.07825,
+            25.997042,
+            25.877792,
+            26.682375,
+            27.227874999999997
+          ],
+          "move_ms": [
+            15.411,
+            15.808709,
+            14.887542,
+            15.230542,
+            15.092875000000001,
+            16.830875,
+            15.309916
+          ],
+          "median_ms": {
+            "copy_ms": 26.682375,
+            "move_ms": 15.309916
+          },
+          "source_bytes": 1538113
+        },
+        "cache": {
+          "fresh_ms": [
+            58.127167,
+            56.585249999999995,
+            56.793167,
+            57.317792,
+            57.94395900000001,
+            56.892708,
+            57.6025
+          ],
+          "cached_ms": [
+            27.176833000000002,
+            26.991958999999998,
+            26.433208,
+            26.9625,
+            26.773249999999997,
+            26.87525,
+            26.920875
+          ],
+          "median_ms": {
+            "fresh_ms": 57.317792,
+            "cached_ms": 26.920875
+          },
+          "source_bytes": 1958560
+        }
+      }
+    },
+    "cache_evidence": {
+      "text_reads_native_plus_page": {
+        "cached": 1,
+        "fresh": 2
+      },
+      "private_decode_per_context": 1,
+      "editing_copy_extractions_per_open": 1,
+      "absent_or_unreadable_text_cached": true,
+      "original_frame_recovery_retained_after_strict_parse_failure": true,
+      "separate_documents_and_indic_joiners": true
+    },
+    "ownership_evidence": "Exact old-extraction equality for valid, named, missing and wrongly typed paths; stories/frame vector and default-string storage identity; existing bounds preserved.",
+    "builds": {
+      "native_app_and_cli": "passed, normal features",
+      "actual_web_wasm": "passed; existing missing_links.rs dead-code warning",
+      "bundle": {
+        "status": "refreshed locally",
+        "profile": "local development opt-level 1, debug info disabled",
+        "binaries": [
+          {
+            "binary": "Vectnor",
+            "before": "95f663bdbcfad9e6da4676d01eb6668b74e49f86db4652e3e31afe10592d1ca5",
+            "after": "e324e58d5ecc6e72f5be24f9c7c48543ada8be747c07a9ea5b808566e2ef4913"
+          },
+          {
+            "binary": "vectnor-cli",
+            "before": "80e63ae63f419af18e248ba705b0821591822867ead02e73f1f04170650a283a",
+            "after": "7392ca522a611bc641f0ad6ad34dfa684c1284346a3c85f0249c7e1443a49aa2"
+          }
+        ]
+      }
+    },
+    "owned_ai": {
+      "comparison": "Exact document.inspect, entire document.node, threads, paragraph catalog and open result/warnings; no fields normalized away. Both artboard PNG SHA256 values identical.",
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "original_frames_restored": 8,
+      "source_unchanged": true,
+      "artboard_pngs_identical": true
+    },
+    "native_smoke": {
+      "status": "passed",
+      "font_not_installed": true,
+      "carried_runs": 2,
+      "editable_text_objects": 2,
+      "engine_reference_pixel_identical": true,
+      "edit_changes_only_edited_object_to_substitute": true,
+      "undo_and_native_reopen_pixel_identical": true,
+      "screenshot_inspected": true,
+      "preferences": "disabled; original synthetic PDF only; isolated automation roots; test app terminated"
+    },
+    "owner_instruction_files": "pre-existing edits preserved and excluded",
+    "no_new_dependencies_assets_fonts_or_translations": true
+  },
+  "upload": "none",
+  "catalog": {
+    "implemented": 18,
+    "pending": 244,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-12-ai-import-cache (gitignored)"
+}

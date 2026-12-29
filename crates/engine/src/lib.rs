@@ -164,9 +164,11 @@ pub struct DocState {
     pub print_tiling: bool,
     /// The rows open in the Layers panel (view state: not undoable; native files keep it).
     pub layers_open: OpenRows,
-    /// The file this document was read from, and what reading it left out (hidden text, art or
-    /// layers it could not read, or AI editing data it cannot write back): writing over it would lose those for good,
-    /// so an export or save to it asks first ([`cmd::fileio::check_not_lossy_overwrite`]). Not saved.
+    /// The file this document was read from, also for lossless templates with no save path;
+    /// Missing Fonts looks beside it until the document has a path of its own.
+    /// `import_losses` records what reading left out (hidden text, art, layers or AI editing data
+    /// it cannot write back). Only with those losses does writing over the source ask first
+    /// ([`cmd::fileio::check_not_lossy_overwrite`]). Session/recovery metadata, not native art.
     pub imported_from: Option<String>,
     pub import_losses: Vec<String>,
     /// Transform Again after a perspective move or scale (Perspective Selection tool): the
@@ -612,6 +614,8 @@ pub struct Prefs {
     pub templates_folder: String,
     /// Open older native files as "<name> [Converted]" so Save asks for a new name.
     pub append_converted: bool,
+    /// Keep unavailable fonts embedded in imported PDFs, independently of installed fonts.
+    pub use_embedded_fonts: bool,
     /// File Handling → Use Compression: native saves are gzip-compressed (`document.save
     /// {compress}` overrides it).
     pub use_compression: bool,
@@ -783,6 +787,7 @@ impl Default for Prefs {
             pdf_presets: vec![],
             templates_folder: String::new(),
             append_converted: true,
+            use_embedded_fonts: true,
             use_compression: false,
             web_export_presets: vec![],
             web_export_settings: None,
@@ -1013,20 +1018,36 @@ impl Session {
     /// Text layout bounds are a cache (not saved): compute them for a document just read, or
     /// selection boxes and hit testing would use the rough estimate until each text is edited.
     fn refresh_text_bounds(doc: &mut Document) {
-        // Inline graphics in text take their size from their symbols' art (not saved either).
-        doc.resolve_inline_art();
-        let mut texts = vec![];
-        doc.walk(|n| {
-            if matches!(n.kind, NodeKind::Text(_)) {
-                texts.push(n.id);
-            }
-        });
-        for id in texts {
-            if let Some(NodeKind::Text(t)) = doc.node_mut(id).map(|n| &mut n.kind)
+        // Programmatic additions need the same resource validation as imported/native files.
+        // File commands return these warnings; direct additions log rejected resources too.
+        for note in vectnor_text::FontDb::global().bind_document_file_fonts(doc) {
+            log::warn!("{note}");
+        }
+        fn stale(n: &vectnor_doc::Node) -> bool {
+            matches!(&n.kind,NodeKind::Text(t) if t.cached_bounds.is_none())
+                || n.mask.as_ref().is_some_and(|m| stale(&m.art))
+                || n.children().is_some_and(|c| c.iter().any(|n| stale(n)))
+        }
+        fn refresh(n: &mut vectnor_doc::Node) {
+            if let NodeKind::Text(t) = &mut n.kind
                 && t.cached_bounds.is_none()
             {
                 cmd::typecmd::refresh_bounds(t);
             }
+            if let Some(m) = &mut n.mask
+                && stale(&m.art)
+            {
+                refresh(Arc::make_mut(&mut m.art));
+            }
+            for c in n.children_mut().into_iter().flatten().filter(|c| stale(c)) {
+                refresh(Arc::make_mut(c));
+            }
+        }
+        doc.resolve_inline_art();
+        let Document { layers, symbols, patterns, pattern_edit, .. } = doc;
+        let defs = patterns.iter_mut().chain(pattern_edit.iter_mut().filter_map(|p| p.original.as_mut()));
+        for root in layers.iter_mut().chain(symbols.iter_mut().map(|s| &mut s.art)).chain(defs.flat_map(|p| &mut p.art)).filter(|n| stale(n)) {
+            refresh(Arc::make_mut(root));
         }
     }
     /// Add a document and make it active.
@@ -1081,7 +1102,10 @@ impl Session {
         if index >= self.docs.len() {
             return false;
         }
-        self.reset_tool_for_doc_switch();
+        let old_active = self.active;
+        if old_active == Some(index) {
+            self.reset_tool_for_doc_switch();
+        }
         // Closed (saved or discarded): nothing left to recover.
         let uid = self.docs[index].uid;
         cmd::recovery::forget(self, uid);
@@ -1089,7 +1113,20 @@ impl Session {
         if let Some(stash) = &mut self.batch_stash {
             stash.push(old);
         }
-        self.active = if self.docs.is_empty() { None } else { Some(index.min(self.docs.len() - 1)) };
+        self.active = if self.docs.is_empty() {
+            None
+        } else {
+            Some(match old_active {
+                Some(active) if active != index => {
+                    if active > index {
+                        active - 1
+                    } else {
+                        active
+                    }
+                }
+                _ => index.min(self.docs.len() - 1),
+            })
+        };
         true
     }
 
@@ -1114,7 +1151,9 @@ impl Session {
         if self.depth == 0 {
             self.inherit_new_art();
         }
-        if spec.journal && self.depth == 0 && self.active().is_none_or(|d| d.interaction.is_none()) {
+        // Closing another document is a workspace action, independent of the active typing/drag
+        // interaction. Keep it in the journal even while that interaction remains open.
+        if spec.journal && self.depth == 0 && (id == "file.close" || self.active().is_none_or(|d| d.interaction.is_none())) {
             let p = self.noted(params);
             self.journal.push((id.to_string(), p));
         }
@@ -1697,3 +1736,6 @@ mod tests_widthprofiles;
 mod tests_widthtool;
 #[cfg(test)]
 mod tests_xform;
+
+#[cfg(test)]
+mod tests_file_fonts;

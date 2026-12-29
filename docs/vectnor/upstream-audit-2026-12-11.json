@@ -1,0 +1,245 @@
+{
+  "review_date": "2026-12-11",
+  "task": "M0.upstream-december-correctness",
+  "baseline": "088e748bb81ef4c5de690b2de0cc1eb2cdde9bde",
+  "upstream": "https://github.com/storytold/vectorcraft",
+  "scope": "Bounded current-PR review after the November 11 baseline. Three queries with updated>=2026-11-11: up to 100 merged, 60 open, and 100 merged AI/EPS/SVG/Indic/font title matches, sorted by updated time. This is not an exhaustive month inventory. Metadata screening is distinct from source verification; three compatible scopes have seven SHA-verified immutable postimages.",
+  "search": {
+    "rows_returned": 260,
+    "unique_summaries": 249,
+    "merged_summaries": 189,
+    "open_summaries": 60,
+    "oldest_returned_update": "2026-11-28T07:35:46Z",
+    "newest_returned_update": "2026-12-11T12:30:52Z"
+  },
+  "selected_count": 3,
+  "verified_postimages_count": 7,
+  "selected": [
+    {
+      "number": 11450,
+      "title": "AI import preserves direct paragraph style references", "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "url": "https://github.com/storytold/vectorcraft/pull/11450",
+      "head": "916f7d0f8a2e2b830c221ea89d28c42b972288a2",
+      "merged_at": "2026-12-09T21:03:58Z",
+      "patches_sha256": "b85d9348ad324de52a70411bef25355013d3cb91d9a994fd0595365a0d48d6f4",
+      "scope": "Resolve direct numeric paragraph-sheet references through the existing bounded inheritance chain. Keep inherited spacing, alignment, hyphenation and tabs with local overrides. Reject fractional, negative, nonfinite and out-of-range direct/parent indices. The newer named paragraph-style catalog is not imported.",
+      "postimages": [
+        {
+          "pr": 11450,
+          "head": "916f7d0f8a2e2b830c221ea89d28c42b972288a2",
+          "path": "crates/eps/src/import/ate.rs",
+          "blob": "09bc495c0955c1166a41514124ce766d0f719537",
+          "sha256": "925a758d24c9d5a9e1d0e5ef515afaae04a04f38c6d36e46afb735a14ca25255"
+        },
+        {
+          "pr": 11450,
+          "head": "916f7d0f8a2e2b830c221ea89d28c42b972288a2",
+          "path": "crates/eps/src/import/tests_native.rs",
+          "blob": "72d35d4ce321e12a8d52b261d4b24b773fe53c71",
+          "sha256": "7c1c4da89a70c2c4d4963cb56c59889cf19d255aede17aa02a78ceeb35b4d445"
+        }
+      ]
+    },
+    {
+      "number": 11584,
+      "title": "Export: legacy .ai and EPS leave out art at opacity 0 instead of painting it", "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "url": "https://github.com/storytold/vectorcraft/pull/11584",
+      "head": "6edee2bebb6cbfa3fef03fccf84f183333a13dd4",
+      "merged_at": "2026-12-10T19:12:58Z",
+      "patches_sha256": "2d6efdc6b49070430d773d42d9331b08beb5b55f927f7f8bb3c3aaf18275452e",
+      "scope": "EPS Scene omits zero/negative/NaN-opacity objects, including groups/layers, and zero-opacity fill/stroke appearance items on paths and outlined text. Fractional transparency retains the existing warning/flattening contract. The newer legacy AI writer and paint approximation changes are absent and not imported.",
+      "postimages": [
+        {
+          "pr": 11584,
+          "head": "6edee2bebb6cbfa3fef03fccf84f183333a13dd4",
+          "path": "crates/eps/src/scene.rs",
+          "blob": "dd1294d0172e7f81277b1cebea973ba360c0b310",
+          "sha256": "3b44c0ba47239c7bb41652dbd530d4c0ab89d528458ead1aaf76974fbc984e57"
+        },
+        {
+          "pr": 11584,
+          "head": "6edee2bebb6cbfa3fef03fccf84f183333a13dd4",
+          "path": "crates/eps/src/tests.rs",
+          "blob": "fed625ff1b43b85806c7c696e3189adc67d26423",
+          "sha256": "5244864ddcc78bda8aae48a8a4e55719aa356365d41e4ec4c21a22e4f083dd91"
+        }
+      ]
+    },
+    {
+      "number": 11681,
+      "title": "Match Blend spine actions to the selected artwork", "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "url": "https://github.com/storytold/vectorcraft/pull/11681",
+      "head": "ca6c1c8677ae677bb75ec80b86222fdeb1fa9d3e",
+      "merged_at": "2026-12-11T10:58:54Z",
+      "patches_sha256": "c58c03cf73f25b42df534a19b04de18dbe2983b65480caf835b040e47ae9ee0b",
+      "scope": "Replace Spine availability uses the same selected blend plus separate path/ancestry rules as execution. Reject a selected blend key as the replacement path. Successful replacement consumes the path in one edit; Undo restores both. Newer no_spine mode is absent; Reverse Spine retains this branch's implicit-spine behavior.",
+      "postimages": [
+        {
+          "pr": 11681,
+          "head": "ca6c1c8677ae677bb75ec80b86222fdeb1fa9d3e",
+          "path": "crates/engine/src/cmd/live/blend.rs",
+          "blob": "9d21f9169affafda4b9980263829b2f91a5fc29b",
+          "sha256": "7042dffce05b773da70596c9b959289219c3fe4181f56999b83e1a4179c003ac"
+        },
+        {
+          "pr": 11681,
+          "head": "ca6c1c8677ae677bb75ec80b86222fdeb1fa9d3e",
+          "path": "crates/engine/src/cmd/live/commands.rs",
+          "blob": "e713e4e6a8986961c252801a2c082b984a808cb3",
+          "sha256": "6a60a65be9e291bf3e8d8d0cc905a1b3860f6abb6fdc94af3f06e9ffaa32a051"
+        },
+        {
+          "pr": 11681,
+          "head": "ca6c1c8677ae677bb75ec80b86222fdeb1fa9d3e",
+          "path": "crates/engine/src/tests/live.rs",
+          "blob": "c7afefad6e337032b27c0e4ea3dc41cffec8c90b",
+          "sha256": "6d801b07717a9b5832847913d907575b5a2e1fc3a3c346747059865d9b7a9e94"
+        }
+      ]
+    }
+  ],
+  "followup_candidates": [
+    {
+      "number": 11676,
+      "title": "Disable Live Paint Gap Options without a Live Paint group", "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "head": "f0498c7024d94dbf48d00f3dd36301f1f8cf2aa1",
+      "url": "https://github.com/storytold/vectorcraft/pull/11676",
+      "decision": "The newer ui.livePaintGapOptions dialog and menu entry are absent here; this is not an isolated availability fix in this branch."
+    },
+    {
+      "number": 11663,
+      "title": "Enable Pathfinder Unite on a single path", "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "head": "ba981359be9e1d3c5477ebc3786c7c4c90cf564e",
+      "url": "https://github.com/storytold/vectorcraft/pull/11663",
+      "decision": "Relevant UI follow-up: the old Pathfinder panel still asks for two operands for Unite while the engine accepts one. The upstream compound-shape/ToggleButton activation code is absent; fit the older widget and verify pointer activation in a separate UI pass."
+    },
+    {
+      "number": 11674,
+      "title": "Type: font samples sit in the middle of their rows", "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "head": "81aff12530efe7e1811710fcd138207f734e3301",
+      "url": "https://github.com/storytold/vectorcraft/pull/11674",
+      "decision": "Relevant font-preview follow-up: upstream now uses ContentPainter/galley ink bounds. This branch rasterizes/caches font samples into textures with an ascent-based baseline; it needs a different raster/metrics regression, not the galley patch."
+    },
+    {
+      "number": 11588,
+      "title": "SVG import: absolutely placed characters stay on their x when kerning turns pair kerning off", "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "head": "5e4d2571da6adbf80857371b820a436c212adef0",
+      "url": "https://github.com/storytold/vectorcraft/pull/11588",
+      "decision": "The upstream correction relies on the newer bidi/chunk-placement cell model (final_style, glyph pens and bare remeasurement), absent from this branch's older SVG line-placement routine. Review that chain together before adapting."
+    },
+    {
+      "number": 11533,
+      "title": "AI import: keep editing data with a Bounding Box crop", "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "head": "80ed599a19edb6deb26db34202de51c26f3797dd",
+      "url": "https://github.com/storytold/vectorcraft/pull/11533",
+      "decision": "Bounding Box crop remains a relevant AI follow-up. The newer AiLayers cache, PDF bounding_source report and uncropped comparison path are absent here; preserve existing native-first/original-frame recovery until the older pipeline has a verified adaptation."
+    }
+  ],
+  "preserved": "English UI, Indic document text, original AI frame/linked-story recovery, .vcnr, Vectnor identity, developer credit and Contributors/Models. No fonts, artwork, dependency updates, interface translations, readiness scores or version changes.",
+  "publication": "Local source update only; no upload requested in this turn.",
+  "verification": {
+    "status": "passed functional checks; performance observations retained separately",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5375,
+      "failed": 0,
+      "ignored": 4,
+      "new_regressions": 5
+    },
+    "native_build": true,
+    "actual_web_wasm_build": true,
+    "rust_toolchain": "1.99.0 stable",
+    "bundle_sha256": {
+      "Vectnor": "cbe9ff7a1e6fadc413056cde43351cf1c826785c92ed6fbe3f02fcc67cdabf65",
+      "vectnor-cli": "d70a92184e48ea3b84baf132929b6eb793ff99f24c217b925e2e022078e34c73"
+    },
+    "available_user_ai_document": {
+      "full_cli_json_exact": true,
+      "text_objects": 10,
+      "linked_threads": 2,
+      "source_file_unchanged": true,
+      "native_roundtrip": "Exact object JSON, thread data and both artboard PNG hashes after save/reopen.",
+      "editing": "Telugu/ZWNJ insert, Undo and Redo preserved complete paragraph text.",
+      "other_prior_document": "The earlier three-lines source path is unavailable in this session; no check claimed."
+    },
+    "native_menu": "Replace Spine disabled without a blend and separate path; enabled with both; execution and exact Undo/Redo verified through the native menu/control APIs.",
+    "screenshots": "Native AI artboards inspected locally; private test images are excluded from Git and cleaned after validation.",
+    "performance": {
+      "fixture": "50,000 paths, optimized-development builds",
+      "baseline_prebuilt_cli_passed": 8,
+      "rebuilt_cli_passed": 6,
+      "budgets": 10,
+      "baseline_overruns": [
+        "400% render",
+        "native open"
+      ],
+      "rebuilt_overruns": [
+        "fit-page render",
+        "pan render",
+        "400% render",
+        "native open"
+      ],
+      "interpretation": "The prebuilt and rebuilt CLIs are not a matched toolchain comparison. The host was heavily loaded (later sampled one-minute load 44.29 on 12 cores). These observations do not establish a causal performance regression or improvement; independent idle-machine measurement is still required."
+    },
+    "owner_instruction_edits_unchanged": true,
+    "no_source_or_build_uploaded": true,
+    "evidence_directory": "/Users/appajiambarishadarbha/Documents/ChatGPT/Vectnor/plan/verification-2026-12-11-upstream"
+  },
+  "catalog_expansion": {
+    "requested_by_owner": true,
+    "metadata_records": 4851,
+    "date_windows": [
+      {
+        "range": "2026-11-11..2026-11-13",
+        "total": 848
+      },
+      {
+        "range": "2026-11-14..2026-11-17",
+        "total": 734
+      },
+      {
+        "range": "2026-11-18..2026-11-24",
+        "total": 763
+      },
+      {
+        "range": "2026-11-25..2026-11-28",
+        "total": 857
+      },
+      {
+        "range": "2026-11-29..2026-12-01",
+        "total": 297
+      },
+      {
+        "range": "2026-12-02..2026-12-08",
+        "total": 746
+      },
+      {
+        "range": "2026-12-09..2026-12-11",
+        "total": 606
+      }
+    ],
+    "scope": "Date-partitioned metadata inventory with all returned pages, plus older foundation/deferred checks. This is metadata suitability screening, not full source review of every PR. Search membership can move as records are updated.",
+    "pending_candidates": 262,
+    "merged_upstream": 236,
+    "open_proposals": 26,
+    "previously_recorded_adapted_scopes_excluded": 148,
+    "catalog": "UPSTREAM_CANDIDATES_2026-12-11.md"
+  }
+}

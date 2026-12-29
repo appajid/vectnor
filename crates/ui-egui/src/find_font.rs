@@ -65,7 +65,7 @@ pub fn show(app: &mut VectnorApp, ctx: &egui::Context) {
             ui.set_width(ui.available_width());
             egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
                 for (i, f) in list.iter().enumerate() {
-                    let (note, color) = font_note(f);
+                    let (note, color) = font_note(f, &t);
                     let label = format!("{} {}{note}  ({})", f["family"].as_str().unwrap_or(""), f["style"].as_str().unwrap_or(""), f["runs"]);
                     let text = egui::RichText::new(label).color(color.unwrap_or(t.text));
                     if ui.selectable_label(i == sel, text).clicked() {
@@ -143,20 +143,28 @@ pub fn show(app: &mut VectnorApp, ctx: &egui::Context) {
 
 /// What a Find Font row says after the font's name (`text.fonts` row): a missing family, a style
 /// standing in for another, characters the font lacks; and the colour to flag it with.
-pub(crate) fn font_note(f: &Value) -> (String, Option<egui::Color32>) {
+pub(crate) fn font_note(f: &Value, t: &Tokens) -> (String, Option<egui::Color32>) {
+    if f["carriedRuns"].as_u64().unwrap_or(0) > 0 {
+        return (
+            if f["carriedRuns"] == f["runs"] {
+                " — using embedded font (not installed)".into()
+            } else {
+                " — some text uses embedded fonts".into()
+            },
+            Some(t.warning),
+        );
+    }
+
     let lacking = f["missingGlyphs"].as_u64().unwrap_or(0);
     let glyphs =
         if lacking > 0 { crate::i18n::fmt(tl!("  — {n} characters from another font"), &[("n", &lacking.to_string())]) } else { String::new() };
     match f["status"].as_str() {
-        Some("missing") => (format!("{}{glyphs}", tl!("  — missing")), Some(egui::Color32::from_rgb(230, 90, 90))),
+        Some("missing") => (format!("{}{glyphs}", tl!("  — missing")), Some(t.error)),
         Some("substitute") => {
             let used = f["resolved"]["style"].as_str().unwrap_or("");
-            (
-                format!("{}{glyphs}", crate::i18n::fmt(tl!("  — substituted by {style}"), &[("style", used)])),
-                Some(egui::Color32::from_rgb(220, 160, 60)),
-            )
+            (format!("{}{glyphs}", crate::i18n::fmt(tl!("  — substituted by {style}"), &[("style", used)])), Some(t.warning))
         }
-        _ if lacking > 0 => (glyphs, Some(egui::Color32::from_rgb(220, 160, 60))),
+        _ if lacking > 0 => (glyphs, Some(t.warning)),
         _ => (String::new(), None),
     }
 }
@@ -210,12 +218,24 @@ mod tests {
     }
 
     #[test]
+    fn embedded_font_rows_keep_the_missing_name_and_use_the_theme_warning() {
+        let t = Tokens::for_brightness(crate::theme::Brightness::Dark);
+        let row = json!({"status":"missing","runs":3,"carriedRuns":3});
+        let (note, color) = font_note(&row, &t);
+        assert!(note.contains("embedded font") && note.contains("not installed"));
+        assert_eq!(color, Some(t.warning));
+        let (note, _) = font_note(&json!({"status":"missing","runs":3,"carriedRuns":1}), &t);
+        assert!(note.contains("some text"));
+    }
+
+    #[test]
     fn rows_flag_missing_fonts_substituted_styles_and_lacking_characters() {
+        let t = Tokens::for_brightness(crate::theme::Brightness::Dark);
         let row = |status: &str, glyphs: u64| json!({"status": status, "resolved": {"style": "W4"}, "missingGlyphs": glyphs});
-        assert_eq!(font_note(&row("exact", 0)), (String::new(), None));
-        assert!(font_note(&row("missing", 0)).0.contains("missing"));
-        assert!(font_note(&row("substitute", 0)).0.contains("substituted by W4"));
-        let (note, color) = font_note(&row("exact", 2));
+        assert_eq!(font_note(&row("exact", 0), &t), (String::new(), None));
+        assert!(font_note(&row("missing", 0), &t).0.contains("missing"));
+        assert!(font_note(&row("substitute", 0), &t).0.contains("substituted by W4"));
+        let (note, color) = font_note(&row("exact", 2), &t);
         assert!(note.contains("2 characters") && color.is_some());
     }
 }

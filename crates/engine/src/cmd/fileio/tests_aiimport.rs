@@ -81,6 +81,87 @@ fn an_illustrator_ai_file_opens_from_its_editing_data() {
     assert_ne!(names(&s.doc().unwrap().doc.layers), ["Art", "Hidden"]);
 }
 
+/// Original paths and container, written by the testkit; the PDF draws only the inside path.
+fn bounding_fixture(board: [f64; 4]) -> Vec<u8> {
+    let rect = |x0, y0, x1, y1| ai::rect(x0 + board[0], y0 + board[1], x1 + board[0], y1 + board[1]);
+    let art = format!("0 g\n{}f\n{}f\n", rect(20.0, 28.0, 60.0, 60.0), rect(220.0, 28.0, 245.0, 60.0));
+    let crop = format!("%AI3_Cropmarks: {} {} {} {}", board[0], board[1], board[2], board[3]);
+    let data = ai::editing_data(200.0, 100.0, &ai::layer("Art", &art))
+        .replace("%%BoundingBox: 0 0 200 100", "%%BoundingBox: 20 28 245 60")
+        .replace("%%HiResBoundingBox: 0 0 200 100", "%%HiResBoundingBox: 20 28 245 60")
+        .replace("%AI3_Cropmarks: 0 0 200 100", &crop);
+    ai::ai(&compressed(data.as_bytes()), "0 g 20 28 40 32 re f")
+}
+
+#[test]
+fn ai_bounding_crop_keeps_editable_pasteboard_art() {
+    let file = bounding_fixture([0.0, 0.0, 200.0, 100.0]);
+    let mut s = Session::new();
+    let crop = vectnor_geom::Rect::new(20.0, 40.0, 60.0, 72.0);
+    let art = vectnor_geom::Rect::new(20.0, 40.0, 245.0, 72.0);
+    for name in ["pasteboard.ai", "template.ait"] {
+        open(&mut s, name, &file, json!({})).unwrap();
+        let before = s.doc().unwrap().doc.clone();
+        assert_eq!(before.artboards[0].rect, vectnor_geom::Rect::new(0.0, 0.0, 200.0, 100.0));
+        assert_eq!(before.art_bounds(), Some(art));
+        let r = open(&mut s, name, &file, json!({"cropTo": "bounding"})).unwrap();
+        let doc = &s.doc().unwrap().doc;
+        assert_eq!(names(&doc.layers), ["Art"], "{name}: {r}");
+        assert_eq!(doc.layers, before.layers, "the crop changes the frame, never the editable paths");
+        assert_eq!(doc.artboards[0].rect, crop);
+        assert_eq!(doc.art_bounds(), Some(art));
+        assert!(r["warnings"].as_array().unwrap().iter().all(|w| !w.as_str().unwrap().contains("weren't read")), "{r}");
+    }
+}
+
+#[test]
+fn ai_bounding_crop_translates_into_the_editing_documents_coordinates() {
+    let file = bounding_fixture([10.0, 20.0, 210.0, 120.0]);
+    let mut s = Session::new();
+    open(&mut s, "shift.ai", &file, json!({})).unwrap();
+    let before = s.doc().unwrap().doc.clone();
+    let r = open(&mut s, "shift.ai", &file, json!({"cropTo": "bounding"})).unwrap();
+    let doc = &s.doc().unwrap().doc;
+    assert_eq!(names(&doc.layers), ["Art"], "{r}");
+    assert_eq!(doc.layers, before.layers);
+    let shift = before.artboards[0].rect.origin() - vectnor_geom::Point::ORIGIN;
+    assert_eq!(doc.artboards[0].rect, vectnor_geom::Rect::new(20.0, 40.0, 60.0, 72.0) + shift);
+}
+
+#[test]
+fn ai_bounding_crop_keeps_explicit_page_options_and_stale_fallback() {
+    let mut s = Session::new();
+    let crop = vectnor_geom::Rect::new(20.0, 40.0, 60.0, 72.0);
+    let file = bounding_fixture([0.0, 0.0, 200.0, 100.0]);
+    for extra in [json!({"editingData": false}), json!({"layers": false}), json!({"page": 1})] {
+        let mut opts = extra;
+        opts["cropTo"] = json!("bounding");
+        open(&mut s, "page.ai", &file, opts).unwrap();
+        let doc = &s.doc().unwrap().doc;
+        assert_eq!(names(&doc.layers), ["Page 1"]);
+        assert_eq!(doc.artboards[0].rect, crop);
+        assert_eq!(doc.art_bounds(), Some(crop));
+    }
+    for board in [[0.0, 0.0, 180.0, 100.0], [0.0, 0.0, 200.0, 80.0]] {
+        let r = open(&mut s, "stale.ai", &bounding_fixture(board), json!({"cropTo": "bounding"})).unwrap();
+        let doc = &s.doc().unwrap().doc;
+        assert_eq!(names(&doc.layers), ["Page 1"], "{r}");
+        assert_eq!(doc.artboards[0].rect, crop);
+        assert_eq!(doc.art_bounds(), Some(crop));
+        assert!(r["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("different page")), "{r}");
+    }
+    // Matching page dimensions never excuse stale artwork or damaged editing bytes.
+    let private = vectnor_pdf::illustrator_data(&file, None).unwrap();
+    for private in [private, b"%AI12_CompressedData not zlib".to_vec()] {
+        let changed = ai::ai(&private, "1 0 0 rg 20 28 40 32 re f");
+        let r = open(&mut s, "changed.ai", &changed, json!({"cropTo": "bounding"})).unwrap();
+        let doc = &s.doc().unwrap().doc;
+        assert_eq!(names(&doc.layers), ["Page 1"], "{r}");
+        assert_eq!(doc.artboards[0].rect, crop);
+        assert_eq!(doc.art_bounds(), Some(crop));
+    }
+}
+
 /// A `.ai` file opens with the swatches its palette holds, spot colours the art doesn't use and colour
 /// groups included, in place of the default swatches; art painted with Registration (`XZ`) still
 /// opens from the editing data.
@@ -319,4 +400,169 @@ fn oversized_ai_images_do_not_make_the_native_candidate_look_complete() {
         assert_ne!(names(&s.doc().unwrap().doc.layers), ["Native image"]);
         assert!(s.doc().unwrap().doc.art_bounds().is_some(), "the visible page is retained");
     }
+}
+
+#[test]
+fn an_ai_file_saved_without_its_pdf_part_opens_with_pages_naming_every_page() {
+    let file = ai::ai(&compressed(&ai::sample_data()), PLACEHOLDER);
+    for pages in [json!("1"), json!(1), json!("1-")] {
+        let mut s = Session::new();
+        open(&mut s, "art.ai", &file, json!({"pages": pages})).unwrap();
+        check_sample(&s);
+    }
+    // Without editing data, the placeholder still isn't opened as the art.
+    let e = open(&mut Session::new(), "plain.ai", &ai::ai(b"", PLACEHOLDER), json!({"pages": "1"})).unwrap_err().to_string();
+    assert!(e.contains("placeholder"), "{e}");
+}
+
+fn placeholder_files() -> [String; 3] {
+    [compressed(&ai::sample_data()), b"%AI12_CompressedData not zlib".to_vec(), vec![]]
+        .map(|private| vectnor_format::base64_encode(&ai::ai(&private, PLACEHOLDER)))
+}
+
+#[test]
+fn an_ai_file_saved_without_its_pdf_part_pastes_from_its_editing_data() {
+    let [sample, damaged, plain] = placeholder_files();
+    let mut s = Session::new();
+    s.execute("file.new", &json!({})).unwrap();
+    // clipboard.importPdf (the PDF flavor's command) takes every object of both layers, as
+    // document.open reads them.
+    let r = s.execute("clipboard.importPdf", &json!({"dataBase64": sample})).unwrap();
+    assert_eq!(r["count"], json!(7), "{r}");
+    s.execute("edit.paste", &json!({})).unwrap();
+    let art = s.doc().unwrap().doc.layers[0].children().unwrap().clone();
+    assert_eq!(names(&art), ["Pair", "Ring", "Window", "Shaded", "", "Sub", ""]);
+    assert_eq!(art.iter().map(|n| n.visible).collect::<Vec<_>>(), [true, true, true, false, false, false, false], "the hidden layer's objects");
+    let e = s.execute("clipboard.importPdf", &json!({"dataBase64": damaged})).unwrap_err().to_string();
+    assert!(e.contains("without PDF compatibility") && e.contains("zlib"), "{e}");
+    let e = s.execute("clipboard.importPdf", &json!({"dataBase64": plain})).unwrap_err().to_string();
+    assert!(e.contains("placeholder"), "{e}");
+}
+
+#[test]
+fn an_ai_file_saved_without_its_pdf_part_places_from_its_editing_data() {
+    let [sample, damaged, plain] = placeholder_files();
+    let mut s = Session::new();
+    s.execute("file.new", &json!({})).unwrap();
+    // The place takes the art of the layers that show on the artboard and clips it to the artboard.
+    let r = s.execute("file.place", &json!({"name": "art.ai", "dataBase64": sample, "link": false})).unwrap();
+    assert_eq!((r["width"].as_f64(), r["height"].as_f64()), (Some(200.0), Some(100.0)), "{r}");
+    let placed = s.doc().unwrap().doc.layers[0].children().unwrap()[0].clone();
+    let kids = placed.children().unwrap();
+    assert_eq!(names(&kids[1..]), ["Pair", "Ring", "Window"], "after the clipping path");
+    // With `crop: "bounding"` the size is the bounds of the art that shows. They run from the red
+    // square's left edge to the window's right one; the pair's hidden square, stroked 2 pt wide,
+    // is left out.
+    let r = s.execute("file.place.info", &json!({"name": "art.ai", "dataBase64": sample, "crop": "bounding"})).unwrap();
+    assert_eq!((r["width"].as_f64(), r["height"].as_f64()), (Some(170.0), Some(40.0)), "{r}");
+    // The place takes the art of both layers that show.
+    let square = |x: f64| format!("0 g\n{}f\n", ai::rect(x, 10.0, x + 40.0, 50.0));
+    let two = ai::editing_data(200.0, 100.0, &[ai::layer("Back", &square(10.0)), ai::layer("Front", &square(110.0))].concat());
+    let two = vectnor_format::base64_encode(&ai::ai(&compressed(two.as_bytes()), PLACEHOLDER));
+    let r = s.execute("file.place.info", &json!({"name": "two.ai", "dataBase64": two, "crop": "bounding"})).unwrap();
+    assert_eq!((r["width"].as_f64(), r["height"].as_f64()), (Some(140.0), Some(40.0)), "{r}");
+    // The file has two 100-point artboards and one placeholder page. The second artboard lies 50
+    // below the first. A square of 40 lies on the first and an oblong of 60 × 40 on the second.
+    let boards = "%_/Document :\n%_/Dictionary :\n%_/Array :\n\
+        %_/Dictionary :\n%_0 100 /RealPointRelToROrigin\n%_ (PositionPoint1) ,\n%_100 0 /RealPointRelToROrigin\n%_ (PositionPoint2) ,\n%_; ,\n\
+        %_/Dictionary :\n%_0 -50 /RealPointRelToROrigin\n%_ (PositionPoint1) ,\n%_100 -150 /RealPointRelToROrigin\n%_ (PositionPoint2) ,\n%_; ,\n\
+        %_; (ArtboardArray) ,\n%_; /NotRecorded ,\n%_;\n";
+    let art = format!("0 g\n{}f\n{}f\n", ai::rect(10.0, 10.0, 50.0, 50.0), ai::rect(10.0, -140.0, 70.0, -100.0));
+    let paged = ai::editing_data(100.0, 100.0, &(boards.to_string() + &ai::layer("Art", &art)));
+    let paged = vectnor_format::base64_encode(&ai::ai(&compressed(paged.as_bytes()), PLACEHOLDER));
+    let mut size = |page: u64| {
+        let r = s.execute("file.place.info", &json!({"name": "boards.ai", "dataBase64": paged, "page": page, "crop": "bounding"}));
+        r.map(|r| (r["width"].as_f64(), r["height"].as_f64())).map_err(|e| e.to_string())
+    };
+    assert_eq!(size(1), Ok((Some(40.0), Some(40.0))));
+    assert_eq!(size(2), Ok((Some(60.0), Some(40.0))));
+    let third = size(3);
+    assert!(third.as_ref().is_err_and(|e| e.contains("has 2 page(s)")), "{third:?}");
+    let e = s.execute("file.place", &json!({"name": "damaged.ai", "dataBase64": damaged})).unwrap_err().to_string();
+    assert!(e.contains("without PDF compatibility") && e.contains("zlib"), "{e}");
+    let e = s.execute("file.place", &json!({"name": "plain.ai", "dataBase64": plain})).unwrap_err().to_string();
+    assert!(e.contains("placeholder"), "{e}");
+}
+
+#[test]
+fn ai_placement_fallback_does_not_hide_real_pdf_page_errors_or_change_unsaved_art() {
+    let mut s = Session::new();
+    s.execute("file.new", &json!({})).unwrap();
+    s.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
+    let before = s.doc().unwrap().doc.clone();
+    let real_page = vectnor_format::base64_encode(&ai::ai(&compressed(&ai::sample_data()), ai::page_pdf()));
+    let e = s.execute("file.place", &json!({"name": "real.ai", "dataBase64": real_page, "page": 2})).unwrap_err().to_string();
+    assert!(e.contains("page 2 does not exist"), "{e}");
+    assert_eq!(s.doc().unwrap().doc, before);
+    let placeholder = ai::ai(&compressed(&ai::sample_data()), PLACEHOLDER);
+    let e = open(&mut s, "placeholder.ai", &placeholder, json!({"pages": "2"})).unwrap_err().to_string();
+    assert!(e.contains("page") || e.contains("range"), "{e}");
+    assert_eq!(s.doc().unwrap().doc, before);
+    let e = s
+        .execute("file.place", &json!({"name": "placeholder.ai", "dataBase64": vectnor_format::base64_encode(&placeholder), "crop": "art"}))
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("only PDF pages"), "{e}");
+    assert_eq!(s.doc().unwrap().doc, before);
+}
+
+#[test]
+fn imported_paragraph_styles_apply_redefine_undo_and_roundtrip_at_source_scale() {
+    let mut s = Session::new();
+    let doc = vectnor_eps::ai_alone(&ai::paragraph_style_data("శీర్షిక", &[2.0, 2.0], &[Some(19.0), None])).unwrap().0;
+    s.add_document(doc, None);
+    let ids: Vec<_> = s.doc().unwrap().doc.layers[0].children().unwrap().iter().map(|n| n.id).collect();
+    let text = |s: &Session, i: usize| {
+        let NodeKind::Text(t) = &s.doc().unwrap().doc.node(ids[i]).unwrap().kind else { panic!("text") };
+        (**t).clone()
+    };
+    let list = s.execute("paraStyle.list", &json!({})).unwrap();
+    let def = list["styles"].as_array().unwrap().iter().find(|d| d["name"] == "శీర్షిక").unwrap();
+    assert_eq!(def["uses"], json!(2));
+    assert_eq!(def["attrs"]["left_indent"], json!(16.0));
+    assert_eq!(def["attrs"]["space_before"], json!(6.0));
+    assert_eq!(def["attrs"]["tabs"][0]["position"], json!(20.0));
+    assert_eq!(text(&s, 0).para.left_indent, 38.0);
+    assert_eq!(&text(&s, 1).para.style_attrs(), def["attrs"].as_object().unwrap());
+    let initial = text(&s, 1);
+    s.execute("paraStyle.apply", &json!({"name": "శీర్షిక", "id": ids[1], "clearOverrides": true})).unwrap();
+    assert_eq!(text(&s, 1), initial, "source-scaled definition clears without moving unoverridden type");
+    s.execute("text.setFormat", &json!({"ids": [ids[1]], "leftIndent": 24.0})).unwrap();
+    s.execute("paraStyle.redefine", &json!({"name": "శీర్షిక", "id": ids[1]})).unwrap();
+    assert_eq!(text(&s, 0).para.left_indent, 38.0, "local override survives redefining the imported style");
+    assert_eq!(text(&s, 1).para.left_indent, 24.0);
+    let before = text(&s, 1);
+    s.execute("paraStyle.apply", &json!({"name": "శీర్షిక", "id": ids[1], "clearOverrides": true})).unwrap();
+    assert_eq!(text(&s, 1), before, "clearing an unoverridden scaled style does not move text");
+    let before = text(&s, 0);
+    s.execute("paraStyle.apply", &json!({"name": "శీర్షిక", "id": ids[0], "clearOverrides": true})).unwrap();
+    assert_eq!(text(&s, 0).para.left_indent, 24.0);
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(text(&s, 0), before);
+    s.execute("edit.redo", &json!({})).unwrap();
+    let expected = s.doc().unwrap().doc.clone();
+    let saved = s.execute("document.serialize", &json!({"format": "vectnor"})).unwrap();
+    let mut reopened = Session::new();
+    reopened.execute("document.open", &json!({"name": "styles.vcnr", "dataBase64": saved["dataBase64"]})).unwrap();
+    assert_eq!(reopened.doc().unwrap().doc.para_styles, expected.para_styles);
+    for id in ids {
+        assert_eq!(reopened.doc().unwrap().doc.node(id), expected.node(id));
+    }
+}
+
+#[test]
+fn ai_editing_copy_is_extracted_once_across_native_and_page_fallback() {
+    let native = ai::ai(&compressed(&ai::sample_data()), ai::page_pdf());
+    let art = ai::editing_data(200.0, 100.0, &ai::layer("Unsupported", "/SymbolInstance : (Unknown) /SymbolRef , ;"));
+    let fallback = ai::ai(&compressed(art.as_bytes()), "0 g 0 0 10 10 re f");
+    let plain = vectnor_testkit::pdf::pdf(&[vectnor_testkit::pdf::PdfPage::new(200.0, 100.0, "0 g 0 0 10 10 re f")], None);
+    for source in [&native, &fallback, &plain] {
+        super::load::AI_DATA_EXTRACTS.set(0);
+        let opened = load("cache.ai", source).unwrap();
+        assert_eq!(super::load::AI_DATA_EXTRACTS.get(), 1);
+        assert_eq!(opened.doc.artboards.len(), 1);
+    }
+    super::load::AI_DATA_EXTRACTS.set(0);
+    load_with("disabled.ai", &fallback, &LoadOptions { editing_data: false, ..Default::default() }).unwrap();
+    assert_eq!(super::load::AI_DATA_EXTRACTS.get(), 0);
 }

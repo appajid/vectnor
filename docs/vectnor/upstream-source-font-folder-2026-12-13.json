@@ -1,0 +1,144 @@
+{
+  "date": "2026-12-13",
+  "task": "M0.source-font-folder",
+  "baseline": "b58e58a69056ddf7c9d01fd460fff64459c0c616",
+  "selected": [
+    {
+      "number": 9302,
+      "title": "Missing Fonts: offer the Fonts folder beside the file a document was read from (#9298)",
+      "url": "https://github.com/storytold/vectorcraft/pull/9302",
+      "head_sha": "07590512119084cc6c62a408c398ef1087888b01",
+      "base_sha": "56b77424ca156349b298bcd471e7a18e11c61240",
+      "merge_commit_sha": "206c5d8179cd938b96206e361e57bedb07e8e05a",
+      "merged": true,
+      "head_repo_full_name": "Carlo1911/vectorcraft"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "pr": 9302,
+      "path": "crates/engine/src/cmd/fontfiles.rs",
+      "head": "07590512119084cc6c62a408c398ef1087888b01",
+      "blob_sha1": "0686b07b5192bfd965b8d385e76977f424c9b9d0",
+      "sha256": "af21e86000d6fdc558b34c5f3575a8694426a305780792eba09cd10619b9924d",
+      "url": "https://github.com/storytold/vectorcraft/blob/07590512119084cc6c62a408c398ef1087888b01/crates/engine/src/cmd/fontfiles.rs"
+    },
+    {
+      "pr": 9302,
+      "path": "crates/engine/src/tests/fontfiles.rs",
+      "head": "07590512119084cc6c62a408c398ef1087888b01",
+      "blob_sha1": "81e7826307eceb41122993f118da06fd5186dd38",
+      "sha256": "de054fe65b5b00579f14a0267415d02966c69b8c6dc682985eb383c8ac07e003",
+      "url": "https://github.com/storytold/vectorcraft/blob/07590512119084cc6c62a408c398ef1087888b01/crates/engine/src/tests/fontfiles.rs"
+    }
+  ],
+  "adaptation": [
+    "Missing Fonts uses the saved document path first, otherwise the source file recorded in existing DocState.imported_from. The newer upstream links_from field is not present on this branch and is not introduced.",
+    "Opening retains source provenance independently of import-loss warnings, including lossless templates. Existing replacement and recovery metadata already preserve imported_from; a regression covers each. Overwrite protection continues to require recorded import losses.",
+    "Offers only an existing Fonts folder permitted by existing canonicalized search exclusions and automation read roots. Absolute folder result; a saved location without Fonts does not fall back to the old source package.",
+    "Existing native Search Fonts Folder button starts the manual bounded search; no automatic font loading/install, no search-limit change, no new assets/fonts/dependencies/UI translations or document-format fields.",
+    "No parser, shaping or renderer algorithm changes; full source/paragraph/thread/native reopen checks retained. Current native-format and import source protection remain intact."
+  ],
+  "other_reviewed_candidates": [
+    {
+      "number": 9950,
+      "state": "deferred",
+      "reason": "Reviewed two pinned postimages; current legacy-family collection/resolver parity needs further work. No matching code adapted in this batch."
+    },
+    {
+      "number": 11550,
+      "state": "deferred",
+      "reason": "Uses newer craft font-catalog complete-lister/listed-family foundations absent on the current branch."
+    },
+    {
+      "number": 11535,
+      "state": "pending",
+      "reason": "Later carrier of #9302; not separately implemented or counted by this batch."
+    }
+  ],
+  "behavior_reference": "Public upstream MIT OR Apache-2.0 source, adapted to existing Vectnor session state; no vendor application or install inspected.",
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5559,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_regressions": 6
+    },
+    "baseline": "Four of six new regressions fail before the fix: missing import/source-folder offers, relative-source offer, source-path read-root case, lossless-template provenance. Existing saved-path precedence and recovery storage pass. Original hand-written PostScript AI opens without a save path and omits its adjacent Fonts folder from text.missingFonts.",
+    "focused": "All six regressions pass: source offer/search, saved-path precedence, saved/unsaved read roots, search exclusions/relative paths, actual lossless template/replacement, recovery without import losses.",
+    "native_smoke": {
+      "status": "passed",
+      "native_ui_actions": {
+        "missing_fonts_dialog_opened_through_existing_ui_command": true,
+        "search_fonts_folder_button_visible_in_inspected_native_dialog": true,
+        "real_button_click_searches_offered_folder": true,
+        "empty_folder_search_completes": true,
+        "no_font_install_or_document_history_change": true,
+        "source_text_node_exact_after_search": true,
+        "result_screenshot_saved": true,
+        "ui_coordinates": "from inspected own-app dialog, 1440x900"
+      },
+      "original_synthetic_ai_opens_without_save_path": true,
+      "offered_source_folder_absolute": true,
+      "search_does_not_install_fonts_or_change_text": true,
+      "saved_location_overrides_original_source": true,
+      "native_nodes_threads_and_png_roundtrip_exact": true,
+      "reopen_export_snapshot_after_first_save": true,
+      "pixels_unchanged_by_first_save": true,
+      "first_save_export_metadata": "creation time added; native reopen PNG compared byte-for-byte after save",
+      "indic_source_and_joiners_unchanged": true,
+      "synthetic_ai_source_unchanged": true,
+      "preferences_saved": false,
+      "native_binary_sha256": "8c8eafaa669b9837780d0439e8a0819ec2159dbe921fbb8a011699918affb90a"
+    },
+    "builds": {
+      "native_app_cli": "passed, normal features",
+      "actual_web_wasm": "passed; existing missing_links.rs dead-code warning",
+      "local_bundle": {
+        "status": "refreshed locally",
+        "profile": "local development opt-level 1, debug info disabled",
+        "binaries": [
+          {
+            "binary": "Vectnor",
+            "before": "b32b207e28d03bf990ab92d1da1db3b831114d97d6450cff55230f6f0e454dae",
+            "after": "8c8eafaa669b9837780d0439e8a0819ec2159dbe921fbb8a011699918affb90a"
+          },
+          {
+            "binary": "vectnor-cli",
+            "before": "dfbbfc847372c6e52ef027f0125bdfa546d6fc1cb65b86f0c6dcd238920a9834",
+            "after": "1bf9bb82b203788cc76566afa14be0a1f83b0b249ac42c4a42a15182cb18307f"
+          }
+        ]
+      }
+    },
+    "owned_ai": {
+      "comparison": "Exact document.inspect, complete document.node, threads, paragraph catalog, open result/warnings and both artboard PNGs; no canonicalization or ignored fields.",
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "original_frames_restored": 8,
+      "source_unchanged": true,
+      "artboard_pngs_identical": true
+    },
+    "performance": "No parser/shaping/renderer/geometry algorithm or search-limit change. No speedup claim; existing performance-budget shortfalls remain open.",
+    "owner_instruction_files": "pre-existing edits preserved and excluded",
+    "no_new_repository_dependencies_assets_fonts_or_translations": true
+  },
+  "upload": "none",
+  "catalog": {
+    "implemented": 23,
+    "pending": 239,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-13-source-font-folder (gitignored)"
+}

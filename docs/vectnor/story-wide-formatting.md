@@ -1,0 +1,13 @@
+# Story-wide panel formatting
+
+Locally adapted upstream [#7385](https://github.com/storytold/vectorcraft/pull/7385) on 2026-12-13. Selecting one linked area-text frame with the Selection tool now makes the supported Character, Paragraph, font-menu and Tabs controls act on the whole story. Selecting a group includes its text and their linked frames. Each frame is targeted once in thread order, including hidden or locked frames; unrelated type is unchanged.
+
+Fields read the complete scope and remain blank when values differ. This includes character size, scale, rotation, font family/style and paragraph indents, spacing, direction, alignment, composer and tabs. Clear All Tabs is enabled when any targeted paragraph has stops. Character and Paragraph Reset Panel combine their existing commands into one undo step, including clearing paragraph tabs. The vertical controls added with #6480 use the same targeting.
+
+Type-tool range/caret formatting keeps its existing scope. Commands with explicit `id` or `ids` retain those targets. Direct engine/API commands do not automatically expand to a story. Font preview/cancel and choice share the panel scope. A snapshot of the current layer tree and `text_threads` resolves the scope without a persistent cache or traversal of symbol definitions.
+
+The public [threading documentation](https://helpx.adobe.com/illustrator/desktop/design-with-text/add-manage-text/create-text-threads-between-objects.html) describes continuous text flow, and the [spacing documentation](https://helpx.adobe.com/illustrator/desktop/design-with-text/edit-format-text/adjust-line-and-character-spacing.html) describes formatting selected objects and characters. Expanding a selected frame to all linked frames, including hidden/locked frames, is Vectnor's own rule. No vendor application was inspected.
+
+This adaptation covers controls present in Vectnor. Newer upstream variable-font axes, anti-aliasing controls, Warichu and list/hyphenation dialogs require separate supporting systems and are not claimed here. It does not change AI import, document ownership, frame geometry, text source, or the native format. Parity scores and effort estimates remain unchanged.
+
+Verification and pinned MIT OR Apache-2.0 source hashes: [audit](upstream-story-format-2026-12-13.json). Original synthetic linked-story tests cover hidden/locked frames, mixed values, deduplication, explicit targets, reset/undo, font preview/cancel, tab clearing and Type-tool range isolation. Native panel interaction, save/reopen, actual web build and exact owned-AI comparisons are recorded in the audit after verification.

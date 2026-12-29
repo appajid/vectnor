@@ -125,9 +125,10 @@ fn restore_or_import(
 /// A native file's document and details, the colour profiles it carries installed where missing
 /// (with a warning for each that can't be used).
 pub(crate) fn native_file(bytes: &[u8]) -> Result<(Document, vectnor_format::FileInfo, Vec<String>)> {
-    let f = vectnor_format::load_file(bytes).map_err(err)?;
+    let mut f = vectnor_format::load_file(bytes).map_err(err)?;
     let mut warnings = super::native::install_profiles(f.profiles);
     warnings.extend(f.notes);
+    warnings.extend(vectnor_text::FontDb::global().bind_document_file_fonts(&mut f.doc));
     Ok((f.doc, f.info, warnings))
 }
 
@@ -137,16 +138,44 @@ pub fn load(name: &str, bytes: &[u8]) -> Result<Loaded> {
     load_with(name, bytes, &LoadOptions::default())
 }
 
+/// Lazily extract one editing copy per open, including a remembered absence. The context owns
+/// its decoded bytes and text cache; no cache entry can be reused for another document.
+type AiCache = Option<Option<vectnor_eps::AiLayers>>;
+
+fn ai_layers<'a>(bytes: &[u8], opts: &LoadOptions, cache: &'a mut AiCache) -> Option<&'a mut vectnor_eps::AiLayers> {
+    if cache.is_none() {
+        #[cfg(test)]
+        AI_DATA_EXTRACTS.set(AI_DATA_EXTRACTS.get() + 1);
+        *cache = Some(vectnor_pdf::illustrator_data(bytes, opts.password.as_deref()).map(|private| vectnor_eps::AiLayers::new(&private)));
+    }
+    cache.as_mut().and_then(Option::as_mut)
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(super) static AI_DATA_EXTRACTS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// A PDF-compatible `.ai` read through the editor's own copy of its art, which it carries: its
 /// layers and hidden objects as they were, and the art outside its artboard (its PDF part has
 /// only what is on the artboards), as an EPS of the editor is read. Anything else as it was.
-fn through_editing_data(bytes: &[u8], opts: &LoadOptions, doc: Document, warnings: Vec<String>) -> (Document, Vec<String>) {
+fn through_editing_data(
+    bytes: &[u8],
+    opts: &LoadOptions,
+    doc: Document,
+    warnings: Vec<String>,
+    bounding_source: Option<vectnor_geom::Rect>,
+    cache: &mut AiCache,
+) -> (Document, Vec<String>) {
     if opts.pages.is_some() || !opts.layers || !opts.editing_data {
         return (doc, warnings);
     }
-    let Some(private) = vectnor_pdf::illustrator_data(bytes, opts.password.as_deref()) else { return (doc, warnings) };
+    if ai_layers(bytes, opts, cache).is_none() {
+        return (doc, warnings);
+    }
+    let Some(layers) = cache.take().flatten() else { return (doc, warnings) };
     let outlined = opts.text_as == vectnor_pdf::TextAs::Outlines;
-    let (doc, mut warnings) = vectnor_eps::layered_ai(&private, doc, warnings, outlined);
+    let (doc, mut warnings) = layers.with_bounding_source(bounding_source).layered(doc, warnings, outlined);
     // The note that the art outside the artboard is lost is the reason the layers weren't read.
     if warnings.iter().any(|w| w.starts_with("the file's layers weren't read from its editing data")) {
         return (doc, warnings);
@@ -158,15 +187,53 @@ fn through_editing_data(bytes: &[u8], opts: &LoadOptions, doc: Document, warning
 /// A `.ai` saved without PDF compatibility (its PDF part is a placeholder page) from the editor's
 /// own copy of its art alone: `None` when the file has none (or pages are picked, or layers or the
 /// editing data are off), an error when it can't be read.
-fn from_editing_data_alone(bytes: &[u8], opts: &LoadOptions) -> Option<Result<(Document, Vec<String>)>> {
+fn from_editing_data_alone(bytes: &[u8], opts: &LoadOptions, cache: &mut AiCache) -> Option<Result<(Document, Vec<String>)>> {
     if opts.pages.is_some() || !opts.layers || !opts.editing_data {
         return None;
     }
-    let private = vectnor_pdf::illustrator_data(bytes, opts.password.as_deref())?;
-    Some(
-        vectnor_eps::ai_alone(&private)
-            .map_err(|why| err(format!("this file was saved without PDF compatibility, and its editing data can't be read ({why})"))),
-    )
+    let layers = ai_layers(bytes, opts, cache)?;
+    Some(layers.alone().map_err(|why| err(format!("this file was saved without PDF compatibility, and its editing data can't be read ({why})"))))
+}
+
+/// Is `e` the error of a file whose pages are only a placeholder
+/// ([`vectnor_pdf::PdfError::PlaceholderOnly`])?
+pub(crate) fn is_placeholder(e: &EngineError) -> bool {
+    e.to_string() == vectnor_pdf::PdfError::PlaceholderOnly.to_string()
+}
+
+/// Do `opts` read every page of the PDF `bytes`: no `pages`, or a range that names each one?
+fn every_page(bytes: &[u8], opts: &LoadOptions) -> bool {
+    let Some(range) = &opts.pages else { return true };
+    vectnor_pdf::info(bytes, opts.password.as_deref()).is_ok_and(|i| parse_range(range, i.pages.len()).is_ok_and(|p| p.len() == i.pages.len()))
+}
+
+/// A page read from a PDF or `.ai` (`read`, as [`super::page_document`] reads it) → (document,
+/// notes, false); for a `.ai` saved without PDF compatibility (its page only a placeholder), the
+/// file `name` read as `document.open` reads it with `password`, from its editing copy alone →
+/// (document, notes, true).
+pub(crate) fn page_or_editing_data(
+    name: &str,
+    bytes: &[u8],
+    password: Option<&str>,
+    read: Result<(Document, Vec<String>)>,
+) -> Result<(Document, Vec<String>, bool)> {
+    match read {
+        Ok((doc, notes)) => Ok((doc, notes, false)),
+        Err(e) => {
+            // Older PDF readers validate the requested page before detecting placeholders. A
+            // native AI document may have several artboards but only one placeholder PDF page.
+            // Check all PDF pages, not just the first (a real AI page can contain only text).
+            let opts = LoadOptions { password: password.map(str::to_string), layers: false, editing_data: false, ..Default::default() };
+            let placeholder = is_placeholder(&e)
+                || (vectnor_pdf::has_illustrator_data(bytes, password)
+                    && super::pdfimport::import(bytes, &opts).is_err_and(|why| is_placeholder(&why)));
+            if !placeholder {
+                return Err(e);
+            }
+            let l = load_with(name, bytes, &LoadOptions { password: opts.password, ..Default::default() })?;
+            Ok((l.doc, l.warnings, true))
+        }
+    }
 }
 
 /// Prefer the AI document itself to its optional PDF drawing. The drawing can have bleed or
@@ -174,11 +241,11 @@ fn from_editing_data_alone(bytes: &[u8], opts: &LoadOptions) -> Option<Result<(D
 /// import needs none of it. If the reader reports missing art or text, retain the page-assisted
 /// importer below so those objects can still be recovered, with its existing loss warnings.
 /// Explicit PDF page/crop/outline options keep their meaning.
-fn complete_ai_document(bytes: &[u8], opts: &LoadOptions) -> Option<(Document, Vec<String>)> {
+fn complete_ai_document(bytes: &[u8], opts: &LoadOptions, cache: &mut AiCache) -> Option<(Document, Vec<String>)> {
     if opts.crop != vectnor_pdf::CropTo::default() || opts.text_as != vectnor_pdf::TextAs::Text {
         return None;
     }
-    let (doc, warnings) = from_editing_data_alone(bytes, opts)?.ok()?;
+    let (doc, warnings) = from_editing_data_alone(bytes, opts, cache)?.ok()?;
     (!warnings.iter().any(|w| vectnor_eps::is_loss(w))).then_some((doc, warnings))
 }
 
@@ -221,16 +288,18 @@ pub fn load_with(name: &str, bytes: &[u8], opts: &LoadOptions) -> Result<Loaded>
                 .flatten()
                 .map(|e| (e.intact, move || Some(e.data)));
             restore_or_import(editing, || {
+                let mut ai_cache = None;
                 if matches!(format.id, "ai" | "ait")
-                    && let Some(document) = complete_ai_document(bytes, opts)
+                    && let Some(document) = complete_ai_document(bytes, opts, &mut ai_cache)
                 {
                     return Ok(document);
                 }
-                match super::pdfimport::import(bytes, opts) {
-                    Ok((doc, warnings)) => Ok(through_editing_data(bytes, opts, doc, warnings)),
+                match super::pdfimport::import_report(bytes, opts) {
+                    Ok(r) => Ok(through_editing_data(bytes, opts, r.document, r.warnings, r.bounding_source, &mut ai_cache)),
                     // Saved without its PDF part: the editing copy is all the file has.
-                    Err(e) if e.to_string() == vectnor_pdf::PdfError::PlaceholderOnly.to_string() => {
-                        from_editing_data_alone(bytes, opts).unwrap_or(Err(e))
+                    Err(e) if is_placeholder(&e) => {
+                        let whole = LoadOptions { pages: None, ..opts.clone() };
+                        from_editing_data_alone(bytes, if every_page(bytes, opts) { &whole } else { opts }, &mut ai_cache).unwrap_or(Err(e))
                     }
                     Err(e) => Err(e),
                 }
@@ -253,6 +322,7 @@ pub fn load_with(name: &str, bytes: &[u8], opts: &LoadOptions) -> Result<Loaded>
         _ => return Err(err(format!("{} files can't be opened yet", format.label))),
     };
     warnings.extend(doc.limit_nesting());
+    warnings.extend(vectnor_text::FontDb::global().bind_document_file_fonts(&mut doc));
     // Threaded type read from a file flows through its frames.
     if !doc.text_threads.is_empty() && !restored {
         crate::cmd::threads::reflow(&Document::new(1.0, 1.0), &mut doc);
@@ -357,7 +427,10 @@ pub fn open_bytes(s: &mut Session, name: &str, bytes: &[u8], path: Option<String
 
 /// [`open_bytes`] with the `document.open` options in `p` ([`LoadOptions::from_params`]).
 pub fn open_bytes_with(s: &mut Session, name: &str, bytes: &[u8], path: Option<String>, p: &Value) -> Result<Value> {
-    let opts = LoadOptions::from_params("document.open", p)?;
+    let mut opts = LoadOptions::from_params("document.open", p)?;
+    if p.get("embeddedFonts").is_none_or(Value::is_null) {
+        opts.embedded_fonts = s.prefs.use_embedded_fonts;
+    }
     open_loaded(s, load_with(name, bytes, &opts)?, path, &opts, false)
 }
 
@@ -383,7 +456,10 @@ fn open_loaded(s: &mut Session, loaded: Loaded, path: Option<String>, opts: &Loa
     if matches!(format.id, "ai" | "ait") && !restored {
         losses.push(AI_WRITE_LOSS.into());
     }
-    let source_path = path.clone().filter(|_| !losses.is_empty());
+    // Keep the read location even for lossless templates, which open without a save path.
+    // Missing Fonts can offer the source package's Fonts folder; overwrite protection still
+    // depends on the separate import-loss list.
+    let source_path = path.clone();
     let links = crate::cmd::links::resolve(&mut doc, path.as_deref(), s.prefs.update_links == "automatically");
     // A template (saved by Save as Template, or an .ait/.vctemplate file) opens as a new untitled
     // document.
