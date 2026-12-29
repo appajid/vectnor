@@ -28,6 +28,23 @@ use crate::{CropTo, ImportOptions, ImportReport, PdfError, TextAs};
 
 /// The name of the paths text imports as.
 const TEXT_OUTLINES: &str = "<Text Outlines>";
+
+/// Indic text whose mapped characters would redraw differently retains the file's glyphs.
+pub const RESHAPED_TEXT_NOTE: &str =
+    "text that would not look as it does in the file if set as type (a script whose letters join) was kept as outlines";
+
+/// Does this warning describe text imported as glyph outlines?
+pub fn is_outlines_note(note: &str) -> bool {
+    note == RESHAPED_TEXT_NOTE
+        || note == "text was converted to outlines"
+        || note == "text whose glyphs differ from the installed font of the same name was kept as outlines"
+        || note.starts_with("text in ") && note.ends_with("whose characters the file doesn't name (U+FFFD) was kept as outlines")
+}
+
+/// A path retaining the source document's text glyphs.
+pub fn is_glyph_outlines(node: &Node) -> bool {
+    node.name.as_deref() == Some(TEXT_OUTLINES) && node.path_data().is_some()
+}
 /// The deepest soft masks, patterns and type 3 glyphs are read within each other.
 const MAX_NESTED: u32 = 8;
 /// A tiling pattern read this many times with the same art is taken to always draw it.
@@ -188,6 +205,7 @@ pub fn import_with_report(bytes: &[u8], opts: &ImportOptions) -> Result<ImportRe
     // show or print on its page's layer.
     b.unsure = route && ocgs.list.iter().any(|g| (all_on && !g.on) || !g.print);
     b.taken = taken;
+    b.embedded_fonts = opts.embedded_fonts;
     b.warnings = notes;
     let cache = InterpreterCache::new();
     let mut x = 0.0;
@@ -196,6 +214,7 @@ pub fn import_with_report(bytes: &[u8], opts: &ImportOptions) -> Result<ImportRe
     let mut slots: Vec<Slot> = vec![];
     let mut group_art: HashMap<usize, Vec<Arc<Node>>> = HashMap::new();
     let mut nesting = Nesting::new();
+    let mut bounding_source = None;
     // The top-level groups in the order the pages mark them, bottom first.
     let (mut order, mut known) = (vec![], HashSet::new());
     for (i, &number) in picked.iter().enumerate() {
@@ -260,6 +279,9 @@ pub fn import_with_report(bytes: &[u8], opts: &ImportOptions) -> Result<ImportRe
             && let Some(art) = vectnor_doc::live::nodes_bounds(&children)
         {
             right = right.max(art.x1);
+            if ai && pages.len() == 1 {
+                bounding_source = Some(ab);
+            }
             ab = art;
         }
         x = right + opts.artboard_gap;
@@ -316,6 +338,7 @@ pub fn import_with_report(bytes: &[u8], opts: &ImportOptions) -> Result<ImportRe
             *s = Slot::Group(g);
         }
     }
+    let kept = std::mem::take(&mut b.file_glyphs).keep(&mut b.images);
     for (n, slot) in slots.into_iter().enumerate() {
         let mut layer = match slot {
             Slot::Page(l) => *l,
@@ -326,7 +349,10 @@ pub fn import_with_report(bytes: &[u8], opts: &ImportOptions) -> Result<ImportRe
             },
         };
         if let Some(art) = layer.children_mut() {
-            crate::import_lines::rebuild(art, &b.lines);
+            if crate::import_text::keep_file_fonts(art, &b.lines, &kept, &b.images) {
+                b.warn(RESHAPED_TEXT_NOTE);
+            }
+            crate::import_lines::rebuild(art, &b.lines, opts.recover_paragraphs);
         }
         doc.layers.push(Arc::new(layer));
     }
@@ -352,14 +378,31 @@ pub fn import_with_report(bytes: &[u8], opts: &ImportOptions) -> Result<ImportRe
     if b.colors.mixed {
         b.warn("colours mixing several inks (DeviceN) were imported as RGB");
     }
-    if !b.missing_fonts.is_empty() {
-        let list = b.missing_fonts.join(", ");
-        b.warn(&format!("fonts that aren't available show in the fallback font until they are: {list}"));
+    let mut bound = HashSet::new();
+    doc.walk(|n| {
+        if let NodeKind::Text(t) = &n.kind {
+            for f in t.file_fonts_in_use() {
+                if t.file_fonts.as_ref().and_then(|fs| fs.face(&f.key)).is_some() {
+                    bound.insert(f.family.clone());
+                }
+            }
+        }
+    });
+    let (carried, missing): (Vec<_>, Vec<_>) = std::mem::take(&mut b.missing_fonts).into_iter().partition(|f| bound.contains(f));
+    if !carried.is_empty() {
+        b.warn(&format!(
+            "some imported text keeps the file's embedded glyphs until its text is edited (then uses the fallback font); unavailable fonts: {}",
+            carried.join(", ")
+        ));
+    }
+    if !missing.is_empty() {
+        b.warn(&format!("fonts that aren't available show in the fallback font until they are: {}", missing.join(", ")));
     }
     doc.fix_next_id();
     doc.reserve_ids(b.next);
 
     let mut warnings = b.warnings;
+    warnings.extend(vectnor_text::FontDb::global().bind_document_file_fonts(&mut doc));
     if let Ok(v) = sink.lock() {
         for w in v.iter() {
             if !warnings.contains(w) {
@@ -367,7 +410,7 @@ pub fn import_with_report(bytes: &[u8], opts: &ImportOptions) -> Result<ImportRe
             }
         }
     }
-    Ok(ImportReport { document: doc, warnings, native: crate::editing::editing_in(&pdf) })
+    Ok(ImportReport { document: doc, warnings, native: crate::editing::editing_in(&pdf), bounding_source })
 }
 
 /// The characters of a CID-keyed CFF font embedded without a ToUnicode map (as macOS writes
@@ -684,7 +727,11 @@ struct Builder<'p> {
     page: Rect,
     glyphs: Option<GlyphRun>,
     text: Option<TextLine>,
+    text_glyphs: Vec<GlyphRun>,
     text_as: TextAs,
+    embedded_fonts: bool,
+    file_glyphs: crate::import_fonts::FileFontGlyphs,
+    file_fonts: HashMap<u128, Option<usize>>,
     images: HashMap<String, ImageBlob>,
     image_keys: HashMap<u128, (String, u32, u32)>,
     /// The images kept with their CMYK samples ([`crate::import_image`]).
@@ -799,6 +846,21 @@ fn mean_scale(a: Affine) -> f64 {
     a.determinant().abs().sqrt()
 }
 
+fn same_stroke(a: Option<&StrokeProps>, b: Option<&StrokeProps>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(a), Some(b)) => {
+            a.line_width == b.line_width
+                && a.line_cap == b.line_cap
+                && a.line_join == b.line_join
+                && a.miter_limit == b.miter_limit
+                && a.dash_array == b.dash_array
+                && a.dash_offset == b.dash_offset
+        }
+        _ => false,
+    }
+}
+
 fn stroke_layer(paint: Paint, opacity: f32, p: &StrokeProps, scale: f64) -> StrokeLayer {
     let mut st = StrokeLayer::new(paint, p.line_width as f64 * scale);
     st.opacity = opacity;
@@ -848,7 +910,11 @@ impl<'p> Builder<'p> {
             page: Rect::ZERO,
             glyphs: None,
             text: None,
+            text_glyphs: vec![],
             text_as,
+            embedded_fonts: true,
+            file_glyphs: Default::default(),
+            file_fonts: HashMap::new(),
             images: HashMap::new(),
             image_keys: HashMap::new(),
             cmyk_keys: HashSet::new(),
@@ -918,6 +984,7 @@ impl<'p> Builder<'p> {
         self.blend = BlendMode::Normal;
         self.glyphs = None;
         self.text = None;
+        self.text_glyphs.clear();
         self.mask = None;
         self.masked.clear();
         self.marked.clear();
@@ -1138,11 +1205,84 @@ impl<'p> Builder<'p> {
     }
 
     fn flush_text(&mut self) {
-        let Some((t, opacity, facts)) = self.text.take().and_then(TextLine::finish) else { return };
-        let mut n = Node::new(self.id(), NodeKind::Text(Box::new(t)));
-        n.opacity = opacity;
-        self.lines.insert(n.id, facts);
-        self.push_node(n);
+        if self.end_text() {
+            self.flush_glyphs();
+        }
+    }
+
+    /// Keep the source glyphs if reshaping mapped Indic characters would change their appearance.
+    /// Leave an outlined run open so an adjacent unmapped conjunct can join it.
+    fn end_text(&mut self) -> bool {
+        let glyphs = std::mem::take(&mut self.text_glyphs);
+        let Some(line) = self.text.take() else { return false };
+        let (carried, conflict) = (line.file_font, line.file_conflict);
+        let checked = !glyphs.is_empty() && line.mapped();
+        let Some((t, opacity, mut facts)) = line.finish() else { return false };
+        if conflict || (checked && !carried && crate::import_reshaped::reshapes(&t.plain_text()) && !crate::import_reshaped::draws_as(&t, &facts.ink))
+        {
+            if self.mask.is_some() {
+                self.flush_glyphs();
+                self.flush_masked();
+            }
+            for g in glyphs {
+                self.join_glyph(g);
+            }
+            self.warn(RESHAPED_TEXT_NOTE);
+            true
+        } else {
+            if carried && crate::import_reshaped::reshapes(&t.plain_text()) {
+                facts.fallback = glyphs.into_iter().map(|g| Arc::new(self.file_glyph_outline(g))).collect();
+            }
+            let mut n = Node::new(self.id(), NodeKind::Text(Box::new(t)));
+            n.opacity = opacity;
+            self.lines.insert(n.id, facts);
+            self.push_node(n);
+            false
+        }
+    }
+
+    /// A pending carried-font Indic line retains source outlines until its actual font is bound.
+    fn file_glyph_outline(&mut self, g: GlyphRun) -> Node {
+        let mut ap = Appearance::default();
+        match g.stroke {
+            Some(p) => ap.items.push(AppearanceItem::Stroke(stroke_layer(g.paint, g.opacity, &p, g.scale))),
+            None => {
+                let mut f = FillLayer::new(g.paint);
+                f.opacity = g.opacity;
+                ap.items.push(AppearanceItem::Fill(f));
+            }
+        }
+        let mut n = Node::path(self.id(), PathData::from_bezpath(&g.path), ap);
+        n.name = Some(TEXT_OUTLINES.into());
+        n.blend = self.blend;
+        match self.mask.clone().as_deref() {
+            Some(MaskSpec::Opacity(a)) => n.opacity *= a,
+            Some(MaskSpec::Mask(m)) => n.mask = Some(Box::new(self.fresh_mask(m.clone()))),
+            None => {}
+        }
+        n
+    }
+
+    /// Only opaque, equally painted glyphs in normal blending can share a path. Translucent
+    /// glyphs and masks must composite separately where their ink overlaps.
+    fn join_glyph(&mut self, g: GlyphRun) {
+        let same = g.opacity == 1.0
+            && self.mask.is_none()
+            && self.blend == BlendMode::Normal
+            && self.glyphs.as_ref().is_some_and(|r| {
+                r.paint == g.paint && r.opacity == g.opacity && same_stroke(r.stroke.as_ref(), g.stroke.as_ref()) && (r.scale - g.scale).abs() < 1e-9
+            });
+        match &mut self.glyphs {
+            Some(r) if same => r.path.extend(g.path.iter()),
+            _ => {
+                self.flush_glyphs();
+                self.glyphs = Some(g);
+            }
+        }
+        if self.mask.is_some() {
+            self.flush_glyphs();
+            self.flush_masked();
+        }
     }
 
     /// Convert a hayro paint to a Vectnor paint and opacity (`stroke`: for a stroke).
@@ -1347,7 +1487,7 @@ impl<'p> Builder<'p> {
             return n.clone();
         }
         let data = o.font_data();
-        let name = self.fonts.get(&key).map(|(n, _)| n.clone()).or_else(|| data.as_ref().and_then(|d| d.postscript_name.clone()));
+        let name = self.fonts.get(&key).map(|n| n.name.clone()).or_else(|| data.as_ref().and_then(|d| d.postscript_name.clone()));
         let (weight, italic) = data.as_ref().map_or((None, false), |d| (d.weight, d.is_italic));
         // A subset's six-letter tag.
         let ps = name.as_deref().map(|n| match n.split_once('+') {
@@ -1372,6 +1512,49 @@ impl<'p> Builder<'p> {
         };
         self.font_names.insert(key, n.clone());
         n
+    }
+
+    /// Retain visible glyph geometry and its full drawing state until its line is checked.
+    fn keep_glyph(&mut self, o: &hayro_interpret::font::OutlineGlyph, m: Affine, drawn: (Paint, Option<StrokeProps>), opacity: f32, scale: f64) {
+        let mut path = o.outline();
+        if path.elements().is_empty() {
+            return;
+        }
+        path.apply_affine(m);
+        let (paint, stroke) = drawn;
+        self.text_glyphs.push(GlyphRun { path, paint, opacity, stroke, scale });
+    }
+
+    fn file_font(&mut self, key: u128, o: &hayro_interpret::font::OutlineGlyph, look: &Look) -> Option<usize> {
+        if let Some(f) = self.file_fonts.get(&key) {
+            return *f;
+        }
+        let carried = self.embedded_fonts && self.fonts.get(&key).is_some_and(|f| f.embedded);
+        let installed = self.font_names.get(&key).is_some_and(|i| i.face.is_some());
+        let available = vectnor_text::FontDb::global().resolve(&look.family, &look.style).is_some_and(|(_, m)| m == vectnor_text::FontMatch::Exact);
+        let font = (carried && !installed && !available && !look.family.trim().is_empty())
+            .then(|| {
+                let data = o.font_data();
+                // hayro 0.7 exposes a standalone embedded program, without a collection index.
+                let (fs_type, metrics) = data.as_ref().map_or((None, None), |d| crate::import_fonts::program_facts(d.data.as_ref().as_ref(), 0));
+                let name = self.fonts.get(&key).map(|f| f.name.clone()).unwrap_or_default();
+                let postscript = match name.split_once('+') {
+                    Some((tag, rest)) if tag.len() == 6 && tag.chars().all(|c| c.is_ascii_uppercase()) => rest.to_string(),
+                    _ => name,
+                };
+                let (ascent, descent) = metrics.unwrap_or_default();
+                self.file_glyphs.font(&look.family, &look.style, || vectnor_text::FileFontInfo {
+                    family: look.family.clone(),
+                    style: look.style.clone(),
+                    postscript,
+                    ascent,
+                    descent,
+                    fs_type,
+                })
+            })
+            .filter(|f| *f != usize::MAX);
+        self.file_fonts.insert(key, font);
+        font
     }
 
     /// Glyph `o` as type: added to the line being gathered (or starting one). `false`: it keeps
@@ -1426,13 +1609,15 @@ impl<'p> Builder<'p> {
             return false;
         }
         let width = o.advance_width().filter(|w| w.is_finite());
-        // Set vertically (WMode 1): no horizontal advance; its em box is a full em wide.
-        let upright = width.is_some_and(|w| w.abs() <= 1.0);
+        // A zero-advance glyph in a horizontal font is a mark, not vertical text.
+        // Vertical writing (WMode 1) retains its full-em upright placement.
+        let horizontal = self.fonts.get(&key).is_some_and(|f| !f.vertical);
+        let upright = !horizontal && width.is_some_and(|w| w.abs() <= 1.0);
         let top = m * kurbo::Point::new(f64::from(width.filter(|w| *w > 1.0).unwrap_or(1000.0)) * 0.5, 880.0);
         let mut info = self.font_name(key, o);
         // A font the file doesn't carry is drawn with a stand-in: its glyphs can't tell which
         // style of the installed family it is, so the name decides.
-        let embedded = self.fonts.get(&key).is_none_or(|(_, e)| *e);
+        let embedded = self.fonts.get(&key).is_none_or(|n| n.embedded);
         if let Some(face) = &info.face
             && embedded
         {
@@ -1466,6 +1651,7 @@ impl<'p> Builder<'p> {
             None => named(&info.face),
         };
         let (paint, opacity) = self.paint(paint, stroke.is_some());
+        let drawn = (paint.clone(), stroke.cloned());
         let stroke = stroke.map(|p| (paint.clone(), p.line_width as f64 * scale));
         let look = Look {
             font: key,
@@ -1487,6 +1673,7 @@ impl<'p> Builder<'p> {
             && look.fill.is_none()
             && line.stroke_last(key, at, s.clone())
         {
+            self.keep_glyph(o, m, drawn, opacity, scale);
             return true;
         }
         if !self.text.as_mut().is_some_and(place) {
@@ -1495,8 +1682,34 @@ impl<'p> Builder<'p> {
             place(&mut line);
             self.text = Some(line);
         }
+        if let Some(font) = self.file_font(key, o, &look) {
+            if let Some(line) = &mut self.text {
+                line.file_font = true;
+            }
+            let mut chars = text.chars();
+            if let (Some(ch), None) = (chars.next(), chars.next()) {
+                let outline = o.outline();
+                let width = if upright { 1000.0 } else { width.map_or(500.0, f64::from) };
+                if self.file_glyphs.wants(font, ch) {
+                    if !self.file_glyphs.add(font, vectnor_text::FileGlyph { ch, outline, advance: width })
+                        && let Some(line) = &mut self.text
+                    {
+                        line.file_conflict = true;
+                    }
+                } else if self.file_glyphs.conflicts(font, ch, &outline, width)
+                    && let Some(line) = &mut self.text
+                {
+                    line.file_conflict = true;
+                }
+            } else if let Some(line) = &mut self.text {
+                line.file_conflict = true;
+            }
+        }
         // Its ink: a stroke the file draws as outlines of the glyphs is told by it.
         let mut ink = o.outline();
+        if !upright {
+            self.keep_glyph(o, m, drawn, opacity, scale);
+        }
         if let Some(line) = &mut self.text
             && !ink.elements().is_empty()
         {
@@ -1687,23 +1900,11 @@ impl<'a> Device<'a> for Builder<'_> {
                 if self.type_glyph(o, transform * glyph_transform, scale, paint, stroke.as_ref()) {
                     return;
                 }
-                self.flush_text();
-                let mut bp = o.outline();
-                bp.apply_affine(transform * glyph_transform);
+                self.end_text();
+                let mut path = o.outline();
+                path.apply_affine(transform * glyph_transform);
                 let (paint, opacity) = self.paint(paint, stroke.is_some());
-                let same = self.glyphs.as_ref().is_some_and(|r| {
-                    r.paint == paint
-                        && r.opacity == opacity
-                        && r.stroke.as_ref().map(|s| s.line_width) == stroke.as_ref().map(|s| s.line_width)
-                        && (r.scale - scale).abs() < 1e-9
-                });
-                if !same {
-                    self.flush_glyphs();
-                    self.glyphs = Some(GlyphRun { path: BezPath::new(), paint, opacity, stroke, scale });
-                }
-                if let Some(r) = &mut self.glyphs {
-                    r.path.extend(bp.iter());
-                }
+                self.join_glyph(GlyphRun { path, paint, opacity, stroke, scale });
                 self.warn("text was converted to outlines");
             }
             Glyph::Type3(t3) => {

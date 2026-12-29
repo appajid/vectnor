@@ -65,7 +65,9 @@ fn resolution(v: &Value) -> Result<f64> {
             "screen" => 72.0,
             "medium" => 150.0,
             "high" => 300.0,
-            other => other.trim_end_matches("ppi").trim().parse::<f64>().map_err(|_| bad(C, format!("unknown resolution `{v}`")))?,
+            other => vectnor_doc::digits::ascii_digits_one_number(other)
+                .and_then(|s| s.trim_end_matches("ppi").trim().parse::<f64>().ok())
+                .ok_or_else(|| bad(C, format!("unknown resolution `{v}`")))?,
         },
         v => v.as_f64().ok_or_else(|| bad(C, "resolution must be a number or screen|medium|high"))?,
     };
@@ -532,6 +534,21 @@ mod tests {
     use vectnor_doc::NodeKind;
 
     use crate::Session;
+
+    #[test]
+    fn raster_resolution_accepts_indic_decimal_digits() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({})).unwrap();
+        for (text, ppi) in [("౩౦౦ppi", 300.0), ("१e२", 100.0), ("১৫০", 150.0)] {
+            let r = s.execute("document.rasterEffectsSettings", &json!({"resolution": text})).unwrap();
+            assert_eq!(r["resolution"], json!(ppi), "{r}");
+        }
+        let before = s.doc().unwrap().doc.clone();
+        for text in ["१2ppi", "१e2", "१.2", "०", "NaN", "inf", "२४०१ppi"] {
+            assert!(s.execute("document.rasterEffectsSettings", &json!({"resolution": text})).is_err(), "{text}");
+            assert_eq!(s.doc().unwrap().doc, before, "failed input must not change the document");
+        }
+    }
 
     #[test]
     fn settings_and_pdf_flattening() {

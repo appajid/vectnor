@@ -51,6 +51,12 @@ pub fn style_at(runs: &[TextRun], byte: usize) -> CharStyle {
 /// Style for text typed over `start..end` (Illustrator: the first replaced character's style, or
 /// the character before the caret).
 pub fn insertion_style(runs: &[TextRun], start: usize, end: usize) -> CharStyle {
+    let mut style = insertion_style_with_choice(runs, start, end);
+    style.glyph_alternate = None;
+    style
+}
+
+fn insertion_style_with_choice(runs: &[TextRun], start: usize, end: usize) -> CharStyle {
     if end > start {
         // The character at `start` (not the one before it).
         let mut off = 0;
@@ -78,7 +84,9 @@ pub fn normalize(runs: &mut Vec<TextRun>) {
             r.inline = None;
         }
         match out.last_mut() {
-            Some(l) if l.style == r.style && l.inline.is_none() && r.inline.is_none() => l.text.push_str(&r.text),
+            Some(l) if l.style.glyph_alternate.is_none() && l.style == r.style && l.inline.is_none() && r.inline.is_none() => {
+                l.text.push_str(&r.text)
+            }
             _ => out.push(r),
         }
     }
@@ -100,7 +108,10 @@ fn split_at(runs: &mut Vec<TextRun>, byte: usize) -> usize {
         if byte < off + len {
             let at = floor_char(&runs[i].text, byte - off);
             let tail = runs[i].text.split_off(at);
-            let style = runs[i].style.clone();
+            let mut style = runs[i].style.clone();
+            if at > 0 {
+                style.glyph_alternate = None;
+            }
             // An inline graphic is one character: a split lands before it (`at` == 0), the empty
             // head is dropped by `normalize` and the tail keeps the graphic.
             let inline = runs[i].inline.clone();
@@ -116,7 +127,8 @@ fn split_at(runs: &mut Vec<TextRun>, byte: usize) -> usize {
 /// [`insertion_style`]). Offsets are clamped to char boundaries. Returns the caret after the
 /// insertion.
 pub fn replace_range(runs: &mut Vec<TextRun>, start: usize, end: usize, insert: &str) -> usize {
-    let style = insertion_style(runs, start, end);
+    let mut style = insertion_style(runs, start, end);
+    style.glyph_alternate = None;
     replace_range_styled(runs, start, end, &[TextRun { text: insert.to_string(), style, inline: None }])
 }
 

@@ -366,7 +366,7 @@ pub(super) fn components(pd: &PathData) -> Vec<PathData> {
 }
 
 /// The pieces of `sp` where `remove(point)` is false. `None` when nothing is removed.
-fn cut_subpath(sp: &SubPath, remove: &dyn Fn(Point) -> bool) -> Option<Vec<SubPath>> {
+fn cut_subpath(sp: &SubPath, step: f64, remove: &dyn Fn(Point) -> bool) -> Option<Vec<SubPath>> {
     let nseg = sp.segment_count();
     if nseg == 0 {
         return sp.anchors.first().filter(|a| remove(a.p)).map(|_| vec![]);
@@ -377,6 +377,21 @@ fn cut_subpath(sp: &SubPath, remove: &dyn Fn(Point) -> bool) -> Option<Vec<SubPa
     let mut any = false;
     for i in 0..nseg {
         let c = sp.segment(i);
+        // Optional distance sampling for clipped Pathfinder cutters. Legacy eraser calls pass
+        // infinity and retain their original 24 samples. Work remains bounded per segment.
+        let edge = (c.p1 - c.p0).hypot().max((c.p2 - c.p1).hypot()).max((c.p3 - c.p2).hypot());
+        let wanted = (3.0 * edge / step).ceil();
+        let samples = if step.is_finite() && step > 0.0 {
+            if wanted >= 4096.0 {
+                4096
+            } else if wanted.is_finite() && wanted > K as f64 {
+                wanted as usize
+            } else {
+                K
+            }
+        } else {
+            K
+        };
         let mut prev_t = 0.0;
         let mut prev_rm = remove(c.eval(0.0));
         let mut start = if prev_rm { None } else { Some(0.0) };
@@ -386,8 +401,8 @@ fn cut_subpath(sp: &SubPath, remove: &dyn Fn(Point) -> bool) -> Option<Vec<SubPa
                 runs.push(std::mem::take(&mut cur));
             }
         }
-        for k in 1..=K {
-            let t = k as f64 / K as f64;
+        for k in 1..=samples {
+            let t = k as f64 / samples as f64;
             let rm = remove(c.eval(t));
             if rm != prev_rm {
                 let (mut lo, mut hi) = (prev_t, t);
@@ -458,10 +473,16 @@ fn cut_subpath(sp: &SubPath, remove: &dyn Fn(Point) -> bool) -> Option<Vec<SubPa
 /// Erase from an outline path (open or closed) where `remove` holds. Returns the new geometry per
 /// output object (one object per piece when the path had a single subpath), or None if unchanged.
 pub(super) fn erase_outline(pd: &PathData, remove: &dyn Fn(Point) -> bool) -> Option<Vec<PathData>> {
+    erase_outline_with_step(pd, f64::INFINITY, remove)
+}
+
+/// Bounded distance sampling of an outline, used by Pathfinder to retain visible open cutters.
+/// Narrow intervals between samples can still be missed, especially at the 4096-sample cap.
+pub(super) fn erase_outline_with_step(pd: &PathData, step: f64, remove: &dyn Fn(Point) -> bool) -> Option<Vec<PathData>> {
     let mut changed = false;
     let mut subs = vec![];
     for sp in &pd.subpaths {
-        match cut_subpath(sp, remove) {
+        match cut_subpath(sp, step, remove) {
             Some(pieces) => {
                 changed = true;
                 subs.extend(pieces);

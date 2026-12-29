@@ -1,0 +1,477 @@
+{
+  "date": "2026-12-15",
+  "verified_at": "2026-12-15T12:01:20.585532+05:30",
+  "task": "M4.ai-bounding-crop",
+  "baseline": "15f2dd8aeaa25f4e953ffc43c229213635ebb26c",
+  "selected": [
+    {
+      "number": 11533,
+      "title": "AI import: keep editing data with a Bounding Box crop",
+      "url": "https://github.com/storytold/vectorcraft/pull/11533",
+      "head_sha": "80ed599a19edb6deb26db34202de51c26f3797dd",
+      "base_sha": "e20b8d4c684ea838a55abba6f3644254fe4242ee",
+      "merge_commit_sha": "a8973ba23853a8c093c199dd48a06d14933c4024",
+      "merged": true,
+      "head_repo_full_name": "dotCooCoo/vectorcraft"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "path": "crates/engine/src/cmd/fileio/load.rs",
+      "git_blob": "69dfc039b8606a898f85033c3e80165a302e8a17",
+      "sha256": "4aa2ef1507460991b2f2f342686bc01a270409110408b4fc10bcf81fe507bae3",
+      "bytes": 89191
+    },
+    {
+      "path": "crates/engine/src/cmd/fileio/tests_aiimport.rs",
+      "git_blob": "02201b5bb3bac6c1b595cdc50c17663a614d2510",
+      "sha256": "2eb2d1d8c2c39633a14c49f174c4a510360aa2d8f5d7358627c91bbc772d73c5",
+      "bytes": 145798
+    },
+    {
+      "path": "crates/eps/src/import/native/layers.rs",
+      "git_blob": "0cc194fd39a23084f50af2be11c0fca3f92776e2",
+      "sha256": "99b1a28d353f705beef93fe5271ff488cdb23a614512029a319f254ac6180172",
+      "bytes": 47286
+    },
+    {
+      "path": "crates/pdf/src/import/entry.rs",
+      "git_blob": "75627fa3188a7fed20c01690f187675ddf4b5d61",
+      "sha256": "082397708c4d2864acd80511def5a22eb74c68619b7b250e832d728a00cc13ce",
+      "bytes": 35128
+    },
+    {
+      "path": "crates/pdf/src/lib.rs",
+      "git_blob": "869cf28be20024878b96731436299116c03a5fdc",
+      "sha256": "0a8db92a95bf9fb06aa3f3a4859a9d520add8fc88451d237902e58f78ca24b2a",
+      "bytes": 13100
+    }
+  ],
+  "source_licence": {
+    "path": "LICENSE-MIT",
+    "git_blob": "ac0ca44a4bfdf33240b8a5bcc76ae3b8df5ac388",
+    "sha256": "8b6025dc4b707e0fb08b9c2054096f1be3ae61529399aa2c348dec676562dc71",
+    "bytes": 1103,
+    "url": "https://github.com/dotCooCoo/vectorcraft/blob/80ed599a19edb6deb26db34202de51c26f3797dd/LICENSE-MIT",
+    "existing_project_mit_notice_matches_exactly": true
+  },
+  "adaptation": [
+    "Retained the original single-page AI frame in PDF ImportReport before Bounding Box replaces it with artwork bounds. Existing pair-returning engine callers retain their API; the AI recovery route keeps the full report metadata.",
+    "Import-owned AiLayers validates the sole declared artboard and native board dimensions against that original frame, compares against an uncropped page clone and applies the translated requested crop only after successful build. The original cropped PDF is preserved for failure.",
+    "Kept native-first normal AI opening, explicit page/layer/editing-data choices, existing outline policy, cached text ownership/recovery and warning order. No document schema, dependency, font, asset or interface translation added."
+  ],
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5617,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_test_functions": 4,
+      "named_tests": [
+        "ai_bounding_crop_keeps_editable_pasteboard_art",
+        "ai_bounding_crop_translates_into_the_editing_documents_coordinates",
+        "ai_bounding_crop_keeps_explicit_page_options_and_stale_fallback",
+        "bounding_crop_report_keeps_only_the_original_single_ai_page_frame"
+      ],
+      "existing_property_test_extended": "ai_editing_data_never_panics now also exercises Bounding Box load_with with mutated private data."
+    },
+    "baseline": {
+      "failed_regressions": 2,
+      "passed_control": 1,
+      "compile_errors": 0,
+      "detail": "Unchanged production code fails both retained-art/coordinate regressions; explicit page options and stale dimensions control passes. An earlier isolated command lacked existing test-font feature and failed compilation; this is recorded separately and not counted as regression evidence."
+    },
+    "coverage": "AI and AIT retain exact native layer trees including IDs and pasteboard paths; translated source coordinates; explicit editingData/layers/page choices; stale width/height, changed page artwork and corrupt private data; single versus multi-page report metadata and rotation; mutated-data bounds.",
+    "original_runtime_fixtures": {
+      "phase": "after",
+      "cli_sha256": "61438299d6701c07f0525d8b1445a18ad93cb86620dca35bd6d364e5e9c5b8c6",
+      "cases": [
+        {
+          "case": "normal",
+          "layers_exact_including_ids": true,
+          "crop_literal_exact": true,
+          "expected_png_equal": true,
+          "source_unchanged": true,
+          "passed": true
+        },
+        {
+          "case": "shifted",
+          "layers_exact_including_ids": true,
+          "crop_literal_exact": true,
+          "expected_png_equal": true,
+          "source_unchanged": true,
+          "passed": true
+        },
+        {
+          "case": "stale-width",
+          "layers_exact_including_ids": true,
+          "crop_literal_exact": true,
+          "expected_png_equal": true,
+          "source_unchanged": true,
+          "passed": true
+        },
+        {
+          "case": "stale-height",
+          "layers_exact_including_ids": true,
+          "crop_literal_exact": true,
+          "expected_png_equal": true,
+          "source_unchanged": true,
+          "passed": true
+        },
+        {
+          "case": "pdf-only",
+          "layers_exact_including_ids": true,
+          "crop_literal_exact": true,
+          "expected_png_equal": true,
+          "source_unchanged": true,
+          "passed": true
+        },
+        {
+          "case": "no-layers",
+          "layers_exact_including_ids": true,
+          "crop_literal_exact": true,
+          "expected_png_equal": true,
+          "source_unchanged": true,
+          "passed": true
+        },
+        {
+          "case": "page-picked",
+          "layers_exact_including_ids": true,
+          "crop_literal_exact": true,
+          "expected_png_equal": true,
+          "source_unchanged": true,
+          "passed": true
+        }
+      ],
+      "passed": 7,
+      "oracle": "Original generated AI paths; expected retained layer trees from the frozen old CLI native-first import, with the literal crop applied through the existing artboard command. Explicit PDF and stale controls compare exactly with the old import."
+    },
+    "native_driver_correction": {
+      "cause": "Scratch native verification used file.open, whose UI wrapper accepts only a path and uses default import options. The layer tree was correct but the page remained 200x100; comparison expected the explicitly cropped40x32. Corrected only the test driver to call documented document.open with cropTo. No production change; CI source hashes unchanged."
+    },
+    "native": {
+      "status": "passed",
+      "native_binary_sha256": "bc3289335249f95a35807bc08bb76e9c747c5d4c925e3d7ca69feb362d8b9847",
+      "checks": [
+        {
+          "case": "normal",
+          "full_layer_exact_including_ids": true,
+          "literal_crop_exact": true,
+          "expected_png_equal": true,
+          "editable_path_undo_redo_exact": true,
+          "disk_close_reopen_exact": true,
+          "source_unchanged": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-ai-bounding-crop-2026-12-15/native-normal-screen.png"
+          }
+        },
+        {
+          "case": "shifted",
+          "full_layer_exact_including_ids": true,
+          "literal_crop_exact": true,
+          "expected_png_equal": true,
+          "editable_path_undo_redo_exact": true,
+          "disk_close_reopen_exact": true,
+          "source_unchanged": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-ai-bounding-crop-2026-12-15/native-shifted-screen.png"
+          }
+        },
+        {
+          "case": "stale-width",
+          "full_layer_exact_including_ids": true,
+          "literal_crop_exact": true,
+          "expected_png_equal": true,
+          "editable_path_undo_redo_exact": true,
+          "disk_close_reopen_exact": true,
+          "source_unchanged": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-ai-bounding-crop-2026-12-15/native-stale-width-screen.png"
+          }
+        },
+        {
+          "case": "pdf-only",
+          "full_layer_exact_including_ids": true,
+          "literal_crop_exact": true,
+          "expected_png_equal": true,
+          "editable_path_undo_redo_exact": true,
+          "disk_close_reopen_exact": true,
+          "source_unchanged": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-ai-bounding-crop-2026-12-15/native-pdf-only-screen.png"
+          }
+        }
+      ],
+      "preferences_saved": false,
+      "input_qualification": "Explicit commands on original generated files; no OS pointer or keyboard input claim.",
+      "visual_inspection": {
+        "status": "passed",
+        "real_app_screenshots": [
+          "normal",
+          "shifted",
+          "stale-width",
+          "pdf-only"
+        ],
+        "cpu_artwork": [
+          "expected-normal",
+          "native-normal",
+          "after-normal"
+        ],
+        "observed": "The40x32pt black crop fits the native canvas at2246.88%. Retained-art cases select the25pt pasteboard path atX232.5pt; stale/PDF-only controls select the40pt on-page path atX40pt. Properties, branding and canvas remain visible. All final native PNG hashes equal literal expected controls.",
+        "qualification": "Explicit native commands on original generated fixtures; no OS input claim."
+      },
+      "driver_correction": {
+        "cause": "Scratch native verification used file.open, whose UI wrapper accepts only a path and uses default import options. The layer tree was correct but the page remained 200x100; comparison expected the explicitly cropped40x32. Corrected only the test driver to call documented document.open with cropTo. No production change; CI source hashes unchanged."
+      }
+    },
+    "fresh_supplied_ai": {
+      "status": "passed",
+      "comparison": "Exact JSON equality, without canonicalization or ignored fields",
+      "equal_results": {
+        "document.inspect": true,
+        "document.node": true,
+        "text.thread.info": true,
+        "paraStyle.list": true,
+        "document.setup": true
+      },
+      "open_result_and_warnings_unchanged": true,
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "artboards": [
+        {
+          "artboard": 0,
+          "before_sha256": "225ad4915734d2c1133cd8eb11c2f8871497fadddbb818785adbc361d4eefaa3",
+          "after_sha256": "225ad4915734d2c1133cd8eb11c2f8871497fadddbb818785adbc361d4eefaa3"
+        },
+        {
+          "artboard": 1,
+          "before_sha256": "8d2ad1a4c8fde059d8b5550ba7653ae7249eeb20dbe716545333c5aa8445fec0",
+          "after_sha256": "8d2ad1a4c8fde059d8b5550ba7653ae7249eeb20dbe716545333c5aa8445fec0"
+        }
+      ],
+      "source_sha256": "3e01d6b49c2e42291bc979d0e0812534ff6465c839584942745a7791f96b44e4",
+      "source_unchanged": true,
+      "cli_sha256": "61438299d6701c07f0525d8b1445a18ad93cb86620dca35bd6d364e5e9c5b8c6"
+    },
+    "performance": {
+      "before": {
+        "rows": [
+          {
+            "metric": "render: fit page, 2880×1800",
+            "measured_ms": 79.56,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: background refresh after a pan",
+            "measured_ms": 78.53,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: 400% zoom, 2880×1800",
+            "measured_ms": 21.59,
+            "budget_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "hit test (per click)",
+            "measured_ms": 1.08,
+            "budget_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "metric": "save .vcnr",
+            "measured_ms": 109.08,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "open .vcnr",
+            "measured_ms": 305.83,
+            "budget_ms": 300.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "export SVG",
+            "measured_ms": 286.62,
+            "budget_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "metric": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 65.04,
+            "budget_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "metric": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 3.14,
+            "budget_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "metric": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 3.39,
+            "budget_ms": 8.0,
+            "status": "ok"
+          }
+        ],
+        "passed_budgets": 8,
+        "reported_environment": "Vectnor performance budgets — 50000 paths, 12 cores, load average 6.6",
+        "busy_warning": false,
+        "timing_claim": "Own compiler/apps finished before these observations; no speed claim"
+      },
+      "after": {
+        "rows": [
+          {
+            "metric": "render: fit page, 2880×1800",
+            "measured_ms": 79.44,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: background refresh after a pan",
+            "measured_ms": 79.14,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: 400% zoom, 2880×1800",
+            "measured_ms": 21.44,
+            "budget_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "hit test (per click)",
+            "measured_ms": 0.99,
+            "budget_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "metric": "save .vcnr",
+            "measured_ms": 109.24,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "open .vcnr",
+            "measured_ms": 298.15,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "export SVG",
+            "measured_ms": 278.86,
+            "budget_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "metric": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 57.73,
+            "budget_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "metric": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.6,
+            "budget_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "metric": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.26,
+            "budget_ms": 8.0,
+            "status": "ok"
+          }
+        ],
+        "passed_budgets": 9,
+        "reported_environment": "Vectnor performance budgets — 50000 paths, 12 cores, load average 3.6",
+        "busy_warning": false,
+        "timing_claim": "Own compiler/apps finished before these observations; no speed claim"
+      },
+      "claim": "General observations, not an import-speed improvement claim; budget misses remain recorded."
+    },
+    "builds": [
+      {
+        "name": "ci",
+        "exit_code": 0,
+        "elapsed_seconds": 1346.06
+      },
+      {
+        "name": "native-build",
+        "exit_code": 0,
+        "elapsed_seconds": 418.12
+      },
+      {
+        "name": "web-build",
+        "exit_code": 0,
+        "elapsed_seconds": 248.52
+      }
+    ],
+    "local_bundle": [
+      {
+        "name": "Vectnor",
+        "before": "aba677d421044166209f6e5bf71cda89dd7fd54484ce13689d37020fa776a5d0",
+        "after": "bc3289335249f95a35807bc08bb76e9c747c5d4c925e3d7ca69feb362d8b9847"
+      },
+      {
+        "name": "vectnor-cli",
+        "before": "42935458c331fd993df7fd5bfd4013aac107466d5bb8a8171893d97ef770cba3",
+        "after": "61438299d6701c07f0525d8b1445a18ad93cb86620dca35bd6d364e5e9c5b8c6"
+      }
+    ],
+    "rust_source_sha256": {
+      "crates/eps/src/import/native/ai_cache.rs": "26b7136fdf646efc161b407bb2678a7d05378f3c8e250989d9b1187dc6130477",
+      "crates/pdf/src/lib.rs": "92c0a0cecf99f7df43759687472402943fb55042f0480314bcfe64f01b072388",
+      "crates/pdf/src/import.rs": "9c17c668b263624bf8b72b282cc7809eadbcfc30dc27047bc478b052ddabb68d",
+      "crates/engine/src/cmd/fileio/load.rs": "6712c0fb3d9f2ac217f7b7abc8f66db1728b976b12e77c372d777615160ffd18",
+      "crates/engine/src/cmd/fileio/pdfimport.rs": "d3d0d496402b382e9bca47a5aa7c47ab4068ee83f8b175343982d9d56aeca212",
+      "crates/engine/src/cmd/fileio/tests_aiimport.rs": "7758b77b9585d576f300802f490295e05e582de592f3e1519b3dab623fe9b74e",
+      "crates/pdf/src/tests_import_layers.rs": "1eb27929a31375be1fa92f502c4b412724b74a0ff0171ab5e180a23fd93d5972",
+      "crates/engine/tests/import_fuzz.rs": "6d185bdfc926e5075b67546063409ebb619f3e585519a88400ddaf8e271d6b8e"
+    },
+    "environment": {
+      "reusable_rust_cache": "/Volumes/Seagate/Vectnor-Development-Cache/2026-12-14-single-path-unite/target",
+      "ci_temp_apfs_guest": "/private/tmp/vectnor-ci-apfs-2026-12-15",
+      "normal_build_temp": "external HFS",
+      "shared_owned_apfs_image": "Preserved from cleanup task; APFS timestamp uniqueness checked; no physical disk formatted"
+    },
+    "owner_instruction_files": "pre-existing edits preserved and excluded",
+    "existing_actual_web_warning": {
+      "function": "ask_update_changed",
+      "path": "crates/ui-egui/src/dialogs/missing_links.rs:69",
+      "warning": "dead_code",
+      "baseline_log": "same warning confirmed in the preceding type-proportions-safety web build",
+      "production_source_unchanged": true
+    }
+  },
+  "limits": [
+    "The new recovery path applies to one original PDF page and one matching native artboard. It does not implement multi-artboard crop recovery or the separate multi-artboard Windows drag-and-drop report.",
+    "Artwork comparison and original text recovery retain existing tolerances and limits; complex clipping/mask changes and absent AI editing-data export remain separate pending scopes.",
+    "Normal complete native-first AI opening remains independent of the PDF drawing. An explicit Bounding Box is a page crop and uses its source page for validation. Explicit page/layer/editing-data options keep existing behavior.",
+    "Strict supplied-file JSON and pixels equality without ignored fields; its original bytes, decoded dumps and artwork are excluded from repository evidence. Native verification uses explicit commands on original generated fixtures, with no OS input claim.",
+    "Scores and hour estimates remain unchanged; observed performance misses and broader real-file fidelity/determinism gaps remain open."
+  ],
+  "catalog": {
+    "adapted": 32,
+    "pending": 230,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-15-ai-bounding-crop (gitignored)",
+  "upload": "none"
+}

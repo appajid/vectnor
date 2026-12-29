@@ -24,15 +24,16 @@ unicode-bidi = "0.3.18"
 unicode-segmentation = "1.13.3"
 unicode-general-category = "1"
 unicode-script = "0.5"
-# Builds a small variable font for tests (`test_fonts`; no font file is committed). MIT OR
-# Apache-2.0, already in the build through subsetter.
-write-fonts = { version = "0.48", optional = true }
+# Builds document-owned embedded glyph programs and synthetic test fonts; MIT OR
+# Apache-2.0, already locked through subsetter. No font binaries are added.
+write-fonts = "0.48"
 
 [features]
 # `vectnor_text::test_fonts` for other crates' tests (dev-dependencies only).
-test-fonts = ["dep:write-fonts"]
+test-fonts = []
 
 [dev-dependencies]
+serde_json = { workspace = true }
 write-fonts = "0.48"
 
 # Fonts registered with Windows outside its font folders ("install as shortcut", installers);

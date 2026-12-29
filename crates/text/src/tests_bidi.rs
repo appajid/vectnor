@@ -103,6 +103,9 @@ fn lines_of_clusters(lines: &[&[(usize, usize, f64)]], rtl: bool) -> TextLayout 
                 font_id: 0,
                 gid: 0,
                 xf: Affine::IDENTITY,
+                carets: vec![],
+                width: 0.0,
+                width_start: 0.0,
                 rtl,
             });
             x += advance;

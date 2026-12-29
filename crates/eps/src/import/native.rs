@@ -36,7 +36,10 @@ use super::Imported;
 use super::ai::{self, Structure, slot_of};
 use super::ate::{Story, Texts};
 
+mod ai_cache;
 mod text_frames;
+pub use ai_cache::AiLayers;
+use ai_cache::ReadText;
 
 /// The notes that say the import left out something the file has (see [`is_loss`]).
 const TEXT_LEFT_OUT: &str = "text objects on hidden layers or hidden objects couldn't be read, so they are left out";
@@ -430,6 +433,58 @@ fn covered(object: &[Arc<Node>], content: &[Content]) -> bool {
     inside >= 0.5 * r.area().max(1e-9)
 }
 
+/// Check page words against the original text objects, without joining those objects. Later
+/// frames use their complete story's words, since only the first node owns the story string.
+/// A page word can span the last word of one object and the first of the next along its baseline.
+/// This diagnostic is bounded and runs only when every shown slot has editable native text.
+fn check_page_words(stories: &[Option<Arc<Story>>], content: &[Content], shown: &[Vec<Arc<Node>>]) -> Option<usize> {
+    let spelling = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+    let words = |s: &str| s.split_whitespace().map(spelling).filter(|w| !w.is_empty()).collect::<Vec<_>>();
+    let pieces = shown.iter().map(Vec::len).sum::<usize>();
+    let mut budget = MAX_PAIRS.checked_sub(content.len().checked_mul(pieces)?)?;
+    let mut bytes = MAX_TEXT;
+    let mut holders = Vec::new();
+    for (k, c) in content.iter().enumerate() {
+        let Content::Made(node, Some(region), ..) = c else { continue };
+        let NodeKind::Text(t) = &node.kind else { continue };
+        let story = stories.get(k)?.as_ref()?;
+        bytes = bytes.checked_sub(story.text().len())?;
+        let [a, b, ..] = t.xf.as_coeffs();
+        holders.push((*region, (a, b), spelling(story.text()), words(story.text())));
+    }
+    let mut unmatched = 0;
+    for object in shown {
+        let rects: Vec<Rect> = object.iter().filter_map(|n| n.visual_bounds()).collect();
+        let by: Vec<_> = holders.iter().filter(|(r, ..)| rects.iter().any(|p| r.intersect(*p).area() >= 0.5 * p.area().max(1e-9))).collect();
+        let spelling_work = by.iter().try_fold(0usize, |total, h| total.checked_add(h.2.len()))?;
+        let mut left = Vec::new();
+        for n in object {
+            if let NodeKind::Text(t) = &n.kind {
+                let text = t.plain_text();
+                bytes = bytes.checked_sub(text.len())?;
+                let page_words = words(&text);
+                budget = budget.checked_sub(page_words.len().checked_mul(spelling_work)?)?;
+                left.extend(page_words.into_iter().filter(|w| !by.iter().any(|h| h.2.contains(w))));
+            }
+        }
+        budget = budget.checked_sub(left.len().checked_mul(by.len())?.checked_mul(by.len().checked_add(1)?)?)?;
+        left.retain(|word| {
+            !by.iter().any(|(r, (a, b), _, first)| {
+                let Some(head) = first.last().filter(|h| word.len() > h.len() && word.starts_with(h.as_str())) else { return false };
+                let tail = word.get(head.len()..).unwrap_or_default();
+                by.iter().any(|(next, _, _, second)| {
+                    let (at, next) = (r.center(), next.center());
+                    (next.x - at.x) * a + (next.y - at.y) * b > 0.0 && second.first().is_some_and(|w| w == tail)
+                })
+            })
+        });
+        if by.is_empty() || !left.is_empty() {
+            unmatched += 1;
+        }
+    }
+    Some(unmatched)
+}
+
 /// The box round `parts`.
 fn extent(parts: &[Arc<Node>]) -> Option<Rect> {
     parts.iter().filter_map(|n| n.visual_bounds()).reduce(|a, b| a.union(b))
@@ -477,7 +532,7 @@ fn plan(
         for (k, info) in infos.iter().enumerate() {
             let Some(Some(story)) = stories.get(k) else { continue };
             let Some(node) = story.node(NodeId(0), info.frame, t, to_doc) else { continue };
-            let region = story.region(t, to_doc);
+            let region = story.region(info.frame, t, to_doc);
             if let Some(c) = content.get_mut(k) {
                 *c = Content::Made(Box::new(node), region.filter(|_| info.shown), false, vec![]);
             }
@@ -490,6 +545,13 @@ fn plan(
     let trusted = owner.iter().any(Option::is_some) || shown.is_empty() || shown.iter().any(|o| in_region(o));
     if !trusted {
         content.iter_mut().for_each(|c| *c = Content::Empty);
+    }
+    if trusted && !shown.is_empty() && infos.iter().enumerate().all(|(k, i)| !i.shown || matches!(content.get(k), Some(Content::Made(..)))) {
+        match check_page_words(stories, &content, shown) {
+            Some(0) => {}
+            Some(_) => warn.push("some of the page's type has no text object in the layers; the original editable text objects were retained".into()),
+            None => warn.push("the page's type could not be checked against the editable text within the import budget".into()),
+        }
     }
     let mut spare: Vec<Vec<Arc<Node>>> = vec![];
     for (j, object) in shown.iter().enumerate() {
@@ -797,7 +859,7 @@ struct Frame<'a> {
 /// nothing is compared. `outlined`: the page's type was read as outlines, so it has none to put in
 /// the text objects.
 fn build(data: &[u8], visible: Option<&Document>, page: Page, outlined: bool) -> Result<(Document, Vec<String>), String> {
-    build_structure(data, ai::read(data)?, visible, page, outlined)
+    build_structure(data, ai::read(data)?, visible, page, outlined, &mut ReadText::default())
 }
 
 fn build_structure(
@@ -806,6 +868,7 @@ fn build_structure(
     visible: Option<&Document>,
     page: Page,
     outlined: bool,
+    text: &mut ReadText,
 ) -> Result<(Document, Vec<String>), String> {
     let Structure { mut doc, to_doc, bbox, artboard, template, hidden_unread, slot_names, warnings } = structure;
     // Reject an incomplete candidate before comparing its missing image with the visible page.
@@ -856,14 +919,14 @@ fn build_structure(
     if infos.len() > MAX_SLOTS || infos.len().saturating_mul(shown.len()) > MAX_PAIRS {
         return Err("it has too many text objects".into());
     }
-    let texts = Texts::read(data);
+    let texts = text.texts(data);
     // Each story is read once, however many text objects name it.
     let mut read: std::collections::BTreeMap<u32, Option<Arc<Story>>> = Default::default();
     let stories: Vec<Option<Arc<Story>>> = infos
         .iter()
         .map(|i| {
             let n = i.story?;
-            read.entry(n).or_insert_with(|| texts.as_ref().and_then(|t| t.story(n as usize)).map(Arc::new)).clone()
+            read.entry(n).or_insert_with(|| texts.and_then(|t| t.story(n as usize)).map(Arc::new)).clone()
         })
         .collect();
     if stories.iter().flatten().map(|s| s.len()).sum::<usize>() > MAX_TEXT {
@@ -874,6 +937,9 @@ fn build_structure(
     let content = plan(&infos, &stories, template, to_doc, [&shown, &hidden], &mut notes);
     if stories.iter().flatten().any(|s| s.tabs_left_out()) {
         notes.push(super::ate::TABS_LEFT_OUT.into());
+    }
+    if stories.iter().flatten().any(|s| s.names_left_out()) {
+        notes.push("paragraph style names exceed the import storage budget; paragraph formatting was retained locally".into());
     }
     let mut empty = 0;
     let mut layers = std::mem::take(&mut doc.layers);
@@ -903,6 +969,36 @@ fn build_structure(
             notes.extend(compare(&frame, &mut view, &doc)?);
         }
         None => unmark(&mut doc.layers, true, &mut vec![]),
+    }
+    if let Some(texts) = &texts {
+        // Count only native text nodes still kept after page comparison/pruning.
+        let kept = made.iter().filter_map(|(story, frame, id)| {
+            let NodeKind::Text(t) = &doc.node(*id)?.kind else { return None };
+            Some((read.get(story)?.as_ref()?.own_scale(*frame)?, &**t))
+        });
+        let scales = super::ate::linked_own_scales(kept);
+        let scales = match scales {
+            Some(scales) => scales,
+            None => {
+                fn unbind(nodes: &mut [Arc<Node>]) {
+                    for node in nodes {
+                        let node = Arc::make_mut(node);
+                        if let NodeKind::Text(text) = &mut node.kind {
+                            for para in text.para_styles_mut() {
+                                para.style_name = None;
+                            }
+                        }
+                        if let Some(children) = node.children_mut() {
+                            unbind(children);
+                        }
+                    }
+                }
+                unbind(&mut doc.layers);
+                notes.push("named paragraph style scale links exceed the import budget; paragraph formatting was retained locally".into());
+                Default::default()
+            }
+        };
+        doc.para_styles = texts.paragraph_style_defs(super::ate::art_scale(to_doc), &scales);
     }
     Ok((doc, notes))
 }
@@ -1049,36 +1145,13 @@ pub(super) fn layered(ps: &[u8], visible: Imported) -> Imported {
 /// `outlined`: the PDF part's type was read as outlines (a file whose type shows then comes in as
 /// its PDF part).
 pub fn layered_ai(private: &[u8], visible: Document, warnings: Vec<String>, outlined: bool) -> (Document, Vec<String>) {
-    let Ok(data) = ai::decode_private(private) else { return (visible, warnings) };
-    if !has_layers(&data) {
-        return (visible, warnings);
-    }
-    match build(&data, Some(&visible), Page::Artboard, outlined) {
-        Ok((done, notes)) => {
-            let mut all = warnings;
-            all.extend(notes.into_iter().filter(|n| !all.contains(n)).collect::<Vec<_>>());
-            (done, all)
-        }
-        Err(why) => {
-            let mut all = warnings;
-            let mut visible = visible;
-            if !outlined {
-                let restored = text_frames::recover(&data, &mut visible);
-                if restored > 0 {
-                    all.push(format!("{restored} original text frames restored from AI editing data; other artwork uses the PDF part"));
-                }
-            }
-            all.push(format!("{LAYERS_UNREAD} from its editing data ({why}): they come from its PDF part"));
-            (visible, all)
-        }
-    }
+    AiLayers::new(private).layered(visible, warnings, outlined)
 }
 
 /// A `.ai` saved without its PDF part (its pages show only a placeholder) from its editing copy
 /// alone (`private`, the joined `AIPrivateData` streams) → the document and the import's notes.
 pub fn ai_alone(private: &[u8]) -> Result<(Document, Vec<String>), String> {
-    let data = ai::decode_private(private)?;
-    build(&data, None, Page::Artboard, false)
+    AiLayers::new(private).alone()
 }
 
 /// Does the editing data (or a program in the legacy format) have layers?

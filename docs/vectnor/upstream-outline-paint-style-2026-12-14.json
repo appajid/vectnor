@@ -1,0 +1,351 @@
+{
+  "date": "2026-12-14",
+  "verified_at": "2026-12-14T07:28:03.438739+05:30",
+  "task": "M9.outline-paint-style",
+  "baseline": "230af7dfd3d736b30dd557e583436306380f71ae",
+  "selected": [
+    {
+      "number": 7956,
+      "title": "Pathfinder: Outline edges keep their fill's opacity and blend mode",
+      "url": "https://github.com/storytold/vectorcraft/pull/7956",
+      "head_sha": "22fbf01ea56c15c8bb32a6bf1097650fcaafce09",
+      "base_sha": "bb218101c93081d6e6153454372cd9b1efda6602",
+      "merge_commit_sha": "9bc50f911d1d84b004418ec83d0b057ddacd6df5",
+      "merged": true,
+      "head_repo_full_name": "dotCooCoo/vectorcraft"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "url": "https://github.com/storytold/vectorcraft/blob/22fbf01ea56c15c8bb32a6bf1097650fcaafce09/crates/effects/src/group.rs",
+      "blob_sha1": "63215d897dd387380070560dce398457c5ba6b5a",
+      "sha256": "db818139d5cf0f579dcfa3ff836b8e246619a89d48dcdeec8d55afaf20fbfbed"
+    },
+    {
+      "url": "https://github.com/storytold/vectorcraft/blob/22fbf01ea56c15c8bb32a6bf1097650fcaafce09/crates/effects/src/group/tests.rs",
+      "blob_sha1": "3b8addadea1ae7ecbc217b81f68d434708e1531a",
+      "sha256": "a8a4d8943921d3503982ceab2360a750313d07ba580a46aee51a1ab77eee0b27"
+    }
+  ],
+  "adaptation": [
+    "A shared effects helper constructs the 1 pt Outline stroke from the top visible non-None fill, otherwise the top visible painted stroke of positive width.",
+    "Per-layer paint/opacity/blend/overprint retained independently of object opacity/blend; a zero-opacity layer stays transparent. No appearance effects or original stroke geometry are copied to the new edge.",
+    "Both current live Pathfinder and destructive panel command use this one rule; source appearance proxies and all other operations retain their semantics.",
+    "Newer upstream Mix/Trap systems are absent locally; their helper call-site changes are not claimed and remain prerequisite work. No document field, dependency, font, asset or UI translation added."
+  ],
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5576,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_tests": 2
+    },
+    "baseline": "Both new regressions fail before the fix. Eight original runtime comparisons against independent literal paint oracles also fail before, and pass after.",
+    "tests": "Fill metadata, hidden/None fills, stroke fallback, hidden/zero-width strokes, no paint, zero opacity, node transparency kept separately, open edge geometry, live source nonmutation, command/live agreement, exact Undo/Redo.",
+    "original_runtime_oracles": {
+      "phase": "after",
+      "cli_sha256": "6d660cdee1f2b340aef3c9b08eb856433eb28cade908aa73d80e7f401750f5ec",
+      "cases": [
+        {
+          "case": "fill",
+          "mode": "command",
+          "expected_png_sha256": "a66c0d84147927512a799df40271fe9a511185d25bd9f4280a63005313879fc2",
+          "actual_png_sha256": "a66c0d84147927512a799df40271fe9a511185d25bd9f4280a63005313879fc2",
+          "matches": true
+        },
+        {
+          "case": "fill",
+          "mode": "live",
+          "expected_png_sha256": "a66c0d84147927512a799df40271fe9a511185d25bd9f4280a63005313879fc2",
+          "actual_png_sha256": "a66c0d84147927512a799df40271fe9a511185d25bd9f4280a63005313879fc2",
+          "matches": true
+        },
+        {
+          "case": "stroke",
+          "mode": "command",
+          "expected_png_sha256": "01862d8d4070acfa97958747d7362d78977f7e75d70b43518933f72a9bc288f4",
+          "actual_png_sha256": "01862d8d4070acfa97958747d7362d78977f7e75d70b43518933f72a9bc288f4",
+          "matches": true
+        },
+        {
+          "case": "stroke",
+          "mode": "live",
+          "expected_png_sha256": "01862d8d4070acfa97958747d7362d78977f7e75d70b43518933f72a9bc288f4",
+          "actual_png_sha256": "01862d8d4070acfa97958747d7362d78977f7e75d70b43518933f72a9bc288f4",
+          "matches": true
+        },
+        {
+          "case": "zero",
+          "mode": "command",
+          "expected_png_sha256": "63dbb989aaddb7f91f887ea0efde54c110267580fa6e672d329139d576d8e56f",
+          "actual_png_sha256": "63dbb989aaddb7f91f887ea0efde54c110267580fa6e672d329139d576d8e56f",
+          "matches": true
+        },
+        {
+          "case": "zero",
+          "mode": "live",
+          "expected_png_sha256": "63dbb989aaddb7f91f887ea0efde54c110267580fa6e672d329139d576d8e56f",
+          "actual_png_sha256": "63dbb989aaddb7f91f887ea0efde54c110267580fa6e672d329139d576d8e56f",
+          "matches": true
+        },
+        {
+          "case": "empty",
+          "mode": "command",
+          "expected_png_sha256": "63dbb989aaddb7f91f887ea0efde54c110267580fa6e672d329139d576d8e56f",
+          "actual_png_sha256": "63dbb989aaddb7f91f887ea0efde54c110267580fa6e672d329139d576d8e56f",
+          "matches": true
+        },
+        {
+          "case": "empty",
+          "mode": "live",
+          "expected_png_sha256": "63dbb989aaddb7f91f887ea0efde54c110267580fa6e672d329139d576d8e56f",
+          "actual_png_sha256": "63dbb989aaddb7f91f887ea0efde54c110267580fa6e672d329139d576d8e56f",
+          "matches": true
+        }
+      ],
+      "live_expand_pixel_identity": true
+    },
+    "native": {
+      "status": "passed",
+      "native_binary_sha256": "bca48cb079a03efe0f8cf7583ff4fc053cf824fca8aa73bb9efca9bdb0d958b1",
+      "checks": [
+        {
+          "mode": "command",
+          "literal_expected_png": true,
+          "source_after_undo_exact": true,
+          "redo_layer_exact": true,
+          "closed_and_reopened_from_disk_exact": true,
+          "live_expand_pixel_identity": false,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-outline-paint-style-2026-12-14/native-command-screen.png"
+          }
+        },
+        {
+          "mode": "live",
+          "literal_expected_png": true,
+          "source_after_undo_exact": true,
+          "redo_layer_exact": true,
+          "closed_and_reopened_from_disk_exact": true,
+          "live_expand_pixel_identity": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-outline-paint-style-2026-12-14/native-live-screen.png"
+          }
+        }
+      ],
+      "preferences_saved": false,
+      "input_qualification": "Explicit native commands only; no pointer or keyboard interaction claimed. All documents are original generated fixtures.",
+      "visual_inspection": {
+        "native_screens": [
+          "native-command-screen.png",
+          "native-live-screen.png"
+        ],
+        "cpu_art": [
+          "art/after-fill-live.png",
+          "art/after-stroke-command.png"
+        ],
+        "status": "inspected: expected faded edge and stroke fallback; native controls/art shown in Vectnor"
+      }
+    },
+    "fresh_supplied_ai": {
+      "equal_results": {
+        "document.inspect": true,
+        "document.node": true,
+        "text.thread.info": true,
+        "paraStyle.list": true
+      },
+      "comparison": "Exact JSON equality, without canonicalization or ignored fields",
+      "open_warnings_unchanged": true,
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "artboard_pngs_byte_identical": true,
+      "source_unchanged": true,
+      "before_cli_sha256": "bd39636064de0b60a491d0ad01dabe7aee787f392d01e978c72ea63eda375cf8",
+      "after_cli_sha256": "6d660cdee1f2b340aef3c9b08eb856433eb28cade908aa73d80e7f401750f5ec",
+      "no_supplied_bytes_dumps_or_artwork_in_repository": true
+    },
+    "performance": {
+      "before": {
+        "rows": [
+          {
+            "metric": "render: fit page, 2880×1800",
+            "measured_ms": 78.75,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: background refresh after a pan",
+            "measured_ms": 76.59,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: 400% zoom, 2880×1800",
+            "measured_ms": 20.98,
+            "budget_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "hit test (per click)",
+            "measured_ms": 1.02,
+            "budget_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "metric": "save .vcnr",
+            "measured_ms": 105.14,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "open .vcnr",
+            "measured_ms": 292.76,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "export SVG",
+            "measured_ms": 276.59,
+            "budget_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "metric": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 55.99,
+            "budget_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "metric": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.65,
+            "budget_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "metric": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.51,
+            "budget_ms": 8.0,
+            "status": "ok"
+          }
+        ],
+        "passed_budgets": 9,
+        "load_qualification": "Unknown load average; timings are observations, not a speed claim."
+      },
+      "after": {
+        "rows": [
+          {
+            "metric": "render: fit page, 2880×1800",
+            "measured_ms": 76.95,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: background refresh after a pan",
+            "measured_ms": 77.1,
+            "budget_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "metric": "render: 400% zoom, 2880×1800",
+            "measured_ms": 21.44,
+            "budget_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "hit test (per click)",
+            "measured_ms": 1.08,
+            "budget_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "metric": "save .vcnr",
+            "measured_ms": 108.38,
+            "budget_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "metric": "open .vcnr",
+            "measured_ms": 303.35,
+            "budget_ms": 300.0,
+            "status": "OVER"
+          },
+          {
+            "metric": "export SVG",
+            "measured_ms": 278.2,
+            "budget_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "metric": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 56.28,
+            "budget_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "metric": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.52,
+            "budget_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "metric": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.29,
+            "budget_ms": 8.0,
+            "status": "ok"
+          }
+        ],
+        "passed_budgets": 8,
+        "load_qualification": "Unknown load average; timings are observations, not a speed claim."
+      },
+      "claim": "No speed improvement claimed; pre-existing budget misses remain tracked."
+    },
+    "builds": {
+      "native_app_cli": "passed",
+      "actual_web_wasm": "passed",
+      "local_bundle": [
+        {
+          "name": "Vectnor",
+          "before": "ae734a7ce1ea56b3f0093b324ad6b5faba6b2899454627735a1f1fe46487d4dc",
+          "after": "bca48cb079a03efe0f8cf7583ff4fc053cf824fca8aa73bb9efca9bdb0d958b1"
+        },
+        {
+          "name": "vectnor-cli",
+          "before": "bd39636064de0b60a491d0ad01dabe7aee787f392d01e978c72ea63eda375cf8",
+          "after": "6d660cdee1f2b340aef3c9b08eb856433eb28cade908aa73d80e7f401750f5ec"
+        }
+      ]
+    },
+    "rust_source_sha256": {
+      "crates/effects/src/group.rs": "b47687edc871af46e5ccf3ac704f4449bb4f000a01ba52efbdedfc5f3169e279",
+      "crates/effects/src/lib.rs": "7d238d89cac13ac2409a1c0b1590e73ec19244ec564eb306e4c4d9c197f21588",
+      "crates/engine/src/cmd/pathops.rs": "9e6efedb8aa1939aed44f181972f8d36c8868e5a7fb855ae0436503c2c387574",
+      "crates/engine/src/tests_pathops.rs": "e11aa4e0ca975182463279902b5ca31fb5a69118a477995609d6613df0e8c2f0"
+    },
+    "owner_instruction_files": "pre-existing edits preserved and excluded",
+    "environment": "Reusable external HFS cache; CI fixtures use real local APFS temp directory. Existing HFS same-second link-watch limit remains open."
+  },
+  "limits": [
+    "Outline’s choice to stroke an edge in its former fill is Vectnor’s existing rule; no new reference-app parity score or hours claim.",
+    "Hard Mix, Soft Mix and Trap are not implemented by this adaptation.",
+    "Native verification uses explicit app commands and generated fixtures, not OS pointer/keyboard claims. CPU artwork inspected when screen capture is unavailable."
+  ],
+  "catalog": {
+    "adapted": 27,
+    "pending": 235,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-14-outline-paint-style (gitignored)",
+  "upload": "none"
+}

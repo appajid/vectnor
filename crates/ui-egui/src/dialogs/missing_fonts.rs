@@ -53,7 +53,7 @@ fn after_open_for(app: &mut VectnorApp, r: &Value, web: bool) {
     if web {
         let n = vectnor_engine::cmd::fontfiles::missing_fonts(&st.doc).len();
         if n > 0 && r["warnings"].as_array().is_none_or(Vec::is_empty) {
-            app.status(format!("{n} font(s) aren't available here: their text shows in another font"));
+            app.status(format!("{n} font(s) aren't installed here; use Find Font to review their text"));
         }
         return;
     }
@@ -234,9 +234,17 @@ fn body(app: &mut VectnorApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     }
     let state = d.str("state");
     let searching = state == "searching";
-    widgets::dim_label(ui, tl!("These fonts aren't available. Their text shows in another font."));
-    ui.add_space(8.0);
     let fonts = d.fields.get("fonts").and_then(Value::as_array).cloned().unwrap_or_default();
+    let carried = fonts.iter().any(|f| f["carriedRuns"].as_u64().unwrap_or(0) > 0);
+    widgets::dim_label(
+        ui,
+        if carried {
+            "Embedded fonts preserve unchanged text. Editing text whose font is unavailable uses a substitute."
+        } else {
+            tl!("These fonts aren't available. Their text shows in another font.")
+        },
+    );
+    ui.add_space(8.0);
     let found = d.fields.get("found").and_then(Value::as_array).cloned().unwrap_or_default();
     let mut chosen = d.fields.get("chosen").and_then(Value::as_array).cloned().unwrap_or_default();
     widgets::list_box(ui, |ui| {
@@ -247,7 +255,7 @@ fn body(app: &mut VectnorApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
                     ui.add_space(6.0);
                     ui.vertical(|ui| {
                         ui.add_space(3.0);
-                        let (note, color) = crate::find_font::font_note(f);
+                        let (note, color) = crate::find_font::font_note(f, &t);
                         let name = format!("{} {}{note}", f["family"].as_str().unwrap_or_default(), f["style"].as_str().unwrap_or_default());
                         ui.label(egui::RichText::new(name).font(theme::semibold(12.0)).color(color.unwrap_or(t.text_strong)));
                         let files = files_for(&found, f);
@@ -731,7 +739,7 @@ mod tests {
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         app.run("text.create", json!({"x": 10, "y": 40, "text": "Gone", "font": "No Such Font Family"})).unwrap();
         after_open_for(&mut app, &json!({}), true);
-        assert_eq!(app.ui.status, "1 font(s) aren't available here: their text shows in another font");
+        assert_eq!(app.ui.status, "1 font(s) aren't installed here; use Find Font to review their text");
         assert!(app.ui.pending_fonts.is_empty());
         // The open's notes stay on show.
         app.ui.status = "Opened with 1 note(s): fonts".into();

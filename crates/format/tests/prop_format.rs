@@ -23,6 +23,41 @@ fn native_extension_is_independent_of_the_format_header() {
     assert_eq!(load(&bytes).unwrap().artboards.len(), 1);
 }
 
+/// A path in `groups` nested groups, an image beside it, in a document with a layer.
+fn nested_doc(groups: u64) -> Document {
+    let mut d = rich_doc();
+    let mut art = Node::group(NodeId(900_000), vec![]);
+    for i in 1..groups {
+        art = Node::group(NodeId(900_000 + i), vec![std::sync::Arc::new(art)]);
+    }
+    let layer = d.layers[0].id;
+    d.insert(Some(layer), 0, art).unwrap();
+    d
+}
+
+/// Deep groups open again as they were saved, compressed or not; ones past the limit (files saved
+/// before there was one) open merged, with a note; endless nesting is an error, not a crash.
+#[test]
+fn nested_groups_open_again() {
+    let top = vectnor_doc::depth::MAX_DEPTH as u64 - 1;
+    for groups in [30, 38, top] {
+        for compress in [false, true] {
+            let d = nested_doc(groups);
+            let f = load_file(&save_with(&d, &SaveOptions { compress, ..SaveOptions::for_doc(&d) }).unwrap()).unwrap();
+            assert!(json_approx_eq(&doc_json(&f.doc)["layers"], &doc_json(&d)["layers"], 1e-6), "{groups} groups");
+            assert!(f.notes.is_empty());
+        }
+    }
+    let f = load_file(&save(&nested_doc(400), false)).unwrap();
+    assert!(!f.doc.nests_too_deep(None) && f.notes.len() == 1, "{:?}", f.notes);
+    // Damaged and hostile files.
+    let endless = format!(r#"{{"format": "vectnor", "version": 4, "document": {}"#, "[".repeat(1 << 20));
+    assert!(load(endless.as_bytes()).is_err());
+    let head = r#"{"format": "vectnor", "version": 4, "document": "#;
+    let closed = format!("{head}{}{}}}", "[".repeat(100_000), "]".repeat(100_000));
+    assert!(matches!(load(closed.as_bytes()), Err(vectnor_format::FormatError::TooDeep)));
+}
+
 fn rich_doc() -> Document {
     (*fixtures::rich_session().doc().unwrap().doc).clone()
 }

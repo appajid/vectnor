@@ -22,6 +22,20 @@ fn commands_prints_catalogue() {
     assert!(ids.contains(&"shape.rectangle") && ids.contains(&"object.group") && ids.contains(&"file.export"));
 }
 
+/// File names on Linux can be any bytes: one that isn't Unicode is an error, not a crash.
+#[cfg(unix)]
+#[test]
+fn a_file_name_that_is_not_unicode_is_an_error() {
+    use std::os::unix::ffi::OsStrExt;
+    let name = std::ffi::OsStr::from_bytes(b"caf\xe9.svg");
+    for args in [vec![std::ffi::OsStr::new("info"), name], vec![name], vec![std::ffi::OsStr::new("run"), std::ffi::OsStr::new("--in"), name]] {
+        let out = Command::new(BIN).args(args).output().unwrap();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "{err}");
+        assert!(err.contains("isn't a Unicode name") && !err.contains("panicked"), "{err}");
+    }
+}
+
 #[test]
 fn run_batch_exports() {
     let svg = tmp("batch.svg");

@@ -202,5 +202,17 @@ fn export_writes_into_the_picked_folder() {
     let texts = frame(&ctx, &mut app, vec![], false);
     frame(&ctx, &mut app, click(at(&texts, "Export")), false);
     assert!(dir.join("Badge.png").is_file(), "{:?}", std::fs::read_dir(&dir).map(|d| d.count()));
+    // Again: it asks before replacing the file, and OK exports the assets (not the artboards),
+    // leaving the settings the document remembers as they are.
+    std::fs::write(dir.join("Badge.png"), "mine").unwrap();
+    let texts = frame(&ctx, &mut app, vec![], false);
+    frame(&ctx, &mut app, click(at(&texts, "Export")), false);
+    assert_eq!(app.ui.dialog.as_ref().map(|d| d.kind.as_str()), Some(crate::dialogs::confirm::KIND));
+    assert_eq!(std::fs::read(dir.join("Badge.png")).unwrap(), b"mine");
+    let settings = app.session.active().unwrap().doc.export_settings.clone();
+    crate::dialogs::confirm(&mut app).unwrap();
+    assert_ne!(std::fs::read(dir.join("Badge.png")).unwrap(), b"mine");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+    assert_eq!(app.session.active().unwrap().doc.export_settings, settings);
     let _ = std::fs::remove_dir_all(&dir);
 }

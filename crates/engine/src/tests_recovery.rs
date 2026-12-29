@@ -335,15 +335,66 @@ fn folder_areas_are_locked_by_running_apps() {
     let mine = b.recovery.own_area().unwrap().to_string();
     assert!(dir.join(&mine).join("Untitled-1-1.vcnr").is_file());
     // An empty folder a crash left (no copies) is tidied by the next list.
-    std::fs::create_dir_all(dir.join("123-1")).unwrap();
-    std::fs::write(dir.join("123-1").join(".lock"), b"").unwrap();
+    std::fs::create_dir_all(dir.join("1700000000-1")).unwrap();
+    std::fs::write(dir.join("1700000000-1").join(".lock"), b"").unwrap();
     b.execute("file.recovery.list", &json!({})).unwrap();
-    assert!(!dir.join("123-1").exists());
+    assert!(!dir.join("1700000000-1").exists());
     // B quits with nothing unsaved: its folder goes too.
     b.execute("file.close", &json!({})).unwrap();
     b.execute("file.close", &json!({})).unwrap();
     cmd::recovery::forget_all(&mut b);
     assert!(!dir.join(&mine).exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The recovery folder can be one the user picked, with folders of their own in it: nothing in them
+/// is offered, locked or removed, and a file put into an area stays when the area is tidied.
+#[test]
+fn folders_and_files_that_are_not_recovery_data_are_left_alone() {
+    let dir = std::env::temp_dir().join(format!("vc-recovery-foreign-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let put = |path: &str, bytes: &[u8]| {
+        let f = dir.join(path);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, bytes).unwrap();
+    };
+    // Folders with no drawing in them, a drawing, a date like an area's name, and even one named
+    // just like an area but without its lock file.
+    let foreign = ["Photos/beach.jpg", "Photos/notes.json", "Work/logo.vcnr", "2026-12/plan.txt", "1700000000-1/budget.xlsx"];
+    for f in foreign {
+        put(f, b"mine");
+    }
+    std::fs::create_dir_all(dir.join("Empty")).unwrap();
+    // An area a crash left, its document gone, with somebody's files beside the details entry.
+    put("1700000000-2/.lock", b"");
+    put("1700000000-2/Art-1.json", br#"{"title": "Art", "path": null, "format": "vectnor", "saved": 1}"#);
+    put("1700000000-2/settings.json", br#"{"theme": "dark"}"#);
+    put("1700000000-2/letter.txt", b"mine");
+
+    let mut s = Session::new();
+    s.prefs.recovery_folder = dir.to_string_lossy().to_string();
+    assert!(offered(&mut s).is_empty(), "a drawing in the user's own folder is no recovery copy");
+    s.execute("file.new", &json!({"width": 50, "height": 50})).unwrap();
+    s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 5, "height": 5})).unwrap();
+    s.execute("file.recovery.save", &json!({})).unwrap();
+    let area = s.recovery.own_area().unwrap().to_string();
+    put(&format!("{area}/photo.jpg"), b"mine");
+    s.execute("file.recovery.discard", &json!({})).unwrap();
+    s.execute("file.recovery.restore", &json!({})).unwrap();
+    cmd::recovery::forget_all(&mut s);
+
+    let photo = format!("{area}/photo.jpg");
+    for f in foreign.into_iter().chain(["1700000000-2/letter.txt", photo.as_str()]) {
+        assert_eq!(std::fs::read(dir.join(f)).unwrap(), b"mine", "{f}");
+    }
+    assert!(dir.join("Empty").is_dir() && dir.join("1700000000-2/settings.json").is_file());
+    assert!(!dir.join("1700000000-2/Art-1.json").exists(), "the app's own leftovers go");
+    assert!(!dir.join(&area).join("Untitled-1-1.vcnr").exists());
+    for f in ["Photos", "Work", "2026-12", "1700000000-1", "Empty"] {
+        assert!(!dir.join(f).join(".lock").exists(), "no lock file is put into {f}");
+    }
+    // A folder that isn't an area is never taken for one.
+    assert!(matches!(FolderStore::new(&dir).lock("1700000000-1"), Ok(cmd::recovery::Lock::Busy)));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -484,4 +535,20 @@ fn without_a_store_the_commands_say_where_to_set_one() {
     s.execute("file.close", &json!({})).unwrap();
     assert!(!area.join("Untitled-1-1.vcnr").exists());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// General source-location tracking survives recovery even when opening lost no content.
+#[test]
+fn source_font_folder_origin_survives_recovery_without_import_losses() {
+    let (mut s, store) = session();
+    s.doc_mut().unwrap().path = None;
+    s.doc_mut().unwrap().imported_from = Some("/art/template.svg".into());
+    s.doc_mut().unwrap().import_losses.clear();
+    s.execute("file.recovery.save", &json!({})).unwrap();
+    drop(s);
+    let mut s = relaunch(&store);
+    s.execute("file.recovery.restore", &json!({})).unwrap();
+    let st = s.doc().unwrap();
+    assert!(st.path.is_none() && st.import_losses.is_empty());
+    assert_eq!(st.imported_from.as_deref(), Some("/art/template.svg"));
 }

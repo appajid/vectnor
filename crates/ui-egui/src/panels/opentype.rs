@@ -60,7 +60,28 @@ pub fn show(app: &mut VectnorApp, ui: &mut Ui) {
     for (label, field) in rows {
         let on = *field(&mut next.clone());
         if widgets::check(ui, label, on, true) {
+            if label == tl!("Swash") {
+                next.swash_value = 0;
+            }
             *field(&mut next) = !on;
+        }
+    }
+    ui.horizontal(|ui| {
+        let on = next.feature_value("salt").is_some();
+        if widgets::check(ui, "Stylistic Alternates", on, true) {
+            next.set_extra(1 << 20, !on);
+        }
+        if next.feature_value("salt").is_some() {
+            let mut value = next.feature_value("salt").unwrap_or(1);
+            if ui.add(egui::DragValue::new(&mut value).range(1..=u16::MAX).prefix("Alternate ")).changed() {
+                next = next.with_tags([format!("salt={value}").as_str()]);
+            }
+        }
+    });
+    if next.swash {
+        let mut value = next.swash_value.max(1);
+        if ui.add(egui::DragValue::new(&mut value).range(1..=u16::MAX).prefix("Swash alternate ")).changed() {
+            next.swash_value = value;
         }
     }
     if cur.ligatures && vectnor_text::ligatures_suppressed_by(st.tracking) && !vectnor_text::explicit_ligatures(&st.features) {

@@ -70,7 +70,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Missing Fonts",
             [],
             None,
-            "{} → {fonts: [{family, style, status: missing|substitute, resolved: {family, style}}] (sorted by name; at most 1000), count, fontsNextToDocument?} the fonts the active document's type uses, in its layers and its symbols, that aren't available as named: missing (the family is unknown and the fallback family stands in) or substitute (the family is there but not the style; resolved names the stand-in), as text.fonts says. CSS generic families such as sans-serif and names longer than 256 bytes are left out. fontsNextToDocument: the Fonts folder next to the saved document (File › Package writes it), when there is one and a search may start there (not in another app's folders, such as a mail app's attachments)",
+            "{} → {fonts: [{family, style, status: missing|substitute, resolved: {family, style}}] (sorted by name; at most 1000), count, fontsNextToDocument?} the fonts the active document's type uses, in its layers and its symbols, that aren't available as named: missing (the family is unknown and the fallback family stands in) or substitute (the family is there but not the style; resolved names the stand-in), as text.fonts says. CSS generic families such as sans-serif and names longer than 256 bytes are left out. fontsNextToDocument: the Fonts folder next to the saved document (File › Package writes it), or beside its source file when it has no save path yet. Offered only when it exists, a search may start there (not in another app's folders, such as a mail app's attachments), and the caller may read it",
             has_doc,
             missing
         ),
@@ -134,20 +134,40 @@ pub fn missing_fonts(d: &Document) -> Vec<MissingFont> {
 /// `text.missingFonts`'s answer for the open document `st`, where searches go by `rules` (this
 /// computer's when `None`).
 pub fn missing_fonts_of(st: &DocState, rules: Option<&findfiles::Rules>) -> Value {
+    let db = FontDb::global();
+    let mut usage = std::collections::BTreeMap::<(String, String), (usize, usize)>::new();
+    let mut add = |n: &vectnor_doc::Node| {
+        if let vectnor_doc::NodeKind::Text(t) = &n.kind {
+            let faces = db.file_faces(t);
+            for (i, r) in t.runs.iter().enumerate() {
+                let counts = usage.entry((r.style.font_family.clone(), r.style.font_style.clone())).or_default();
+                counts.0 += 1;
+                counts.1 += usize::from(faces.get(i).is_some_and(Option::is_some));
+            }
+        }
+    };
+    st.doc.walk(&mut add);
+    for symbol in &st.doc.symbols {
+        symbol.art.walk(&mut add);
+    }
     let fonts: Vec<Value> = missing_fonts(&st.doc)
         .into_iter()
         .map(|m| {
+            let (runs, carried) = usage.get(&(m.family.clone(), m.style.clone())).copied().unwrap_or_default();
             json!({
+                "runs": runs, "carriedRuns": carried,
                 "family": m.family, "style": m.style, "status": m.status.as_str(),
                 "resolved": m.resolved.map(|(family, style)| json!({ "family": family, "style": style })),
             })
         })
         .collect();
     let mut out = json!({ "count": fonts.len(), "fonts": fonts });
-    // File › Package puts the fonts in a `Fonts` folder next to the packaged document. The folder
-    // is made absolute against the working folder when the document's path is relative. It is
+    // File › Package puts the fonts in a `Fonts` folder next to the packaged document. An import
+    // without its own save path looks beside the file it was read from. The folder is made
+    // absolute against the working folder when that path is relative. It is
     // offered when a search may start there, as far as the rules tell without listing a folder.
-    if let Some(dir) = st.path.as_deref().and_then(|p| Path::new(p).parent()).map(|d| d.join("Fonts")).filter(|d| d.is_dir()) {
+    let beside = st.path.as_deref().or(st.imported_from.as_deref());
+    if let Some(dir) = beside.and_then(|p| Path::new(p).parent()).map(|d| d.join("Fonts")).filter(|d| d.is_dir()) {
         let dir = super::fileio::absolute_path(&dir.to_string_lossy());
         let system;
         let rules = match rules {
@@ -157,7 +177,7 @@ pub fn missing_fonts_of(st: &DocState, rules: Option<&findfiles::Rules>) -> Valu
                 &system
             }
         };
-        if std::fs::canonicalize(&dir).is_ok_and(|c| rules.refusal_unlisted(&c).is_none()) {
+        if std::fs::canonicalize(&dir).is_ok_and(|c| rules.refusal_unlisted(&c).is_none()) && crate::file_access::check_read(&dir).is_ok() {
             out["fontsNextToDocument"] = json!(dir);
         }
     }

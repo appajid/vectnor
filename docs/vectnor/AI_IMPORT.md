@@ -1,6 +1,6 @@
 # Local AI opening verification
 
-> Last reviewed/updated: 2026-11-11 · minor: inherited character styles and direct editing-data opening; scores unchanged.
+> Last reviewed/updated: 2026-12-12 · minor: named paragraph styles and source scaling; scores unchanged.
 
 Status: 2026-10-22; local implementation and verification complete. No upload.
 
@@ -9,7 +9,7 @@ page. A complete result (no omitted-art or omitted-text warnings) is used direct
 fixes false rejection when the optional PDF page includes margins absent from the native
 artboard, and avoids depending on the PDF drawing to recreate editable objects.
 
-Explicit page selection, non-default crop, outlined text, disabled layers or disabled editing
+Explicit page selection (except all pages of a placeholder-only file), non-default crop, outlined text, disabled layers or disabled editing
 data preserve the PDF route. Incomplete editing data retains page-assisted recovery and its
 warnings. The original AI source remains protected against silent overwrite even after a
 complete import, because Vectnor cannot write its original editing data back. Saving a new
@@ -294,3 +294,20 @@ is stored once. Right-aligned LTR area lines keep the label on the left and the 
 the final tab on the right. Source frame dimensions, first baselines, leading and linked-story
 recovery remain; imported frames are not grown to fit lines. Legacy AI type/tab readers are absent.
 [Review and verification](UPSTREAM_AUDIT.md). Scores unchanged.
+
+## Direct paragraph-sheet references — 2026-12-11
+
+Modern ATE paragraph runs may contain a direct numeric sheet index. It now resolves through the
+same bounded sheet-parent/Normal/default chain as a dictionary run, preserving inherited formatting
+and tabs. Local dictionary attributes still override inherited values. Fractional, negative,
+nonfinite and out-of-range indices do not select a truncated sheet. Existing original-frame and
+linked-story recovery remains. The newer upstream named-style catalog is outside this adaptation.
+[Pinned review](UPSTREAM_AUDIT.md). Scores unchanged.
+
+## AI text/frame priority follow-up — 2026-12-11
+
+Version-11 named text keys, text-stroke attributes and bounded manual kerning are retained. Later linked frames use their own regions and complete story words. A page word spanning two original boxes does not join those boxes; reversed order reports a mismatch. Placeholder-only AI documents can open with an explicit all-pages range and use native editing data for Place or clipboard import. Place filters the selected native artboard; clipboard preserves hidden object state. [Scope and tests](upstream-ai-indic-2026-12-11.json). Original frames are never grown to conceal overflow.
+
+## Named paragraph styles and source scaling — 2026-12-12
+
+AI paragraph sheets become a bounded reusable catalog with flattened inheritance and the original explicit name associations. Local overrides remain editable. Definition indents, paragraph spacing and tabs use the scale of retained linked type, so Clear Overrides preserves unoverridden spacing. Positive uniform area/path matrices transform the original path and first baseline; point frames retain existing affine behavior. Arbitrary rotated/sheared area/path and live-envelope dependencies remain deferred. [Scope and verification](upstream-paragraph-styles-2026-12-12.json).

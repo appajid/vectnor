@@ -212,6 +212,10 @@ impl RecoveryStore for MemoryStore {
 
 /// A folder of files (desktop): an area is a sub-folder whose `.lock` file its app keeps locked
 /// while it runs. Created when the first copy is written.
+///
+/// The folder can be one the user picked, with folders of their own in it. Only sub-folders with
+/// an area's name ([`FolderStore::area_name`]) and its lock file are areas: nothing is read,
+/// written or removed in any other.
 #[cfg(not(target_arch = "wasm32"))]
 pub struct FolderStore(std::path::PathBuf);
 
@@ -228,6 +232,27 @@ impl FolderStore {
     /// Is `part` a plain file or folder name (no separators, not hidden)?
     fn plain(part: &str) -> bool {
         !part.starts_with('.') && std::path::Path::new(part).file_name().is_some_and(|f| f == part)
+    }
+
+    /// Is `name` one [`claim`] gives an area: the Unix time it was made (10 digits; `0` without a
+    /// clock), `-` and a number? A folder named after a date (`2026-12`) isn't.
+    fn area_name(name: &str) -> bool {
+        let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+        name.split_once('-').is_some_and(|(time, n)| digits(time) && (time.len() == 10 || time == "0") && digits(n) && n.len() <= 4)
+    }
+
+    /// Does folder `dir` hold an area's lock file?
+    fn has_lock_file(dir: &std::path::Path) -> bool {
+        std::fs::symlink_metadata(dir.join(LOCK_FILE)).is_ok_and(|m| m.is_file())
+    }
+
+    /// Is there anything in folder `dir` besides an area's lock file? A folder that can't be read
+    /// counts as holding something.
+    fn holds_anything(dir: &std::path::Path) -> bool {
+        match std::fs::read_dir(dir) {
+            Ok(entries) => entries.into_iter().any(|e| e.map_or(true, |e| e.file_name() != LOCK_FILE)),
+            Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+        }
     }
 
     /// The folder of area `area`.
@@ -306,10 +331,16 @@ impl RecoveryStore for FolderStore {
         self.0.to_string_lossy().into_owned()
     }
     fn areas(&self) -> std::result::Result<Vec<String>, String> {
-        Self::names(&self.0, true)
+        let mut names = Self::names(&self.0, true)?;
+        names.retain(|n| Self::area_name(n) && Self::has_lock_file(&self.0.join(n)));
+        Ok(names)
     }
     fn lock(&self, area: &str) -> std::result::Result<Lock, String> {
         let dir = self.area(area)?;
+        // A folder with things in it but no lock file is somebody else's: never taken.
+        if !Self::has_lock_file(&dir) && Self::holds_anything(&dir) {
+            return Ok(Lock::Busy);
+        }
         Self::create_area(&dir)?;
         let path = dir.join(LOCK_FILE);
         let file = std::fs::OpenOptions::new()
@@ -327,8 +358,10 @@ impl RecoveryStore for FolderStore {
     }
     fn remove_area(&self, area: &str) {
         // Best effort: whatever is left is tidied at a later launch. A folder that isn't empty
-        // (copies came back meanwhile) stays.
-        if let Ok(dir) = self.area(area) {
+        // (copies came back meanwhile, or files that aren't ours) stays, still an area.
+        if let Ok(dir) = self.area(area)
+            && !Self::holds_anything(&dir)
+        {
             let _ = std::fs::remove_file(dir.join(LOCK_FILE));
             let _ = std::fs::remove_dir(&dir);
         }
@@ -491,9 +524,9 @@ pub fn release(s: &mut Session) {
         st.recovery = None;
     }
     let Some(Own { store, area, hold, .. }) = s.recovery.own.take() else { return };
-    let mine = |n: &String| n.split_once('/').is_some_and(|(a, _)| a == area);
-    for name in store.list().unwrap_or_default().iter().filter(|n| mine(n)) {
-        let _ = store.remove(name);
+    // Best effort: a copy that can't be removed is offered at the next launch, which loses nothing.
+    for name in own_entries(store.as_ref(), &store.list().unwrap_or_default(), &area, true) {
+        let _ = store.remove(&name);
     }
     drop(hold);
     store.remove_area(&area);
@@ -539,6 +572,33 @@ struct Meta {
     /// (see [`crate::DocState::import_losses`]): a restored copy still refuses to replace it.
     imported_from: Option<String>,
     import_losses: Vec<String>,
+}
+
+/// The entries of `area` among `names` that Data Recovery wrote itself and may remove: its
+/// heartbeat, details entries (told by their content) and, with `docs`, the documents those
+/// describe. Anything else in the area was put there by somebody else and stays.
+fn own_entries(store: &dyn RecoveryStore, names: &[String], area: &str, docs: bool) -> Vec<String> {
+    let mut out = vec![];
+    for n in names.iter().filter(|n| n.split_once('/').is_some_and(|(a, _)| a == area)) {
+        if n.split_once('/').is_some_and(|(_, f)| f == BEAT) {
+            out.push(n.clone());
+        } else if let Some(file) = n.strip_suffix(META_EXT)
+            && store.read(n).is_ok_and(|b| is_meta(&b))
+        {
+            let doc = format!("{file}{DOC_EXT}");
+            if docs && names.contains(&doc) {
+                out.push(doc);
+            }
+            out.push(n.clone());
+        }
+    }
+    out
+}
+
+/// Is this a details entry ([`Meta`]), not some other JSON?
+fn is_meta(bytes: &[u8]) -> bool {
+    serde_json::from_slice::<Value>(bytes)
+        .is_ok_and(|v| v["title"].is_string() && v["format"].is_string() && ["path", "saved"].iter().all(|k| v.get(k).is_some()))
 }
 
 fn read_meta(store: &dyn RecoveryStore, file: &str) -> Meta {
@@ -761,14 +821,15 @@ fn owner(s: &mut Session, store: &dyn RecoveryStore, area: &str, hold: &mut Vec<
 }
 
 /// Tidy away a gone app's area `area` once no copies are left in it, then let it go (`hold`).
+/// Only what Data Recovery wrote goes ([`own_entries`]).
 fn tidy(store: &dyn RecoveryStore, area: &str, hold: Vec<Hold>) {
     let names = store.list().unwrap_or_default();
-    let mine: Vec<&String> = names.iter().filter(|n| n.split_once('/').is_some_and(|(a, _)| a == area)).collect();
-    if mine.iter().any(|n| n.ends_with(DOC_EXT)) {
+    if names.iter().any(|n| n.ends_with(DOC_EXT) && n.split_once('/').is_some_and(|(a, _)| a == area)) {
         return;
     }
-    for n in mine {
-        let _ = store.remove(n);
+    for n in own_entries(store, &names, area, false) {
+        // Best effort: what stays is tidied at a later launch.
+        let _ = store.remove(&n);
     }
     drop(hold);
     store.remove_area(area);

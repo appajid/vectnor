@@ -234,3 +234,25 @@ fn paragraphs_aligned_differently_keep_their_alignment() {
         assert_similar(&render_artboard(&d), &render_artboard(&back), 40.0, 0.01);
     }
 }
+
+#[test]
+fn explicit_glyph_choices_export_the_drawn_glyph_as_outlines() {
+    let db = vectnor_text::FontDb::global();
+    let face = db.face("Source Sans 3", "Regular").unwrap();
+    let chosen = CharStyle { glyph_alternate: Some(face.choice('a', face.glyph_for('g'))), ..style(40.0) };
+    let doc = area_doc(vec![run("a", chosen)], 200.0, Justify::Left);
+    let svg = export(&doc, &ExportOptions::default());
+    assert!(!svg.contains("<text"), "a glyph id cannot be represented by Unicode text: {svg}");
+    assert!(svg.contains("<path"));
+    assert_eq!(svg, export(&doc, &ExportOptions { outline_text: true, ..ExportOptions::default() }));
+    let text = doc.layers[0]
+        .children()
+        .unwrap()
+        .iter()
+        .find_map(|n| match &n.kind {
+            NodeKind::Text(t) => Some(t),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(text.plain_text(), "a", "export preserves the document's Unicode");
+}

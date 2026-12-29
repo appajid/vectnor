@@ -47,9 +47,11 @@ mod forms;
 mod images;
 mod import;
 mod import_color;
+mod import_fonts;
 mod import_image;
 mod import_lines;
 mod import_mask;
+mod import_reshaped;
 mod import_scan;
 mod import_shading;
 mod import_text;
@@ -69,7 +71,7 @@ mod syntax;
 pub use editing::{EDITING_FILE, Editing, editing, editing_with};
 pub use encrypt::Encryption;
 pub use export::{export, export_with_report, page_areas};
-pub use import::{OFF_ARTBOARD_NOTE, import, import_with_report};
+pub use import::{OFF_ARTBOARD_NOTE, RESHAPED_TEXT_NOTE, import, import_with_report, is_glyph_outlines, is_outlines_note};
 pub use pages::{PageInfo, PdfInfo, has_illustrator_data, illustrator_data, info, is_postscript};
 pub use post::{THUMBNAIL_SIZE, Thumbnail};
 pub use presets::*;
@@ -119,6 +121,11 @@ pub struct ImportOptions {
     pub password: Option<String>,
     /// What text becomes.
     pub text_as: TextAs,
+    /// Preserve unavailable embedded fonts as document-owned font resources.
+    pub embedded_fonts: bool,
+    /// Infer wrapped paragraphs from page lines. Disable when a caller will restore native
+    /// frame identities from editing data; page geometry must not merge those identities.
+    pub recover_paragraphs: bool,
     /// Optional content groups become layers (else each page is one layer, without the art
     /// that is off).
     pub layers: bool,
@@ -126,7 +133,17 @@ pub struct ImportOptions {
 
 impl Default for ImportOptions {
     fn default() -> Self {
-        Self { max_pages: None, artboard_gap: 36.0, pages: None, crop: CropTo::default(), password: None, text_as: TextAs::default(), layers: true }
+        Self {
+            max_pages: None,
+            artboard_gap: 36.0,
+            pages: None,
+            crop: CropTo::default(),
+            password: None,
+            text_as: TextAs::default(),
+            embedded_fonts: true,
+            recover_paragraphs: true,
+            layers: true,
+        }
     }
 }
 
@@ -162,6 +179,8 @@ pub struct ImportReport {
     pub warnings: Vec<String>,
     /// The native document the PDF carries (written with Preserve Editing), if any.
     pub native: Option<Editing>,
+    /// Original single-page AI frame, before a Bounding Box crop changes its output frame.
+    pub bounding_source: Option<kurbo::Rect>,
 }
 
 /// Result of an export with non-fatal warnings (features approximated or dropped).
@@ -222,6 +241,8 @@ mod tests_editing;
 #[cfg(test)]
 mod tests_encrypt;
 #[cfg(test)]
+mod tests_file_fonts;
+#[cfg(test)]
 mod tests_focal;
 #[cfg(test)]
 mod tests_fx;
@@ -255,6 +276,8 @@ mod tests_print;
 mod tests_printadvanced;
 #[cfg(test)]
 mod tests_realtext;
+#[cfg(test)]
+mod tests_reshaped;
 #[cfg(test)]
 mod tests_settings;
 #[cfg(test)]

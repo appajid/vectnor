@@ -18,18 +18,55 @@
 //! the app, which is 16383 points a side; the canvas's centre, 8191.5, is the centre of the file's
 //! `%AI3_TemplateBox`. See [`Story::place`].
 
-use std::collections::BTreeMap;
+mod names;
+
+use std::collections::{BTreeMap, HashMap};
 
 use kurbo::{BezPath, CubicBez, ParamCurve, ParamCurveArclen};
 use vectnor_color::{Color, Paint};
 use vectnor_doc::{
-    CharPosition, CharStyle, FirstBaseline, Justify, Node, NodeId, NodeKind, ParaStyle, ScriptMetrics, TabAlign, TabStop, TextKind, TextObject,
-    TextRun,
+    CharPosition, CharStyle, FirstBaseline, Justify, LineCap, LineJoin, Node, NodeId, NodeKind, ParaStyle, ScriptMetrics, TabAlign, TabStop,
+    TextKind, TextObject, TextRun, TextStyleDef,
 };
 use vectnor_geom::{Affine, PathData, Point, Rect};
 
+/// The unique names of paragraph sheets. Names have a per-sheet byte bound; `MAX_SHEETS` also
+/// bounds the total retained name bytes. The first sheet is always the stable built-in Normal.
+fn paragraph_style_names(sheets: &[Val]) -> Vec<Option<String>> {
+    let names: Vec<Option<String>> = sheets
+        .iter()
+        .enumerate()
+        .map(|(index, sheet)| {
+            if index == 0 {
+                Some(NORMAL_PARA_STYLE.to_string())
+            } else {
+                sheet.get("0").and_then(Val::str).filter(|name| !name.is_empty() && name.len() <= MAX_PARA_STYLE_NAME_BYTES).map(str::to_string)
+            }
+        })
+        .collect();
+    let mut counts = HashMap::<String, usize>::new();
+    for name in names.iter().skip(1).flatten().filter(|name| name.as_str() != NORMAL_PARA_STYLE) {
+        *counts.entry(name.clone()).or_default() += 1;
+    }
+    names
+        .into_iter()
+        .enumerate()
+        .map(|(index, name)| {
+            if index == 0 {
+                Some(NORMAL_PARA_STYLE.to_string())
+            } else {
+                name.filter(|name| name != NORMAL_PARA_STYLE && counts.get(name) == Some(&1))
+            }
+        })
+        .collect()
+}
+
 /// Longest story read (bytes).
 const MAX_STORY: usize = 1 << 20;
+/// Most manual kerning runs read per story. Later characters keep automatic kerning.
+const MAX_KERN_RUNS: usize = 1 << 16;
+/// Font names are copied into each imported style run, including manual-kerning splits.
+const MAX_FONT_NAME: usize = 1024;
 /// Biggest text document read (bytes, decoded).
 const MAX_BYTES: usize = 64 << 20;
 /// Deepest nesting read.
@@ -55,6 +92,22 @@ impl Val {
         match self {
             Val::Dict(d) => d.get(key),
             _ => None,
+        }
+    }
+
+    /// Remove a dictionary entry without copying its value.
+    fn take(&mut self, key: &str) -> Option<Val> {
+        match self {
+            Val::Dict(d) => d.remove(key),
+            _ => None,
+        }
+    }
+
+    /// Move a list's storage out; other values behave like `list().to_vec()`.
+    fn into_list(self) -> Vec<Val> {
+        match self {
+            Val::List(items) => items,
+            _ => Vec::new(),
         }
     }
 
@@ -240,6 +293,9 @@ fn read(bytes: &[u8]) -> Option<Val> {
 /// through to the ones they are based on.
 const MAX_SHEETS: usize = 4096;
 const MAX_SHEETS_BASED_ON: usize = 16;
+const MAX_PARA_STYLE_NAME_BYTES: usize = 256;
+const MAX_PARA_STYLE_TABS: usize = 1 << 16;
+const NORMAL_PARA_STYLE: &str = "[Normal Paragraph Style]";
 
 const MAX_TABS: usize = 1024;
 const MAX_STORY_TABS: usize = 1 << 20;
@@ -256,14 +312,18 @@ enum FrameKind {
     /// canvas.
     Point([f64; 6]),
     /// Area type flowed inside a path: its cubic segments on the canvas, four points each.
-    Area { segments: Vec<[f64; 8]>, offset: (f64, f64) },
+    Area { segments: Vec<[f64; 8]>, offset: (f64, f64), scale: f64 },
     /// Type on a path, from `start` to `end` (segment index and the place in that segment).
-    OnPath { segments: Vec<[f64; 8]>, start: f64, end: f64 },
+    OnPath { segments: Vec<[f64; 8]>, start: f64, end: f64, scale: f64 },
 }
+
+/// Frame geometry placed on the source canvas, its translation and uniform scale.
+type PlacedSegments = (Vec<[f64; 8]>, (f64, f64), f64);
 
 /// A paragraph's attributes, as the text document keeps them.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Para {
+    style_name: Option<String>,
     justify: u8,
     first_indent: f64,
     left_indent: f64,
@@ -292,6 +352,9 @@ pub(super) struct Story {
     paras: Vec<(usize, Para)>,
     /// `(characters, style)` in order.
     runs: Vec<(usize, Style)>,
+    /// Character counts and manual kerning in thousandths of an em.
+    kerns: Vec<(usize, Option<f64>)>,
+    names_left_out: std::sync::atomic::AtomicBool,
     tabs_left_out: std::sync::atomic::AtomicBool,
 }
 
@@ -309,11 +372,20 @@ struct Style {
     fill: Option<Color>,
     stroke: Option<Color>,
     stroke_width: f64,
+    stroke_cap: LineCap,
+    stroke_join: LineJoin,
+    stroke_miter_limit: f64,
     /// Key 12, the case: 1 Small Caps, 2 All Caps.
     caps: u8,
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(super) static TEXTS_READS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// The text document of an editing copy.
+#[derive(Debug, PartialEq)]
 pub(super) struct Texts {
     stories: Vec<Val>,
     fonts: Vec<String>,
@@ -324,12 +396,15 @@ pub(super) struct Texts {
     /// character style it is based on (key 5, an index into these) and its attributes (key 6).
     char_sheets: Vec<Val>,
     para_sheets: Vec<Val>,
+    para_style_names: Vec<Option<String>>,
     frames: Vec<Val>,
 }
 
 impl Texts {
     /// The text document in the editing copy `data`, if it has one that can be read.
     pub(super) fn read(data: &[u8]) -> Option<Texts> {
+        #[cfg(test)]
+        TEXTS_READS.set(TEXTS_READS.get() + 1);
         fn find(h: &[u8], n: &[u8], from: usize) -> Option<usize> {
             h.get(from..)?.windows(n.len()).position(|w| w == n).map(|p| p + from)
         }
@@ -352,29 +427,80 @@ impl Texts {
         if bytes.len() > MAX_BYTES {
             return None;
         }
-        let doc = read(&bytes)?;
+        Self::from_document(names::numbered(read(&bytes)?))
+    }
+
+    fn from_document(mut doc: Val) -> Option<Texts> {
         let fonts = doc
             .get("0")?
             .get("1")?
             .get("0")?
             .list()
             .iter()
-            .map(|f| f.get("0").and_then(|f| f.get("0")).and_then(|f| f.get("0")).and_then(Val::str).unwrap_or_default().to_string())
+            .map(|f| {
+                f.get("0")
+                    .and_then(|f| f.get("0"))
+                    .and_then(|f| f.get("0"))
+                    .and_then(Val::str)
+                    .filter(|name| name.len() <= MAX_FONT_NAME)
+                    .unwrap_or_default()
+                    .to_string()
+            })
             .collect();
         let main = doc.get("1")?;
+        main.get("1")?;
+        main.get("2")?;
+        doc.get("0")?.get("8")?.get("0")?;
         let sheets = |key: &str| -> Vec<Val> {
             let list = doc.get("0").and_then(|d| d.get(key)).and_then(|s| s.get("0")).map(Val::list).unwrap_or_default();
             list.iter().take(MAX_SHEETS).map(|s| s.get("0").cloned().unwrap_or(Val::Dict(BTreeMap::new()))).collect()
         };
-        Some(Texts {
-            stories: main.get("1")?.list().to_vec(),
+        let char_sheets = sheets("5");
+        let para_sheets = sheets("6");
+        let para_style_names = paragraph_style_names(&para_sheets);
+        let mut main = doc.take("1")?;
+        let mut texts = Texts {
+            stories: main.take("1")?.into_list(),
             fonts,
-            defaults: main.get("2")?.clone(),
-            para_defaults: main.get("3").cloned().unwrap_or(Val::Dict(BTreeMap::new())),
-            char_sheets: sheets("5"),
-            para_sheets: sheets("6"),
-            frames: doc.get("0")?.get("8")?.get("0")?.list().to_vec(),
-        })
+            defaults: main.take("2")?,
+            para_defaults: main.take("3").unwrap_or(Val::Dict(BTreeMap::new())),
+            char_sheets,
+            para_sheets,
+            para_style_names,
+            frames: doc.take("0")?.take("8")?.take("0")?.into_list(),
+        };
+        texts.bound_named_paragraph_tabs(MAX_PARA_STYLE_TABS);
+        Some(texts)
+    }
+
+    /// Flatten inherited attributes into the same units as the retained linked text.
+    pub(super) fn paragraph_style_defs(&self, scale: f64, own_scales: &HashMap<String, f64>) -> Vec<TextStyleDef> {
+        self.para_sheets
+            .iter()
+            .zip(&self.para_style_names)
+            .filter_map(|(sheet, name)| {
+                let name = name.as_ref()?;
+                let style = para_style(&self.para(Some(sheet)), scale * own_scales.get(name).copied().unwrap_or(1.0));
+                Some(TextStyleDef { name: name.clone(), attrs: style.style_attrs() })
+            })
+            .collect()
+    }
+
+    /// JSON catalog tabs have their own total bound. Unsafe definitions remain local formatting.
+    fn bound_named_paragraph_tabs(&mut self, mut budget: usize) {
+        for index in 0..self.para_sheets.len() {
+            if self.para_style_names.get(index).is_none_or(Option::is_none) {
+                continue;
+            }
+            let para = self.para(self.para_sheets.get(index));
+            if para.tabs_truncated || para.tabs.len() > budget {
+                if let Some(name) = self.para_style_names.get_mut(index) {
+                    *name = None;
+                }
+            } else {
+                budget -= para.tabs.len();
+            }
+        }
     }
 
     /// Frame `i` of the document, if it is of a kind this reads.
@@ -386,37 +512,39 @@ impl Texts {
             let (chunks, rest) = n.as_chunks::<8>();
             (rest.is_empty() && !chunks.is_empty() && chunks.len() <= MAX_SEGMENTS).then(|| chunks.to_vec())
         };
+        let scaled_segments = || -> Option<PlacedSegments> {
+            let [a, b, c, d, x, y] = match carries.get("2") {
+                Some(m) => m.nums()?.try_into().ok()?,
+                None => Affine::IDENTITY.as_coeffs(),
+            };
+            // Preserve the older reader's fallback for rotation, shear, nonuniform scale and mirrors.
+            if !(a > 1e-6 && a.is_finite()) || (a - d).abs() > 1e-9 || b.abs() > 1e-9 || c.abs() > 1e-9 {
+                return None;
+            }
+            let mut segments = segments()?;
+            for segment in &mut segments {
+                for [px, py] in segment.as_chunks_mut::<2>().0 {
+                    *px = a * *px + x;
+                    *py = a * *py + y;
+                }
+            }
+            if segments.iter().flatten().any(|v| !v.is_finite() || v.abs() > 1e7) {
+                return None;
+            }
+            Some((segments, (x, y), a))
+        };
         match carries.get("0").and_then(Val::num).unwrap_or(0.0) as i64 {
             0 => Some(FrameKind::Point(match carries.get("2") {
                 Some(m) => m.nums()?.try_into().ok()?,
                 None => Affine::IDENTITY.as_coeffs(),
             })),
             1 => {
-                let mut segments = segments()?;
-                let mut offset = (0.0, 0.0);
-                if let Some(m) = carries.get("2") {
-                    let [a, b, c, d, x, y]: [f64; 6] = m.nums()?.try_into().ok()?;
-                    // Translated area frames retain their path in the layout's old space.
-                    // Other affine changes need corresponding type-style transforms too.
-                    if [a - 1.0, b, c, d - 1.0].iter().any(|v| v.abs() > 1e-9) {
-                        return None;
-                    }
-                    offset = (x, y);
-                    for segment in &mut segments {
-                        for [px, py] in segment.as_chunks_mut::<2>().0 {
-                            *px += x;
-                            *py += y;
-                        }
-                    }
-                }
-                if segments.iter().flatten().any(|v| !v.is_finite() || v.abs() > 1e7) {
-                    return None;
-                }
-                Some(FrameKind::Area { segments, offset })
+                let (segments, offset, scale) = scaled_segments()?;
+                Some(FrameKind::Area { segments, offset, scale })
             }
             2 => {
                 let range = carries.get("6").and_then(Val::nums).unwrap_or_default();
-                let segments = segments()?;
+                let (segments, _, scale) = scaled_segments()?;
                 let n = segments.len() as f64;
                 let finite = |v: Option<&f64>| v.copied().filter(|v| v.is_finite());
                 let (start, end) = if closed(&segments) {
@@ -429,7 +557,7 @@ impl Texts {
                     let start = finite(range.first()).unwrap_or(0.0).clamp(0.0, n);
                     (start, finite(range.get(1)).unwrap_or(n).clamp(start, n))
                 };
-                Some(FrameKind::OnPath { segments, start, end })
+                Some(FrameKind::OnPath { segments, start, end, scale })
             }
             _ => None,
         }
@@ -494,8 +622,11 @@ impl Texts {
             .collect();
         let mut budget = MAX_STORY_TABS;
         let mut left_out = false;
+        let mut names_left_out = false;
+        let mut name_budget = MAX_STORY;
         let mut bounded_para = |run| {
             let mut para = self.para(run);
+            names_left_out |= bound_style_name(&mut para.style_name, &mut name_budget);
             left_out |= para.tabs_truncated;
             if para.tabs.len() > budget {
                 para.tabs.clear();
@@ -521,22 +652,41 @@ impl Texts {
         if runs.is_empty() {
             runs.push((text.chars().count(), self.style(None)));
         }
-        Some(Story { text, anchor, lines, frame_starts, frames, paras, runs, tabs_left_out: left_out.into() })
+        let kerns = manual_kerning(s.get("0")?.get("8"));
+        Some(Story {
+            text,
+            anchor,
+            lines,
+            frame_starts,
+            frames,
+            paras,
+            runs,
+            kerns,
+            names_left_out: names_left_out.into(),
+            tabs_left_out: left_out.into(),
+        })
     }
 
     /// Run overrides, based-on paragraph sheets, Normal Paragraph Style, then document defaults.
     fn para(&self, run: Option<&Val>) -> Para {
+        let sheet_index = |n: f64| (n.is_finite() && n >= 0.0 && n.fract() == 0.0).then_some(n as usize);
+        let direct_sheet = run.and_then(Val::num).and_then(sheet_index);
         let mut chain = vec![];
-        let mut at = run;
+        let mut at = direct_sheet.and_then(|i| self.para_sheets.get(i)).or(run);
         for _ in 0..=MAX_SHEETS_BASED_ON {
             let Some(style) = at else { break };
             chain.extend(style.get("5"));
-            at = style.get("6").and_then(Val::num).filter(|i| i.is_finite() && *i >= 0.0).and_then(|i| self.para_sheets.get(i as usize));
+            at = style.get("6").and_then(Val::num).and_then(sheet_index).and_then(|i| self.para_sheets.get(i));
         }
         chain.extend(self.para_sheets.first().and_then(|s| s.get("5")));
         let pick = |k: &str| chain.iter().find_map(|s| s.get(k)).or_else(|| self.para_defaults.get(k));
         let num = |k: &str| pick(k).and_then(Val::num).filter(|v| v.abs() < 1e5).unwrap_or(0.0);
         Para {
+            style_name: direct_sheet
+                .or_else(|| run.and_then(|r| r.get("6")).and_then(Val::num).and_then(sheet_index))
+                .and_then(|i| self.para_style_names.get(i))
+                .and_then(Clone::clone)
+                .filter(|name| name != NORMAL_PARA_STYLE),
             justify: pick("0").and_then(Val::num).map_or(0, |v| v.clamp(0.0, 6.0) as u8),
             first_indent: num("1"),
             left_indent: num("2"),
@@ -603,9 +753,81 @@ impl Texts {
             fill: if on("56") { Some(pick("53").and_then(paint).unwrap_or(Color::BLACK)) } else { None },
             stroke: if matches!(pick("57"), Some(Val::Bool(true))) { pick("54").and_then(paint) } else { None },
             stroke_width: num("63").filter(|v| *v >= 0.0 && *v < 1e4).unwrap_or(1.0),
+            stroke_cap: match num("61") {
+                Some(1.0) => LineCap::Round,
+                Some(2.0) => LineCap::Square,
+                _ => LineCap::Butt,
+            },
+            stroke_join: match num("62") {
+                Some(1.0) => LineJoin::Round,
+                Some(2.0) => LineJoin::Bevel,
+                _ => LineJoin::Miter,
+            },
+            stroke_miter_limit: num("64").filter(|v| *v >= 1.0).unwrap_or(10.0).min(500.0),
             caps: num("12").filter(|v| *v == 1.0 || *v == 2.0).map_or(0, |v| v as u8),
         }
     }
+}
+
+/// Drop an association past the name-storage budget, retaining its effective formatting.
+fn bound_style_name(name: &mut Option<String>, budget: &mut usize) -> bool {
+    let bytes = name.as_ref().map_or(0, String::len);
+    if bytes > *budget {
+        *name = None;
+        true
+    } else {
+        *budget -= bytes;
+        false
+    }
+}
+
+/// Number of document points per art-space unit; the current reader normally supplies a y flip.
+pub(super) fn art_scale(to_doc: Affine) -> f64 {
+    let [a, b, ..] = to_doc.as_coeffs();
+    a.hypot(b).max(1e-9)
+}
+
+/// A style's own scale is the one used by most retained text objects linking it, once per
+/// object/name. Ties prefer the scale nearest 1, then the smaller scale, independent of order.
+/// Empty linked frames and discarded/replaced nodes do not vote. The caller bounds objects;
+/// this additional bound limits paragraph links and sorting storage.
+pub(super) fn linked_own_scales<'a>(objects: impl IntoIterator<Item = (f64, &'a TextObject)>) -> Option<HashMap<String, f64>> {
+    linked_scales_with_budget(objects, 4_000_000)
+}
+
+fn linked_scales_with_budget<'a>(objects: impl IntoIterator<Item = (f64, &'a TextObject)>, mut budget: usize) -> Option<HashMap<String, f64>> {
+    let mut votes: HashMap<&str, Vec<f64>> = HashMap::new();
+    for (scale, text) in objects {
+        if !scale.is_finite() || scale <= 0.0 || text.runs.iter().all(|r| r.text.is_empty()) {
+            continue;
+        }
+        let mut names: Vec<&str> = text.para_styles().filter_map(|p| p.style_name.as_deref()).collect();
+        names.sort_unstable();
+        names.dedup();
+        budget = budget.checked_sub(names.len())?;
+        for name in names {
+            votes.entry(name).or_default().push(scale);
+        }
+    }
+    Some(
+        votes
+            .into_iter()
+            .filter_map(|(name, mut scales)| {
+                scales.sort_unstable_by(f64::total_cmp);
+                let mut groups: Vec<(f64, usize)> = Vec::new();
+                for scale in scales {
+                    match groups.last_mut() {
+                        Some((previous, count)) if (scale - *previous).abs() <= 1e-9 * scale.max(*previous) => *count += 1,
+                        _ => groups.push((scale, 1)),
+                    }
+                }
+                let (scale, _) = groups
+                    .into_iter()
+                    .max_by(|(a, m), (b, n)| m.cmp(n).then_with(|| b.ln().abs().total_cmp(&a.ln().abs())).then_with(|| b.total_cmp(a)))?;
+                Some((name.to_string(), scale))
+            })
+            .collect(),
+    )
 }
 
 /// The colour of a paint of the text document: kind 0 grey (`[alpha, level]`, 1 is white), 1 RGB
@@ -698,6 +920,27 @@ fn length_fraction(segments: &[[f64; 8]], t: f64) -> f64 {
 }
 
 impl Story {
+    /// The scale represented by a frame's own matrix, shared by node and catalog construction.
+    pub(super) fn own_scale(&self, frame: usize) -> Option<f64> {
+        match self.frames.get(frame)? {
+            FrameKind::Point(m) => {
+                let [a, b, c, d, ..] = *m;
+                let det = a * d - b * c;
+                let scale = det.abs().sqrt();
+                (frame == 0 && det > 0.0 && scale.is_finite() && scale > 1e-6).then_some(scale)
+            }
+            FrameKind::Area { scale, .. } | FrameKind::OnPath { scale, .. } => Some(*scale),
+        }
+    }
+
+    pub(super) fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub(super) fn names_left_out(&self) -> bool {
+        self.names_left_out.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     pub(crate) fn tabs_left_out(&self) -> bool {
         self.tabs_left_out.load(std::sync::atomic::Ordering::Relaxed)
     }
@@ -739,10 +982,10 @@ impl Story {
 
     /// Roughly where the story's type lies on the document: its frame's box, or round its lines
     /// for point type (what the page draws of it lies there).
-    pub(super) fn region(&self, template: (f64, f64), to_doc: Affine) -> Option<Rect> {
-        let size = self.runs.iter().map(|(_, s)| s.size).fold(0.0, f64::max);
+    pub(super) fn region(&self, frame: usize, template: (f64, f64), to_doc: Affine) -> Option<Rect> {
+        let size = self.runs.iter().map(|(_, s)| s.size).fold(0.0, f64::max) * self.own_scale(frame)? * art_scale(to_doc);
         let bounds = |segments: &[[f64; 8]]| path_of(segments, template, to_doc).bounds();
-        let r = match self.frames.first()? {
+        let r = match self.frames.get(frame)? {
             FrameKind::Area { segments, .. } => bounds(segments)?,
             FrameKind::OnPath { segments, .. } => bounds(segments)?.inflate(size * 1.5, size * 1.5),
             FrameKind::Point(_) => {
@@ -765,26 +1008,32 @@ impl Story {
     pub(super) fn node(&self, id: NodeId, frame: usize, template: (f64, f64), to_doc: Affine) -> Option<Node> {
         let kind = self.frames.get(frame)?;
         let threaded = frame > 0;
+        let own_scale = self.own_scale(frame)?;
         let (scale, xf, kind) = match kind {
             FrameKind::Point(m) => {
                 let [a, b, c, d, ..] = *m;
-                let scale = (a * d - b * c).abs().sqrt();
-                if !(scale.is_finite() && scale > 1e-6 && a * d - b * c > 0.0) || threaded {
-                    return None;
-                }
+                let scale = own_scale;
                 let (x, y) = self.place(template);
                 let at = to_doc * Point::new(x, y);
                 (scale, Affine::new([a / scale, b / scale, c / scale, d / scale, at.x, at.y]), TextKind::Point)
             }
-            FrameKind::Area { segments, .. } => (1.0, Affine::IDENTITY, TextKind::Area { frame: path_of(segments, template, to_doc) }),
-            FrameKind::OnPath { segments, start, end } => {
+            FrameKind::Area { segments, .. } => (own_scale, Affine::IDENTITY, TextKind::Area { frame: path_of(segments, template, to_doc) }),
+            FrameKind::OnPath { segments, start, end, .. } => {
                 let n = segments.len() as f64;
                 // A closed path keeps its end bracket wherever it is (the same place as the start: a
                 // full turn, see `TextKind::path_span`); an open one's end at its end is none.
                 let end = (closed(segments) || *end < n - 0.02).then(|| length_fraction(segments, *end));
-                (1.0, Affine::IDENTITY, TextKind::OnPath { path: path_of(segments, template, to_doc), start: length_fraction(segments, *start), end })
+                (
+                    own_scale,
+                    Affine::IDENTITY,
+                    TextKind::OnPath { path: path_of(segments, template, to_doc), start: length_fraction(segments, *start), end },
+                )
             }
         };
+        let scale = scale * art_scale(to_doc);
+        if !scale.is_finite() || scale <= 0.0 {
+            return None;
+        }
         let text: String = if threaded {
             String::new()
         } else {
@@ -802,19 +1051,16 @@ impl Story {
         };
         let chars: Vec<char> = text.chars().collect();
         let mut runs = vec![];
+        let mut kerns = Kerns::new(&self.kerns);
         let mut from = 0usize;
         for (n, st) in &self.runs {
             let to = from.saturating_add(*n).min(chars.len());
-            let piece: String = chars.get(from..to).unwrap_or_default().iter().collect();
+            kerns.split(&chars, from, to, &char_style(st, scale, leading), &mut runs);
             from = to;
-            if piece.is_empty() {
-                continue;
-            }
-            runs.push(TextRun::new(piece, char_style(st, scale, leading)));
         }
         if from < chars.len() {
             let last = self.runs.last().map(|r| &r.1)?;
-            runs.push(TextRun::new(chars.get(from..).unwrap_or_default().iter().collect::<String>(), char_style(last, scale, leading)));
+            kerns.split(&chars, from, chars.len(), &char_style(last, scale, leading), &mut runs);
         }
         let first = self.runs.first().map(|r| char_style(&r.1, scale, leading))?;
         let mut t = TextObject::point(Point::ZERO, "", first);
@@ -827,11 +1073,11 @@ impl Story {
             t.paras = paras;
         }
         t.kind = kind;
-        if let (TextKind::Area { frame: path }, FrameKind::Area { offset, .. }) = (&t.kind, self.frames.get(frame)?)
+        if let (TextKind::Area { frame: path }, FrameKind::Area { offset, scale: own_scale, .. }) = (&t.kind, self.frames.get(frame)?)
             && let Some(Some((x, y))) = self.frame_starts.get(frame)
             && let Some(bounds) = path.bounds()
         {
-            let (x, y) = to_art((x + offset.0, y + offset.1), template);
+            let (x, y) = to_art((x * own_scale + offset.0, y * own_scale + offset.1), template);
             let baseline = (to_doc * Point::new(x, y)).y - bounds.y0;
             if baseline.is_finite() && (0.0..=bounds.height()).contains(&baseline) {
                 t.area.first_baseline = FirstBaseline::Fixed;
@@ -853,6 +1099,7 @@ impl Story {
             return vec![para_style(first, scale)];
         }
         let mut budget = MAX_STORY_TABS;
+        let mut name_budget = MAX_STORY;
         let count = text.split('\n').count();
         let mut out = Vec::with_capacity(count);
         let mut runs = self.paras.iter();
@@ -867,7 +1114,11 @@ impl Story {
             } else {
                 self.tabs_left_out.store(true, std::sync::atomic::Ordering::Relaxed);
             }
-            out.push(para_style_with_tabs(para, scale, keep_tabs));
+            let mut style = para_style_with_tabs(para, scale, keep_tabs);
+            if bound_style_name(&mut style.style_name, &mut name_budget) {
+                self.names_left_out.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+            out.push(style);
             // Each paragraph and its ending `\r` count.
             let mut used = p.chars().count() + 1;
             while used > 0 {
@@ -885,6 +1136,64 @@ impl Story {
             }
         }
         out
+    }
+}
+
+/// The manual kerning of a story (`list`: key 8 of its text): each run's characters and value
+/// (thousandths of an em), `None` for a run without one (the automatic kerning) or with a value
+/// that can't be read. Neighbouring runs of one value are one run. Empty without the key, and past
+/// [`MAX_KERN_RUNS`] runs the characters keep the automatic kerning.
+fn manual_kerning(list: Option<&Val>) -> Vec<(usize, Option<f64>)> {
+    let mut kerns: Vec<(usize, Option<f64>)> = vec![];
+    for run in list.and_then(|k| k.get("0")).map(Val::list).unwrap_or_default().iter().take(MAX_KERN_RUNS) {
+        let Some(n) = run.get("1").and_then(Val::num).filter(|n| *n >= 0.0 && n.fract() == 0.0) else { break };
+        let value = run.get("0").and_then(|v| v.get("0")).and_then(Val::num).filter(|v| v.abs() < 1e5);
+        match kerns.last_mut() {
+            Some((count, last)) if *last == value => *count = count.saturating_add(n as usize),
+            _ => kerns.push((n as usize, value)),
+        }
+    }
+    if kerns.iter().all(|(_, v)| v.is_none()) {
+        kerns.clear();
+    }
+    kerns
+}
+
+/// A walk along a story's manual kerning runs ([`Story::kerns`]), as its style runs are made into
+/// text runs.
+struct Kerns<'a> {
+    runs: &'a [(usize, Option<f64>)],
+    /// The run at the walk and the character it starts at.
+    at: usize,
+    start: usize,
+}
+
+impl<'a> Kerns<'a> {
+    fn new(runs: &'a [(usize, Option<f64>)]) -> Self {
+        Self { runs, at: 0, start: 0 }
+    }
+
+    /// Push the characters `from..to` of `chars` (`from` no earlier than any before) onto `out`,
+    /// in style `style`, as a text run for each manual kerning they have.
+    fn split(&mut self, chars: &[char], from: usize, to: usize, style: &CharStyle, out: &mut Vec<TextRun>) {
+        let mut at = from;
+        while at < to {
+            while let Some((n, _)) = self.runs.get(self.at)
+                && self.start.saturating_add(*n) <= at
+            {
+                self.start = self.start.saturating_add(*n);
+                self.at += 1;
+            }
+            let (end, kerning) = match self.runs.get(self.at) {
+                Some((n, kerning)) => (self.start.saturating_add(*n).min(to), *kerning),
+                None => (to, None),
+            };
+            let piece: String = chars.get(at..end).unwrap_or_default().iter().collect();
+            if !piece.is_empty() {
+                out.push(TextRun::new(piece, CharStyle { kerning, ..style.clone() }));
+            }
+            at = end;
+        }
     }
 }
 
@@ -909,6 +1218,7 @@ fn para_style_with_tabs(p: &Para, scale: f64, keep_tabs: bool) -> ParaStyle {
         space_before: p.space_before * scale,
         space_after: p.space_after * scale,
         hyphenate: p.hyphenate,
+        style_name: keep_tabs.then(|| p.style_name.clone()).flatten(),
         tabs: if keep_tabs { p.tabs.iter().map(|t| TabStop { position: t.position * scale, ..t.clone() }).collect() } else { vec![] },
         ..ParaStyle::default()
     }
@@ -930,6 +1240,9 @@ fn char_style(s: &Style, scale: f64, leading: Option<f64>) -> CharStyle {
         fill: s.fill.map_or(Paint::None, Paint::solid),
         stroke: s.stroke.map_or(Paint::None, Paint::solid),
         stroke_width: if s.stroke.is_some() { s.stroke_width * scale } else { 0.0 },
+        stroke_cap: if s.stroke.is_some() { s.stroke_cap } else { LineCap::Butt },
+        stroke_join: if s.stroke.is_some() { s.stroke_join } else { LineJoin::Miter },
+        stroke_miter_limit: if s.stroke.is_some() { s.stroke_miter_limit } else { 10.0 },
         all_caps: s.caps == 2,
         // At the default Small Caps size of Document Setup: the file's own isn't read.
         small_caps: (s.caps == 1).then(|| vectnor_doc::DocSetup::default().small_caps_size),
@@ -973,6 +1286,7 @@ mod tests {
             para_defaults: Val::Dict(BTreeMap::new()),
             char_sheets: vec![],
             para_sheets: vec![],
+            para_style_names: vec![],
             frames: vec![read(doc.as_bytes()).unwrap()],
         };
         texts.frame(0)
@@ -1000,6 +1314,8 @@ mod tests {
             frames: vec![frame],
             paras: vec![],
             runs: vec![(text.chars().count(), reader.style(None))],
+            kerns: vec![],
+            names_left_out: false.into(),
             tabs_left_out: false.into(),
         };
         let node = st.node(NodeId(1), 0, (0.0, 0.0), Affine::IDENTITY).unwrap();
@@ -1057,6 +1373,7 @@ mod tests {
             para_defaults: Val::Dict(BTreeMap::new()),
             char_sheets: vec![],
             para_sheets: vec![],
+            para_style_names: vec![],
             frames: read(frames).unwrap().get("0").unwrap().list().to_vec(),
         }
     }
@@ -1186,6 +1503,8 @@ mod tests {
             frames: vec![],
             paras: vec![(text.chars().count(), p)],
             runs: vec![],
+            kerns: vec![],
+            names_left_out: false.into(),
             tabs_left_out: true.into(),
         };
         let styles = st.paragraph_styles(&text, 1.0);
@@ -1209,11 +1528,395 @@ mod tests {
             frames: vec![],
             paras: vec![(2, p), (text.chars().count() - 2, q)],
             runs: vec![],
+            kerns: vec![],
+            names_left_out: false.into(),
             tabs_left_out: false.into(),
         };
         let styles = st.paragraph_styles(&text, 1.0);
         assert!(st.tabs_left_out());
         assert_eq!(styles.iter().map(|p| p.tabs.len()).sum::<usize>(), MAX_STORY_TABS);
         assert!(styles.last().unwrap().tabs.is_empty());
+    }
+    #[test]
+    fn direct_paragraph_sheets_keep_inherited_spacing_tabs_and_local_overrides() {
+        let mut t = frame_reader(b"/0 []");
+        t.para_sheets = vec![read(b"/5 << /4 3 /9 false >>").unwrap(), read(b"/6 0 /5 << /2 8 /30 << /0 [<< /0 20 /1 2 >>] >> >>").unwrap()];
+        let direct = t.para(Some(&Val::Num(1.0)));
+        assert_eq!((direct.left_indent, direct.space_before, direct.hyphenate), (8.0, 3.0, false));
+        assert_eq!((direct.tabs[0].position, direct.tabs[0].align), (20.0, TabAlign::Right));
+        let own = read(b"/6 1 /5 << /2 12 >>").unwrap();
+        let over = t.para(Some(&own));
+        assert_eq!((over.left_indent, over.space_before), (12.0, 3.0));
+        assert_eq!(over.tabs, direct.tabs);
+    }
+
+    #[test]
+    fn invalid_paragraph_sheet_indices_take_normal_style_without_truncating() {
+        let mut t = frame_reader(b"/0 []");
+        t.para_sheets = vec![read(b"/5 << /2 3 >>").unwrap(), read(b"/5 << /2 8 >>").unwrap()];
+        for n in [-1.0, 1.5, 1e100, f64::NAN, f64::INFINITY] {
+            assert_eq!(t.para(Some(&Val::Num(n))).left_indent, 3.0, "{n}");
+        }
+        let fractional_parent = read(b"/6 1.5 /5 << /4 9 >>").unwrap();
+        let p = t.para(Some(&fractional_parent));
+        assert_eq!((p.left_indent, p.space_before), (3.0, 9.0));
+    }
+    #[test]
+    fn a_story_keeps_its_manual_kerning() {
+        // "Wave" at 20 points and a Horizontal Scale of 50%, then " tea" at 10 points.
+        let styles: &[u8] = b"/6 << /0 [ << /0 << /0 << /6 << /1 20.0 /6 0.5 >> >> >> /1 4 >> << /0 << /0 << /6 << /1 10.0 >> >> >> /1 5 >> ] >>";
+        let texts = |kerns: &[u8]| Texts {
+            stories: vec![read(&[b"/0 << /0 (Wave tea\r) ", styles, b" ", kerns, b" >> /1 << /0 [ << /0 0 >> ] >>"].concat()).unwrap()],
+            fonts: vec![],
+            defaults: Val::Dict(BTreeMap::new()),
+            para_defaults: Val::Dict(BTreeMap::new()),
+            char_sheets: vec![],
+            para_sheets: vec![],
+            para_style_names: vec![],
+            frames: vec![read(b"/0 << /0 [ 0 0 ] /2 << /0 0 >> >>").unwrap()],
+        };
+        let text = |kerns: &[u8]| -> TextObject {
+            let node = texts(kerns).story(0).unwrap().node(NodeId(1), 0, (0.0, 0.0), Affine::IDENTITY).unwrap();
+            let NodeKind::Text(t) = node.kind else { panic!("type") };
+            *t
+        };
+        let runs = |kerns: &[u8]| -> Vec<(String, f64, Option<f64>)> {
+            text(kerns).runs.iter().map(|r| (r.text.clone(), r.style.size, r.style.kerning)).collect()
+        };
+        let run = |text: &str, size: f64, kerning: Option<f64>| (text.to_string(), size, kerning);
+        // "W" -140, "av" none, "e t" 80 across the style runs, "e" a value that can't be read, "a" none.
+        let kerned: &[u8] = b"/8 << /0 [ << /0 << /0 -140 >> /1 1 >> << /0 << >> /1 2 >> << /0 << /0 80 >> /1 3 >> \
+            << /0 << /0 (x) >> /1 1 >> << /0 << >> /1 2 >> ] >>";
+        assert_eq!(
+            runs(kerned),
+            [run("W", 20.0, Some(-140.0)), run("av", 20.0, None), run("e", 20.0, Some(80.0)), run(" t", 10.0, Some(80.0)), run("ea", 10.0, None)]
+        );
+        // Without the key, or with no value in it, the style runs stay as they are.
+        let plain = [run("Wave", 20.0, None), run(" tea", 10.0, None)];
+        assert_eq!(runs(b""), plain);
+        assert_eq!(runs(b"/8 << /0 [ << /0 << >> /1 9 >> ] >>"), plain);
+        // Values out of range keep the automatic kerning, and a length that can't be read ends the runs.
+        let out_of_range: &[u8] = b"/8 << /0 [ << /0 << /0 1e9 >> /1 1 >> << /0 << /0 NaN >> /1 1 >> << /0 << /0 60 >> /1 1 >> ] >>";
+        assert_eq!(runs(out_of_range)[..2], [run("Wa", 20.0, None), run("v", 20.0, Some(60.0))]);
+        for bad in [b"-1".as_slice(), b"1.5", b"(1)", b"NaN"] {
+            let k = [b"/8 << /0 [ << /0 << /0 60 >> /1 1 >> << /0 << /0 60 >> /1 ".as_slice(), bad, b" >> << /0 << /0 60 >> /1 2 >> ] >>"].concat();
+            assert_eq!(runs(&k), [run("W", 20.0, Some(60.0)), run("ave", 20.0, None), run(" tea", 10.0, None)], "{}", String::from_utf8_lossy(bad));
+        }
+        // Laid out, the space after "W" is 140 thousandths of the em tighter than with a value of
+        // 0, of the em as the run's Horizontal Scale (50%) draws it.
+        let db = vectnor_text::FontDb::global();
+        let gap = |t: &TextObject| {
+            let laid = vectnor_text::layout(db, t);
+            laid.glyphs[1].origin.x - laid.glyphs[0].origin.x
+        };
+        let (with, zero) = (gap(&text(kerned)), gap(&text(b"/8 << /0 [ << /0 << /0 0 >> /1 1 >> ] >>")));
+        assert!((zero - with - 0.14 * 20.0 * 0.5).abs() < 1e-6, "{with} {zero}");
+    }
+
+    #[test]
+    fn manual_kerning_reads_at_most_its_limit_of_runs() {
+        let dict = |entries: Vec<(&str, Val)>| Val::Dict(entries.into_iter().map(|(k, v)| (k.to_string(), v)).collect());
+        // One character each, the values alternating, so no two neighbouring runs are one.
+        let run = |i: usize| dict(vec![("0", dict(vec![("0", Val::Num(if i.is_multiple_of(2) { 10.0 } else { 20.0 }))])), ("1", Val::Num(1.0))]);
+        let list = dict(vec![("0", Val::List((0..MAX_KERN_RUNS + 2).map(run).collect()))]);
+        let kerns = manual_kerning(Some(&list));
+        assert_eq!(kerns.len(), MAX_KERN_RUNS);
+        assert_eq!(kerns.iter().map(|(n, _)| n).sum::<usize>(), MAX_KERN_RUNS);
+        assert_eq!(kerns.last(), Some(&(1, Some(20.0))));
+    }
+    #[test]
+    fn manual_kerning_preserves_indic_joiners_and_supplementary_characters() {
+        let source = "క్షి క్\u{200d}ష క్\u{200c}ష 😀";
+        let chars: Vec<char> = source.chars().collect();
+        // Kerning and style boundaries deliberately cross combining sequences. The source is
+        // preserved byte-for-byte; shaping still receives the original run context.
+        let kerns = [(1, Some(-40.0)), (2, None), (usize::MAX, Some(20.0))];
+        let mut walk = Kerns::new(&kerns);
+        let mut runs = Vec::new();
+        walk.split(&chars, 0, 2, &CharStyle::default(), &mut runs);
+        walk.split(&chars, 2, chars.len(), &CharStyle { size: 20.0, ..Default::default() }, &mut runs);
+        assert_eq!(runs.iter().map(|r| r.text.as_str()).collect::<String>(), source);
+        assert_eq!(runs.iter().map(|r| r.text.chars().count()).sum::<usize>(), chars.len());
+        assert_eq!(runs.last().unwrap().style.kerning, Some(20.0));
+        let mut text = TextObject::point(Point::ZERO, "", CharStyle::default());
+        text.runs = runs;
+        let laid = vectnor_text::layout(vectnor_text::FontDb::global(), &text);
+        assert!(laid.glyphs.iter().all(|g| g.origin.x.is_finite() && g.origin.y.is_finite()));
+        for run in &mut text.runs {
+            run.style.kerning = None;
+        }
+        let plain = vectnor_text::layout(vectnor_text::FontDb::global(), &text);
+        let clusters = |l: &vectnor_text::TextLayout| l.glyphs.iter().map(|g| (g.gid, g.byte, g.len)).collect::<Vec<_>>();
+        assert_eq!(clusters(&laid), clusters(&plain), "manual spacing must preserve Indic glyph substitutions and source clusters");
+    }
+    #[test]
+    fn named_paragraph_sheets_keep_names_associations_overrides_and_flattened_parents() {
+        let para_sheets = vec![
+            read(b"/0 (Normal, localized) /5 << /2 1 >>").unwrap(),
+            read(b"/0 (Heading) /5 << /1 2 >> /6 2").unwrap(),
+            read(b"/0 (Parent) /5 << /2 8 /30 << /0 [ << /0 10 >> ] >> >> /6 3").unwrap(),
+            read(b"/0 (Cycle) /5 << /5 3 >> /6 2").unwrap(),
+        ];
+        let texts = Texts {
+            stories: vec![],
+            fonts: vec![],
+            defaults: Val::Dict(BTreeMap::new()),
+            para_defaults: Val::Dict(BTreeMap::new()),
+            char_sheets: vec![],
+            para_sheets: para_sheets.clone(),
+            para_style_names: paragraph_style_names(&para_sheets),
+            frames: vec![],
+        };
+        let style = |run: &[u8]| para_style(&texts.para(Some(&read(run).unwrap())), 1.0);
+        let effective = style(b"/5 << /2 19 >> /6 1");
+        assert_eq!(effective.style_name.as_deref(), Some("Heading"));
+        assert_eq!((effective.left_indent, effective.first_line_indent, effective.space_after), (19.0, 2.0, 3.0));
+        assert_eq!(style(b"/5 << >> /6 0").style_name, None);
+        assert_eq!(style(b"/5 << /2 19 >>").style_name, None);
+
+        let defs = texts.paragraph_style_defs(1.0, &HashMap::new());
+        let heading = defs.iter().find(|def| def.name == "Heading").unwrap();
+        assert_eq!(heading.attrs.get("left_indent").and_then(|v| v.as_f64()), Some(8.0));
+        assert_eq!(heading.attrs.get("first_line_indent").and_then(|v| v.as_f64()), Some(2.0));
+        assert_eq!(heading.attrs.get("space_after").and_then(|v| v.as_f64()), Some(3.0));
+        assert_eq!(defs.first().map(|def| def.name.as_str()), Some(NORMAL_PARA_STYLE));
+        assert_eq!(defs.len(), 4);
+
+        let mut texts = texts;
+        texts.bound_named_paragraph_tabs(1);
+        let names: Vec<_> = texts.paragraph_style_defs(1.0, &HashMap::new()).into_iter().map(|def| def.name).collect();
+        assert_eq!(names, [NORMAL_PARA_STYLE, "Heading"]);
+        let parent = texts.para(Some(&read(b"/5 << >> /6 2").unwrap()));
+        assert!(parent.style_name.is_none());
+        assert_eq!(parent.tabs.len(), 1);
+    }
+
+    #[test]
+    fn duplicate_paragraph_style_names_are_not_bound() {
+        let sheets = vec![
+            read(b"/0 (Normal)").unwrap(),
+            read(b"/0 (Shared) /5 << /2 4 >>").unwrap(),
+            read(b"/0 (Shared) /5 << /2 9 >>").unwrap(),
+            read(b"/0 ([Normal Paragraph Style])").unwrap(),
+            read(format!("/0 ({})", "x".repeat(MAX_PARA_STYLE_NAME_BYTES + 1)).as_bytes()).unwrap(),
+        ];
+        let names = paragraph_style_names(&sheets);
+        assert_eq!(names[0].as_deref(), Some(NORMAL_PARA_STYLE));
+        assert!(names[1..].iter().all(Option::is_none));
+    }
+    #[test]
+    fn style_scale_votes_ignore_empty_frames_and_count_each_object_once() {
+        let make = |content: &str| {
+            let mut t = TextObject::point(Point::ZERO, content, CharStyle::default());
+            t.para.style_name = Some("Heading".into());
+            t
+        };
+        let mut many = make("one\ntwo");
+        many.paras = vec![many.para.clone(); 20];
+        let (one, empty) = (make("one"), make(""));
+        assert_eq!(linked_own_scales([(2.0, &many), (1.0, &one), (2.0, &empty)]).unwrap()["Heading"], 1.0);
+        for scales in [[2.0, 0.5], [0.5, 2.0]] {
+            assert_eq!(linked_own_scales(scales.map(|s| (s, &one))).unwrap()["Heading"], 0.5);
+        }
+        assert_eq!(linked_own_scales([(2.0, &one), (2.0 + 1e-10, &one), (1.0, &one)]).unwrap()["Heading"], 2.0);
+        assert!(linked_own_scales([(f64::NAN, &one), (-1.0, &one), (0.0, &one)]).unwrap().is_empty());
+        assert!(linked_scales_with_budget([(1.0, &one), (2.0, &one)], 1).is_none());
+    }
+
+    #[test]
+    fn source_scaling_preserves_area_geometry_and_first_baseline() {
+        let mut t = frame_reader(b"/0 [<< /0 << /1 << /0 [10 20 10 20 110 80 110 80] >> /2 << /0 1 /2 [2 0 0 2 7 9] >> >> >>]");
+        t.stories = vec![
+            read(
+                b"/0 << /0 (Text\r) /5 << /0 [<< /0 << /0 << /5 << /2 8 /30 << /0 [<< /0 10 >>] >> >> >> >> /1 5 >>] >> >> \
+            /1 << /0 [<< /0 0 >>] /2 [<< /99 /F /0 << /0 [10 20] >> /6 [<< /99 /L /0 << /0 [0 12] >> /6 [<< /99 /S >>] >>] >>] >>",
+            )
+            .unwrap(),
+        ];
+        let story = t.story(0).unwrap();
+        let node = story.node(NodeId(1), 0, (0.0, 0.0), Affine::new([1.0, 0.0, 0.0, -1.0, 0.0, 0.0])).unwrap();
+        let NodeKind::Text(text) = node.kind else { panic!("text") };
+        let TextKind::Area { frame } = text.kind else { panic!("area") };
+        let bounds = frame.bounds().unwrap();
+        assert_eq!((bounds.width(), bounds.height()), (200.0, 120.0));
+        assert_eq!(text.area.first_baseline, FirstBaseline::Fixed);
+        assert_eq!(text.area.first_baseline_min, 24.0);
+        assert_eq!(text.runs[0].style.size, 24.0);
+        assert_eq!(text.para.left_indent, 16.0);
+        assert_eq!(text.para.tabs[0].position, 20.0);
+    }
+
+    #[test]
+    fn source_scale_and_document_scale_are_applied_once_to_paragraphs() {
+        let mut t = frame_reader(b"/0 [<< /0 << /2 << /0 0 /2 [2 0 0 2 0 0] >> >> >>]");
+        t.para_sheets = vec![read(b"/0 (Normal)").unwrap(), read(b"/0 (Heading) /5 << /2 8 /30 << /0 [<< /0 10 >>] >> >>").unwrap()];
+        t.para_style_names = paragraph_style_names(&t.para_sheets);
+        t.stories = vec![read(b"/0 << /0 (Text\r) /5 << /0 [<< /0 << /0 1 >> /1 5 >>] >> >> /1 << /0 [<< /0 0 >>] >>").unwrap()];
+        let story = t.story(0).unwrap();
+        let node = story.node(NodeId(1), 0, (0.0, 0.0), Affine::new([2.0, 0.0, 0.0, -2.0, 0.0, 0.0])).unwrap();
+        let NodeKind::Text(text) = node.kind else { panic!("text") };
+        assert_eq!(text.runs[0].style.size, 48.0);
+        assert_eq!(text.para.left_indent, 32.0);
+        assert_eq!(text.para.tabs[0].position, 40.0);
+        let scales = linked_own_scales([(story.own_scale(0).unwrap(), &*text)]).unwrap();
+        let defs = t.paragraph_style_defs(2.0, &scales);
+        assert_eq!(defs[1].attrs, text.para.style_attrs());
+    }
+
+    #[test]
+    fn name_and_catalog_tab_budgets_keep_effective_formatting_unbound() {
+        let mut name = Some("Heading".into());
+        assert!(bound_style_name(&mut name, &mut 1));
+        assert_eq!(name, None);
+        let mut t = frame_reader(b"/0 []");
+        let stops: String = (0..MAX_TABS + 1).map(|i| format!("<< /0 {i} >>")).collect();
+        t.para_sheets = vec![read(b"/0 (Normal)").unwrap(), read(format!("/0 (Heading) /5 << /2 8 /30 << /0 [{stops}] >> >>").as_bytes()).unwrap()];
+        t.para_style_names = paragraph_style_names(&t.para_sheets);
+        t.bound_named_paragraph_tabs(MAX_PARA_STYLE_TABS);
+        let para = t.para(Some(&Val::Num(1.0)));
+        assert_eq!(para.style_name, None);
+        assert_eq!(para.left_indent, 8.0);
+        assert_eq!(para.tabs.len(), MAX_TABS);
+        assert_eq!(t.paragraph_style_defs(1.0, &HashMap::new()).len(), 1);
+        for bad in [-1.0, 1.5, f64::MAX, f64::NAN] {
+            assert!(t.para(Some(&Val::Num(bad))).style_name.is_none());
+        }
+    }
+    #[test]
+    fn taking_values_preserves_storage_and_non_list_fallbacks() {
+        let mut root = read(b"/1 [ (a story) << /0 (its frame) >> ] /2 (defaults)").unwrap();
+        let list = root.get("1").unwrap().list().as_ptr();
+        let string = root.get("2").unwrap().str().unwrap().as_ptr();
+        let moved = root.take("1").unwrap().into_list();
+        assert_eq!(moved.as_ptr(), list);
+        let Some(Val::Str(defaults)) = root.take("2") else { panic!("string") };
+        assert_eq!(defaults.as_ptr(), string);
+        assert_eq!(root, Val::Dict(BTreeMap::new()));
+        assert_eq!(root.take("missing"), None);
+        assert_eq!(Val::Num(1.0).take("1"), None);
+        assert!(Val::Str("x".into()).into_list().is_empty());
+    }
+
+    // The pre-optimization extraction remains an independent compatibility oracle.
+    fn copied_document(doc: &Val) -> Option<Texts> {
+        let fonts = doc
+            .get("0")?
+            .get("1")?
+            .get("0")?
+            .list()
+            .iter()
+            .map(|f| {
+                f.get("0")
+                    .and_then(|f| f.get("0"))
+                    .and_then(|f| f.get("0"))
+                    .and_then(Val::str)
+                    .filter(|name| name.len() <= MAX_FONT_NAME)
+                    .unwrap_or_default()
+                    .to_string()
+            })
+            .collect();
+        let main = doc.get("1")?;
+        let sheets = |key: &str| -> Vec<Val> {
+            doc.get("0")
+                .and_then(|d| d.get(key))
+                .and_then(|s| s.get("0"))
+                .map(Val::list)
+                .unwrap_or_default()
+                .iter()
+                .take(MAX_SHEETS)
+                .map(|s| s.get("0").cloned().unwrap_or(Val::Dict(BTreeMap::new())))
+                .collect()
+        };
+        let para_sheets = sheets("6");
+        let mut result = Texts {
+            stories: main.get("1")?.list().to_vec(),
+            fonts,
+            defaults: main.get("2")?.clone(),
+            para_defaults: main.get("3").cloned().unwrap_or(Val::Dict(BTreeMap::new())),
+            char_sheets: sheets("5"),
+            para_style_names: paragraph_style_names(&para_sheets),
+            para_sheets,
+            frames: doc.get("0")?.get("8")?.get("0")?.list().to_vec(),
+        };
+        result.bound_named_paragraph_tabs(MAX_PARA_STYLE_TABS);
+        Some(result)
+    }
+
+    #[test]
+    fn owned_text_parts_match_copying_for_missing_wrongly_typed_and_named_paths() {
+        use crate::import::tests_native::{native_with_text, text_document, unsplit_document};
+        let plain = text_document(&[("First story", 0, (10.0, 20.0), (1.0, 2.0), 0.0), ("Second longer story", 1, (30.0, 40.0), (3.0, 4.0), 0.0)]);
+        let full = plain
+            .replacen(
+                "/8 << /0 [",
+                "/5 << /0 [ << /0 << /0 (Normal) /6 << /1 9.0 >> >> >> ] >> /6 << /0 [ << /0 << /0 (Body) /5 << /0 2 >> >> >> ] >> /8 << /0 [",
+                1,
+            )
+            .replacen("/2 << /1 12.0 >>", "/2 << /1 12.0 /77 (owned defaults) >> /3 << /0 2 >>", 1);
+        let named = "/DocumentResources << /FontSet << /Resources [] >> /TextFrameSet << /Resources [] >> >> /DocumentObjects << /TextObjects [] /OriginalNormalStyleFeatures << /FontSize 13 >> >>";
+        let cases = [
+            (full.clone(), true),
+            (plain, true),
+            (named.to_string(), true),
+            (full.replacen("\n/1 << /1 [", "\n/1 << /1 5 /7 [", 1), true),
+            (full.replacen("/8 << /0 [", "/8 << /0 5 /7 [", 1), true),
+            (full.replacen("/2 << /1 12.0 /77 (owned defaults) >>", "", 1), false),
+            (full.replacen("/8 << /0 [", "/9 << /0 [", 1), false),
+            (full.replacen("\n/1 << /1 [", "\n/1 << /7 [", 1), false),
+            (full.replacen("/0 << /1 << /0 [", "/0 << /1 << /7 [", 1), false),
+        ];
+        for (data, reads) in cases {
+            let doc = names::numbered(read(data.as_bytes()).unwrap());
+            let copied = copied_document(&doc);
+            assert_eq!(copied.is_some(), reads, "{data}");
+            let moved = Texts::from_document(doc);
+            assert_eq!(moved, copied, "{data}");
+            let source = native_with_text("", &unsplit_document(&data));
+            assert_eq!(Texts::read(source.as_bytes()), copied);
+        }
+        let doc = names::numbered(read(full.as_bytes()).unwrap());
+        let stories = doc.get("1").unwrap().get("1").unwrap().list().as_ptr();
+        let frames = doc.get("0").unwrap().get("8").unwrap().get("0").unwrap().list().as_ptr();
+        let defaults = doc.get("1").unwrap().get("2").unwrap().get("77").unwrap().str().unwrap().as_ptr();
+        let t = Texts::from_document(doc).unwrap();
+        assert_eq!(t.stories.as_ptr(), stories);
+        assert_eq!(t.frames.as_ptr(), frames);
+        assert_eq!(t.defaults.get("77").unwrap().str().unwrap().as_ptr(), defaults);
+    }
+    #[test]
+    fn owned_parts_timing_keeps_large_document_values_equal() {
+        let large = std::env::var_os("VECTNOR_AI_CACHE_BENCH").is_some();
+        let n = if large { 2000 } else { 16 };
+        let text = "A synthetic story with enough characters to expose tree copies. ".repeat(4);
+        let specs: Vec<_> = (0..n).map(|_| (text.as_str(), 0, (8191.5, 8191.5), (0.0, 0.0), 0.0)).collect();
+        let source = crate::import::tests_native::text_document(&specs);
+        let extract = |moving: bool| {
+            let doc = names::numbered(read(source.as_bytes()).unwrap());
+            if moving { Texts::from_document(doc).unwrap() } else { copied_document(&doc).unwrap() }
+        };
+        let mut copy_ms = vec![];
+        let mut move_ms = vec![];
+        for round in 0..if large { 9 } else { 2 } {
+            let order = if round % 2 == 0 { [false, true] } else { [true, false] };
+            let mut values = vec![];
+            for moving in order {
+                let start = std::time::Instant::now();
+                let value = extract(moving);
+                let ms = start.elapsed().as_secs_f64() * 1000.0;
+                if round >= 2 {
+                    if moving { move_ms.push(ms) } else { copy_ms.push(ms) }
+                }
+                values.push(value);
+            }
+            assert_eq!(values[0], values[1]);
+            assert_eq!(values[0].stories.len(), n);
+            assert_eq!(values[0].frames.len(), n);
+        }
+        if large {
+            eprintln!(
+                "AI_PART_OWNERSHIP_BENCH stories={n} source_bytes={} copy_ms={copy_ms:?} move_ms={move_ms:?}; wall clock, alternating, two warmup pairs",
+                source.len()
+            );
+        }
     }
 }

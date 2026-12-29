@@ -14,13 +14,13 @@ use std::sync::Arc;
 
 use kurbo::{Point, Rect, Shape};
 use vectnor_color::BlendMode;
-use vectnor_doc::{AppearanceItem, Justify, Node, NodeId, NodeKind, TextKind, TextObject, TextRun};
+use vectnor_doc::{AppearanceItem, FileFont, FileFonts, Justify, Node, NodeId, NodeKind, TextKind, TextObject, TextRun};
 use vectnor_geom::shapes;
 
 use crate::import_text::LineFacts;
 
 /// Rebuild the type among `nodes` (and in their groups) from what its lines tell (`lines`).
-pub(crate) fn rebuild(nodes: &mut Vec<Arc<Node>>, lines: &HashMap<NodeId, LineFacts>) {
+pub(crate) fn rebuild(nodes: &mut Vec<Arc<Node>>, lines: &HashMap<NodeId, LineFacts>, paragraphs: bool) {
     if lines.is_empty() {
         return;
     }
@@ -28,11 +28,13 @@ pub(crate) fn rebuild(nodes: &mut Vec<Arc<Node>>, lines: &HashMap<NodeId, LineFa
         if n.children().is_some_and(|c| !c.is_empty())
             && let Some(children) = Arc::make_mut(n).children_mut()
         {
-            rebuild(children, lines);
+            rebuild(children, lines, paragraphs);
         }
     }
     join_strokes(nodes, lines);
-    join_paragraphs(nodes, lines);
+    if paragraphs {
+        join_paragraphs(nodes, lines);
+    }
 }
 
 /// The stroke paths `nodes` draw when they are the outlines of the glyphs whose ink boxes are
@@ -151,7 +153,18 @@ fn block(nodes: &[Arc<Node>], lines: &HashMap<NodeId, LineFacts>) -> (usize, Opt
 /// Lines `nodes` of block `b` as one area type object, aligned left or justified, when laying it
 /// out breaks its lines where the file does.
 fn area_type(nodes: &[Arc<Node>], lines: &HashMap<NodeId, LineFacts>, b: &Block) -> Option<TextObject> {
-    let texts: Vec<(&TextObject, &LineFacts)> = nodes.iter().map(|n| line(n, lines)).collect::<Option<_>>()?;
+    let source: Vec<(&TextObject, &LineFacts)> = nodes.iter().map(|n| line(n, lines)).collect::<Option<_>>()?;
+    let paragraph: Vec<TextObject> = source
+        .iter()
+        .map(|(t, f)| {
+            let mut t = (*t).clone();
+            if let Some(runs) = &f.paragraph_runs {
+                t.runs = runs.clone();
+            }
+            t
+        })
+        .collect();
+    let texts: Vec<(&TextObject, &LineFacts)> = paragraph.iter().zip(&source).map(|(t, (_, f))| (t, *f)).collect();
     let (first, _) = texts.first()?;
     let size = first.first_style().size;
     // Each line's tracking (a line with spaces tracked apart was set by hand).
@@ -160,7 +173,13 @@ fn area_type(nodes: &[Arc<Node>], lines: &HashMap<NodeId, LineFacts>, b: &Block)
         .map(|(t, _)| {
             let mut all = t.runs.iter().map(|r| r.style.tracking);
             let one = all.next()?;
-            all.all(|x| x == one).then_some(one)
+            if !t.file_fonts_in_use().is_empty() {
+                let mut v: Vec<f64> = t.runs.iter().map(|r| r.style.tracking).collect();
+                v.sort_by(f64::total_cmp);
+                v.get(v.len() / 2).copied()
+            } else {
+                all.all(|x| x == one).then_some(one)
+            }
         })
         .collect::<Option<_>>()?;
     let median = |mut v: Vec<f64>| {
@@ -195,7 +214,9 @@ fn laid_out(texts: &[(&TextObject, &LineFacts)], b: &Block, justify: Justify, wi
     for (k, (t, f)) in texts.iter().enumerate() {
         for r in &t.runs {
             let mut style = r.style.clone();
-            style.tracking = tracking;
+            if t.file_fonts_in_use().is_empty() || justify != Justify::Left {
+                style.tracking = tracking;
+            }
             style.leading = explicit.then_some((b.leading * 1000.0).round() / 1000.0);
             match runs.last_mut() {
                 Some(last) if last.style == style => last.text.push_str(&r.text),
@@ -211,6 +232,30 @@ fn laid_out(texts: &[(&TextObject, &LineFacts)], b: &Block, justify: Justify, wi
     }
     let mut t = (*first).clone();
     t.runs = runs;
+    // The fonts the file carries that draw the lines draw them as one object too.
+    let mut fonts: Vec<FileFont> = vec![];
+    for f in texts.iter().flat_map(|(t, _)| t.file_fonts_in_use()) {
+        if !fonts.contains(f) {
+            fonts.push(f.clone());
+        }
+    }
+    t.file_fonts = (!fonts.is_empty()).then(|| {
+        let resources = fonts
+            .iter()
+            .take(vectnor_doc::MAX_FILE_FONTS)
+            .filter_map(|font| {
+                texts
+                    .iter()
+                    .find_map(|(line, _)| {
+                        line.file_fonts_in_use().iter().any(|f| f.key == font.key).then(|| line.file_fonts.as_ref()?.face(&font.key)).flatten()
+                    })
+                    .map(|face| (font.key.clone(), face))
+            })
+            .collect();
+        let mut kept = FileFonts::new(fonts, &t.plain_text());
+        kept.bind(resources);
+        Box::new(kept)
+    });
     t.para.justify = justify;
     t.para.space_before = b.space;
     let last = b.ys.last().copied()?;
@@ -223,11 +268,21 @@ fn laid_out(texts: &[(&TextObject, &LineFacts)], b: &Block, justify: Justify, wi
     let plain = t.plain_text();
     let same = !laid.overflow
         && laid.lines.len() == texts.len()
-        && laid.lines.iter().zip(texts).zip(&b.ys).all(|((l, (line, f)), y)| {
+        && laid.lines.iter().zip(texts).zip(&b.ys).enumerate().all(|(line_index, ((l, (line, f)), y))| {
             let text = plain.get(l.start..l.end).unwrap_or_default();
             text.trim() == line.plain_text().trim()
                 && (l.baseline - y).abs() <= size * 0.05
                 && (justify != Justify::JustifyLeft || !f.wraps || (l.x1 - f.length).abs() <= size * 0.05)
+                && (line.file_fonts_in_use().is_empty() || {
+                    // A recovered frame must retain each carried glyph, not just its line ends.
+                    let original = vectnor_text::layout(db, line);
+                    let visible = |text: &str, byte| text.get(byte..).and_then(|s| s.chars().next()).is_some_and(|c| !c.is_whitespace());
+                    let own: Vec<_> = laid.glyphs.iter().filter(|g| g.line == line_index && visible(&plain, g.byte)).collect();
+                    let source = line.plain_text();
+                    let original: Vec<_> = original.glyphs.iter().filter(|g| visible(&source, g.byte)).collect();
+                    own.len() == original.len()
+                        && own.iter().zip(&original).all(|(a, b)| (t.xf * a.origin - line.xf * b.origin).hypot() <= size * 0.005)
+                })
         });
     t.cached_bounds = Some(laid.bounds);
     same.then_some(t)

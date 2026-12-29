@@ -139,6 +139,7 @@ fn to_attrs<T: Serialize>(v: &T) -> Map<String, Value> {
 /// from a style instead leaves the text's own value alone.
 pub fn char_attrs(v: &CharStyle) -> Map<String, Value> {
     let mut m = to_attrs(v);
+    m.remove("glyphAlternate");
     for (k, x) in [
         ("font_version", json!(v.font_version)),
         ("leading", json!(v.leading)),
@@ -153,6 +154,10 @@ pub fn char_attrs(v: &CharStyle) -> Map<String, Value> {
         ("position", json!(v.position)),
         ("small_caps", json!(v.small_caps)),
         ("charAlign", json!(v.char_align)),
+        ("tateChuYoko", json!(v.tate_chu_yoko)),
+        ("standardVerticalRoman", json!(v.standard_vertical_roman)),
+        ("tcyUpDown", json!(v.tcy_up_down)),
+        ("tcyLeftRight", json!(v.tcy_left_right)),
         ("language", json!(v.language)),
     ] {
         m.insert(k.into(), x);
@@ -164,19 +169,7 @@ pub fn char_attrs(v: &CharStyle) -> Map<String, Value> {
 /// JSON leaves out at their defaults (the Every-line Composer, no tab
 /// stops, Auto direction…) are written out, as [`char_attrs`] does for characters.
 pub fn para_attrs(v: &ParaStyle) -> Map<String, Value> {
-    let mut m = to_attrs(v);
-    for (k, x) in [
-        ("composer", json!(v.composer)),
-        ("tabs", json!(v.tabs)),
-        ("mojikumi", json!(v.mojikumi)),
-        ("direction", json!(v.direction)),
-        ("leading_model", json!(v.leading_model)),
-        ("burasagari", json!(v.burasagari)),
-        ("kinsoku", json!(v.kinsoku)),
-    ] {
-        m.insert(k.into(), x);
-    }
-    m
+    v.style_attrs()
 }
 
 /// Every attribute name `T` reads, including those its JSON leaves out at their defaults (Auto
@@ -215,6 +208,9 @@ fn with_attrs<T: Serialize + DeserializeOwned>(base: &T, attrs: &Map<String, Val
     }
     let names = attr_names::<T>();
     for (k, v) in attrs {
+        if k == "glyphAlternate" {
+            return Err(bad(cmd, "glyphAlternate is a character choice, not a reusable style attribute"));
+        }
         // Not only the keys `base` writes: those at their defaults (Auto leading…) are left out.
         if !m.contains_key(k) && !names.contains(&k.as_str()) {
             return Err(bad(cmd, format!("unknown attribute `{k}`")));
@@ -238,6 +234,9 @@ fn restyle<T: Serialize + DeserializeOwned + Clone>(
     let mut m = attrs(cur);
     if let Some(name) = full.get("style_name") {
         m.insert("style_name".into(), name.clone());
+    }
+    if let Some(choice) = full.get("glyphAlternate") {
+        m.insert("glyphAlternate".into(), choice.clone());
     }
     for (k, v) in new {
         if old.get(k).is_none_or(|o| m.get(k) == Some(o)) {
@@ -355,6 +354,7 @@ fn attrs_param(p: &Value, kind: Kind, verb: &str) -> Result<Option<Map<String, V
                     if let Some(language) = &st.language {
                         st.language = vectnor_doc::setup::char_language(language).map_err(|e| bad(&c, e))?.map(str::to_string);
                     }
+                    (st.tcy_up_down, st.tcy_left_right) = st.tcy_offsets();
                     char_attrs(&st)
                 }
                 Kind::Para => para_attrs(&with_attrs(&ParaStyle::default(), m, &c)?),
@@ -820,9 +820,11 @@ mod tests {
         s.execute("text.setFormat", &json!({"ids": [source], "kerning": "auto", "charAlign": "romanBaseline"})).unwrap();
         s.execute("charStyle.redefine", &json!({"name": "Body", "id": source})).unwrap();
         assert_eq!((kerning(&s), aligns(&s)), ([None, None, Some(60.0)], [CharAlign::RomanBaseline; 3]));
-        assert_eq!(defined(&s, 0), settable::<CharStyle>(), "Redefine captures every attribute");
+        let mut reusable = settable::<CharStyle>();
+        reusable.remove("glyphAlternate");
+        assert_eq!(defined(&s, 0), reusable, "Redefine captures every reusable attribute");
         s.execute("charStyle.new", &json!({"name": "Copy", "id": local})).unwrap();
-        assert_eq!(defined(&s, 1), settable::<CharStyle>(), "New captures every attribute");
+        assert_eq!(defined(&s, 1), reusable, "New captures every reusable attribute");
         s.execute("charStyle.setAttrs", &json!({"name": "Body", "attrs": {"kerning": 10, "charAlign": "emBoxTop"}})).unwrap();
         assert_eq!((kerning(&s), aligns(&s)), ([Some(10.0), Some(10.0), Some(60.0)], [CharAlign::EmBoxTop; 3]));
         s.execute("charStyle.setAttrs", &json!({"name": "Body", "attrs": {"charAlign": "romanBaseline"}})).unwrap();
@@ -866,5 +868,79 @@ mod tests {
         let d = s.doc().unwrap().doc.clone();
         let back = vectnor_format::load(&vectnor_format::save(&d, false)).unwrap();
         assert_eq!(back.para_styles, d.para_styles);
+    }
+    #[test]
+    fn captured_character_style_excludes_a_one_character_glyph_choice() {
+        let style = CharStyle {
+            glyph_alternate: Some(vectnor_doc::GlyphChoice { ch: 'a', gid: 42, font: "Test-Regular".into(), version: "1".into() }),
+            ..Default::default()
+        };
+        assert!(!char_attrs(&style).contains_key("glyphAlternate"));
+        assert!(style.glyph_alternate.is_some(), "the selected text keeps its direct glyph choice");
+    }
+
+    #[test]
+    fn character_style_edit_keeps_a_linked_runs_glyph_choice() {
+        let (mut s, id) = session_with_text("Styled");
+        s.execute("charStyle.new", &json!({"name": "Body", "attrs": {"size": 24}})).unwrap();
+        s.execute("charStyle.apply", &json!({"name": "Body", "id": id})).unwrap();
+        let choice = vectnor_doc::GlyphChoice { ch: 'S', gid: 42, font: "Test-Regular".into(), version: "1".into() };
+        if let Some(NodeKind::Text(t)) = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc).node_mut(NodeId(id)).map(|n| &mut n.kind) {
+            t.runs[0].style.glyph_alternate = Some(choice.clone());
+        }
+        s.execute("charStyle.setAttrs", &json!({"name": "Body", "to": "Body", "attrs": {"size": 18}})).unwrap();
+        let run = &runs(&s, id)[0];
+        assert_eq!((run.style.style_name.as_deref(), run.style.size), (Some("Body"), 18.0));
+        assert_eq!(run.style.glyph_alternate, Some(choice), "the style edit keeps the run's own glyph choice");
+    }
+
+    #[test]
+    fn character_style_attributes_refuse_a_glyph_choice() {
+        let (mut s, _) = session_with_text("Styled");
+        let choice = json!({"ch": "S", "gid": 42, "font": "Test-Regular", "version": "1"});
+        let err = s.execute("charStyle.new", &json!({"name": "Body", "attrs": {"size": 24, "glyphAlternate": choice}})).unwrap_err();
+        assert!(err.to_string().contains("glyphAlternate"), "{err}");
+        s.execute("charStyle.new", &json!({"name": "Body", "attrs": {"size": 24}})).unwrap();
+        let err = s.execute("charStyle.setAttrs", &json!({"name": "Body", "to": "Body", "attrs": {"glyphAlternate": choice}})).unwrap_err();
+        assert!(err.to_string().contains("glyphAlternate"), "{err}");
+    }
+}
+
+#[cfg(test)]
+mod vertical_control_tests {
+    use super::*;
+
+    #[test]
+    fn captured_vertical_defaults_redefine_users_and_style_offsets_are_bounded() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width":400,"height":300})).unwrap();
+        let source = s
+            .execute(
+                "text.create",
+                &json!({"x":20,"y":50,"text":"AB","tateChuYoko":true,"standardVerticalRoman":true,"tcyUpDown":4,"tcyLeftRight":7}),
+            )
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
+        let other = s.execute("text.create", &json!({"x":100,"y":50,"text":"CD"})).unwrap()["id"].as_u64().unwrap();
+        s.execute("charStyle.new", &json!({"id":source,"name":"Vertical"})).unwrap();
+        s.execute("charStyle.apply", &json!({"ids":[source,other],"name":"Vertical"})).unwrap();
+        s.execute("text.setFormat", &json!({"id":source,"tateChuYoko":false,"standardVerticalRoman":false,"tcyUpDown":0,"tcyLeftRight":0})).unwrap();
+        s.execute("charStyle.redefine", &json!({"id":source,"name":"Vertical"})).unwrap();
+        let doc = &s.doc().unwrap().doc;
+        let attrs = &doc.char_styles[0].attrs;
+        for key in ["tateChuYoko", "standardVerticalRoman"] {
+            assert_eq!(attrs.get(key), Some(&json!(false)));
+        }
+        for key in ["tcyUpDown", "tcyLeftRight"] {
+            assert_eq!(attrs.get(key), Some(&json!(0.0)));
+        }
+        let NodeKind::Text(t) = &doc.node(NodeId(other)).unwrap().kind else { panic!("text") };
+        assert!(!t.first_style().tate_chu_yoko && !t.first_style().standard_vertical_roman);
+        assert_eq!(t.first_style().tcy_offsets(), (0.0, 0.0));
+        s.execute("charStyle.setAttrs", &json!({"name":"Vertical","attrs":{"tcyUpDown":1e99,"tcyLeftRight":-1e99}})).unwrap();
+        let attrs = &s.doc().unwrap().doc.char_styles[0].attrs;
+        assert_eq!(attrs["tcyUpDown"], json!(1296.0));
+        assert_eq!(attrs["tcyLeftRight"], json!(-1296.0));
     }
 }

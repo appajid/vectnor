@@ -1,0 +1,249 @@
+{
+  "date": "2026-12-16",
+  "verified_at": "2026-12-16T08:56:50.539093+05:30",
+  "task": "M7.font-preview-range",
+  "baseline": "a57a8a68dae0e3ea1227e0681e6d13e963ca2fc9",
+  "selected": [
+    {
+      "number": 11599,
+      "title": "Type: a font preview over a threaded frame's end edits the whole selected range",
+      "url": "https://github.com/storytold/vectorcraft/pull/11599",
+      "head_sha": "660ff37bee5c6b0c3e924a15be02ed1f0de474ee",
+      "base_sha": "898897d23c0991b90fb2029917a2a4caca7b48f9",
+      "merge_commit_sha": "deeddd88e62a525e624af46849be3c68cdf133b1",
+      "merged": true,
+      "head_repo_full_name": "dotCooCoo/vectorcraft"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "path": "crates/ui-egui/src/font_menu.rs",
+      "git_blob": "226a08bccd129ef65f4b523bfab1aa31da910caa",
+      "sha256": "629e2265d58723add6b68cbf3ad42fcd557a7670b2de6a8985de3894d118d346",
+      "bytes": 22260
+    },
+    {
+      "path": "crates/ui-egui/src/panels/character.rs",
+      "git_blob": "ed642525c12ecf8e54cd14f0f2a226059ce313ed",
+      "sha256": "d023f03113c5d7e1cb12f2fc2d9190e38adcb79d1923d8328a4262f11aeaf6bd",
+      "bytes": 100623
+    },
+    {
+      "path": "crates/ui-egui/src/tests/font_menu.rs",
+      "git_blob": "57655e0e28dafcf69563d1b93d2d5ac5b49b31d6",
+      "sha256": "dac616ceb0e2fe6e16e69a3823f61946c23471cb63e4b7b01ceabc168db3c08b",
+      "bytes": 35191
+    }
+  ],
+  "source_licence": {
+    "path": "LICENSE-MIT",
+    "git_blob": "ac0ca44a4bfdf33240b8a5bcc76ae3b8df5ac388",
+    "sha256": "8b6025dc4b707e0fb08b9c2054096f1be3ae61529399aa2c348dec676562dc71",
+    "bytes": 1103,
+    "url": "https://github.com/dotCooCoo/vectorcraft/blob/660ff37bee5c6b0c3e924a15be02ed1f0de474ee/LICENSE-MIT",
+    "existing_project_mit_notice_matches_exactly": true
+  },
+  "adaptation": [
+    "Font commands and samples clamp against the interaction document each preview actually edits, rather than an earlier preview's reflowed live frame. Normal text_editing retains live-document scope. Typing stays live until the existing font picker commits it before beginning its own interaction.",
+    "Committed picker styles and mixed family/style fields read the same Font snapshot, including selected-story groups/locked/hidden frames. Existing shared reads retain the live document; the snapshot-aware scope keeps the same indexed traversal instead of repeated document scans.",
+    "Adapted to current FontPick/context-owned preview state and Session interaction API. No newer owner/EditEvent or wheel-preview framework is introduced. Existing hover/arrow preview, cancel, choice, caret behavior and one-step undo/redo retained.",
+    "No schema, dependency, font, asset, file importer, renderer or geometry-pipeline change; English UI and Indic source text retained."
+  ],
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5623,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_test_functions": 6,
+      "named_tests": [
+        "font_preview_range_second_family_reaches_characters_moved_into_the_next_frame",
+        "font_preview_range_sample_keeps_the_word_moved_out_of_its_original_frame",
+        "font_preview_range_committed_style_uses_the_original_selected_word",
+        "font_preview_range_pick_cancel_and_undo_keep_standalone_utf8_selection_scope",
+        "font_preview_range_mixed_fields_keep_the_original_style_runs",
+        "font_preview_range_caret_keeps_the_existing_whole_frame_target"
+      ]
+    },
+    "unit_baseline": {
+      "failed_regressions": 3,
+      "passed_utf8_control": 1,
+      "compile_errors": 0,
+      "detail": "The actual current-API partial-reflow range, moved-word sample and committed-style regressions fail; the standalone Telugu-joiner selection/cancel/pick/undo control passes. No missing-method stub or compilation failure counted."
+    },
+    "native_baseline": {
+      "phase": "before",
+      "selected_range": [
+        58,
+        116
+      ],
+      "after_wide_first_frame_bytes": 97,
+      "wrong_selected_byte_offsets": [
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115
+      ],
+      "reproduced": true,
+      "ui_actions": "Observed native picker; explicit search focus, arrow preview, query replacement, second arrow preview",
+      "initial_driver_focus_correction": "A first attempt typed into the generated document because the search was not explicitly focused; restored disk fixture before this reproduction.",
+      "cancel_exact_source": true,
+      "cancel_ui_events": "two Escape events: dismiss focused query/popup then leave editing; exact root equality checked"
+    },
+    "native": {
+      "status": "passed",
+      "native_binary_sha256": "9f906b3d5b9b67f0a15e1016af15ae329d74eb7d81d8cc103bff8a897a83839e",
+      "selected_range": [
+        58,
+        116
+      ],
+      "wide_preview_first_frame_bytes": 97,
+      "wrong_selected_byte_offsets": [],
+      "second_preview_full_nodes_equal_literal_range_oracle": true,
+      "prefix_suffix_and_other_indic_text_unchanged": true,
+      "escape_cancel_exact_source": true,
+      "pick_one_undo_and_redo_exact": true,
+      "actual_save_close_disk_reopen_nodes_threads_png_exact": true,
+      "source_unchanged": true,
+      "png_sha256": "b7633ec4609e7fc52d6a99b98b178e8bdbe136fcf41e4ffe0ca2c4c261fe26e1",
+      "input_qualification": "Observed own-app1440x900 coordinates; native egui search-field click, text, arrows, Escape and Enter events. Direct commands only for fixture, selection and persistence. No OS hardware-input claim.",
+      "visual_inspection": {
+        "status": "passed",
+        "screenshots": [
+          "before-native-second",
+          "after-native-wide",
+          "after-native-second",
+          "after-native-reopened"
+        ],
+        "cpu_artwork": [
+          "art/native-reopened.png"
+        ],
+        "observed": "The wide first preview moves the selected range into its successor. The patched second preview includes the tail that stayed in the old font before; the family field remains on committed Source Sans3 during hover. After disk reopen both frames retain the intended mixed formatting and the unrelated Telugu companion. The600x400 white CPU export matches the literal frozen-CLI oracle byte-for-byte.",
+        "qualification": "Original generated artwork and own native app only; documented egui event injection, not OS hardware input."
+      }
+    },
+    "literal_oracle": {
+      "source_sha256": "8e96a22989b46e5fd9c6ede7e7416c12994742ee824e2908525c41ad23c06cc6",
+      "cli_sha256": "61438299d6701c07f0525d8b1445a18ad93cb86620dca35bd6d364e5e9c5b8c6",
+      "expected_png_sha256": "b7633ec4609e7fc52d6a99b98b178e8bdbe136fcf41e4ffe0ca2c4c261fe26e1",
+      "method": "Frozen unchanged CLI directly applies the literal original byte range. Native font picker must produce identical complete layers, source text, thread relations and PNG."
+    },
+    "fresh_supplied_ai": {
+      "status": "passed",
+      "comparison": "Exact JSON equality, without canonicalization or ignored fields",
+      "equal_results": {
+        "document.inspect": true,
+        "document.node": true,
+        "text.thread.info": true,
+        "paraStyle.list": true,
+        "document.setup": true
+      },
+      "open_result_and_warnings_unchanged": true,
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "artboards": [
+        {
+          "artboard": 0,
+          "before_sha256": "225ad4915734d2c1133cd8eb11c2f8871497fadddbb818785adbc361d4eefaa3",
+          "after_sha256": "225ad4915734d2c1133cd8eb11c2f8871497fadddbb818785adbc361d4eefaa3"
+        },
+        {
+          "artboard": 1,
+          "before_sha256": "8d2ad1a4c8fde059d8b5550ba7653ae7249eeb20dbe716545333c5aa8445fec0",
+          "after_sha256": "8d2ad1a4c8fde059d8b5550ba7653ae7249eeb20dbe716545333c5aa8445fec0"
+        }
+      ],
+      "source_sha256": "3e01d6b49c2e42291bc979d0e0812534ff6465c839584942745a7791f96b44e4",
+      "source_unchanged": true,
+      "cli_sha256": "61438299d6701c07f0525d8b1445a18ad93cb86620dca35bd6d364e5e9c5b8c6"
+    },
+    "builds": [
+      {
+        "name": "ci",
+        "exit_code": 0,
+        "elapsed_seconds": 966.14
+      },
+      {
+        "name": "native-build",
+        "exit_code": 0,
+        "elapsed_seconds": 104.78
+      },
+      {
+        "name": "web-build",
+        "exit_code": 0,
+        "elapsed_seconds": 90.07
+      }
+    ],
+    "local_bundle": [
+      {
+        "name": "Vectnor",
+        "before": "bc3289335249f95a35807bc08bb76e9c747c5d4c925e3d7ca69feb362d8b9847",
+        "after": "9f906b3d5b9b67f0a15e1016af15ae329d74eb7d81d8cc103bff8a897a83839e"
+      },
+      {
+        "name": "vectnor-cli",
+        "before": "61438299d6701c07f0525d8b1445a18ad93cb86620dca35bd6d364e5e9c5b8c6",
+        "after": "61438299d6701c07f0525d8b1445a18ad93cb86620dca35bd6d364e5e9c5b8c6"
+      }
+    ],
+    "rust_source_sha256": {
+      "crates/ui-egui/src/font_menu.rs": "365987e11d2ade4898d01ec1c11aec1c950d831ce33e22e6bda06ba6d30c4805",
+      "crates/ui-egui/src/panels/character.rs": "ea0fc3ecfdfa96b836091a50fa18adaacb50b43f75b4542e71790dd081f91acb",
+      "crates/ui-egui/src/tests_font_menu.rs": "d096809c285bb8f0ecc96f48aea1a8655b2ac6bf21330dc053fa07cc114b2b2a"
+    },
+    "performance": "Not benchmarked: this corrects UI selection/snapshot reads and does not change renderer, file format or geometry pipelines. No speed or closed-budget claim.",
+    "environment": {
+      "reusable_rust_cache": "/Volumes/Seagate/Vectnor-Development-Cache/2026-12-14-single-path-unite/target",
+      "ci_temp_apfs_guest": "/private/tmp/vectnor-ci-apfs-2026-12-15",
+      "normal_build_temp": "external HFS",
+      "shared_owned_apfs_image": "Preserved from cleanup task; APFS identity and timestamp uniqueness verified; no physical disk formatted"
+    },
+    "owner_instruction_files": "pre-existing edits preserved and excluded",
+    "existing_actual_web_warning": {
+      "function": "ask_update_changed",
+      "path": "crates/ui-egui/src/dialogs/missing_links.rs:69",
+      "warning": "dead_code",
+      "baseline": "same warning in preceding AI Bounding Box build; source unchanged"
+    }
+  },
+  "limits": [
+    "Applies to the current hover/arrow FontPick interaction. Newer upstream wheel-preview/EditEvent controls are absent and remain separate work; no wheel gesture support is claimed.",
+    "Other Character/Paragraph scrubs and normal Type-tool range reads keep their existing live-document semantics. Current collapsed-caret font commands retain their whole-frame target.",
+    "The font field shows the committed source while a hover preview changes the canvas. Mixed fields remain mixed; explicit selection-tool stories and Type-range formatting retain their distinct scope.",
+    "Native events are injected through the own app's documented egui control channel at observed coordinates. No physical OS input claim. A baseline driver query-focus error affected only a disposable generated document; the fixture was restored before the recorded reproduction.",
+    "The supplied AI stays byte-unchanged with exact full JSON and both PNGs, without ignored fields; its private bytes, decoded dumps and artwork are excluded from repository evidence.",
+    "Stage, scores and hours are unchanged; broad typography/IME and previously recorded performance/determinism gaps remain."
+  ],
+  "catalog": {
+    "adapted": 33,
+    "pending": 229,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-16-font-preview-range (gitignored)",
+  "upload": "none"
+}

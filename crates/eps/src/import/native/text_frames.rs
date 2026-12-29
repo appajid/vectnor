@@ -10,7 +10,7 @@ use vectnor_color::BlendMode;
 use vectnor_doc::{Document, Node, NodeId, NodeKind, TextKind};
 use vectnor_geom::{Affine, Point, Rect};
 
-use super::{MAX_PAIRS, MAX_SLOTS, MAX_TEXT, Page, ai, build_structure};
+use super::{MAX_PAIRS, MAX_SLOTS, MAX_TEXT, Page, ReadText, ai, build_structure};
 
 /// Avoid an additional large artwork parse on already expensive fallback imports.
 const MAX_RECOVERY_DATA: usize = 64 << 20;
@@ -18,12 +18,12 @@ const MAX_DEPTH: usize = 256;
 const MAX_SCANNED_NODES: usize = 100_000;
 const MAX_MATCH_BYTES: usize = 64 << 20;
 
-pub(super) fn recover(data: &[u8], page: &mut Document) -> usize {
+pub(super) fn recover(data: &[u8], page: &mut Document, text: &mut ReadText) -> usize {
     if data.len() > MAX_RECOVERY_DATA || page.artboards.is_empty() {
         return 0;
     }
     let Ok(structure) = ai::read_for_text(data) else { return 0 };
-    let Ok((native, notes)) = build_structure(data, structure, None, Page::Artboard, false) else { return 0 };
+    let Ok((native, notes)) = build_structure(data, structure, None, Page::Artboard, false, text) else { return 0 };
     // An unread frame may share a story with a readable one. Without all frame identities,
     // the remaining story must not absorb the unread frame's printed text.
     if notes.iter().any(|n| n.ends_with(super::TYPE_LEFT_OUT)) {

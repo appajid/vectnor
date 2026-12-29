@@ -4320,7 +4320,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "arboard",
  "block2 0.6.2",
@@ -4350,7 +4350,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-affinity"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -4361,7 +4361,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-brush"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "kurbo 0.13.1",
  "serde",
@@ -4373,7 +4373,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-cad"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "image",
  "kurbo 0.13.1",
@@ -4389,7 +4389,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-cli"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "log",
  "objc2-core-foundation",
@@ -4410,7 +4410,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-color"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "kurbo 0.13.1",
  "moxcms",
@@ -4422,7 +4422,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-doc"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "image",
  "jpeg-encoder",
@@ -4439,7 +4439,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-effects"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "kurbo 0.13.1",
  "serde_json",
@@ -4454,7 +4454,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-engine"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -4489,7 +4489,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-eps"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "flate2",
  "image",
@@ -4509,7 +4509,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-format"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "flate2",
  "proptest",
@@ -4524,7 +4524,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-geom"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "kurbo 0.13.1",
  "proptest",
@@ -4536,7 +4536,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-mcp"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "image",
  "log",
@@ -4555,7 +4555,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-metafile"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "image",
  "kurbo 0.13.1",
@@ -4569,7 +4569,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-pathops"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "kurbo 0.13.1",
  "linesweeper",
@@ -4581,7 +4581,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-pdf"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "aes",
  "flate2",
@@ -4610,7 +4610,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-plugins"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4624,7 +4624,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-render"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "flate2",
  "gif",
@@ -4649,7 +4649,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-svg"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "flate2",
  "image",
@@ -4673,7 +4673,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-testkit"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "image",
  "kurbo 0.13.1",
@@ -4690,11 +4690,12 @@ dependencies = [
 
 [[package]]
 name = "vectnor-text"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "harfrust 0.13.3",
  "kurbo 0.13.1",
  "log",
+ "serde_json",
  "skrifa 0.47.0",
  "subsetter",
  "unicode-bidi",
@@ -4709,14 +4710,14 @@ dependencies = [
 
 [[package]]
 name = "vectnor-three-d"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "vectnor-geom",
 ]
 
 [[package]]
 name = "vectnor-tools"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "image",
  "kurbo 0.13.1",
@@ -4731,7 +4732,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-trace"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "image",
  "kurbo 0.13.1",
@@ -4744,7 +4745,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-ui-egui"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "egui",
  "egui_extras",
@@ -4775,7 +4776,7 @@ dependencies = [
 
 [[package]]
 name = "vectnor-web"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "eframe",
  "egui",
@@ -5885,7 +5886,7 @@ checksum = "9440ea3e5aeabb0ac63af70daf835274065238cdd0cec83418f417eae38bacee"
 
 [[package]]
 name = "xtask"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "serde_json",
 ]

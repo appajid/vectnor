@@ -11,7 +11,11 @@ pub mod blend;
 pub mod clipnest;
 pub mod cmyk;
 pub mod corners;
+pub mod depth;
+pub mod digits;
+mod file_fonts;
 pub mod graph;
+pub use file_fonts::{FILE_FONT_MIME, FileFont, FileFontFace, FileFonts, MAX_FILE_FONTS, text_hash};
 pub mod hit;
 pub mod inks;
 mod inline;
@@ -87,9 +91,9 @@ pub use setup::{Background, DocSetup, ExportText, GridSize, Quotes};
 pub use slices::{CellAlign, CellVAlign, Slice, SliceArea, SliceKind, SliceOptions, SliceSource};
 pub use style_libs::StyleLibrary;
 pub use text::{
-    AreaFit, AreaOptions, Burasagari, CharAlign, CharPosition, CharStyle, Composer, FirstBaseline, InlineArt, Justify, Kinsoku, LeadingModel,
-    Mojikumi, ParaDirection, ParaStyle, PathAlign, PathEffect, ScriptMetrics, TabAlign, TabStop, TextKind, TextObject, TextRun, TextStyleDef,
-    TextWrap, VerticalAlign, WrapShape,
+    AreaFit, AreaOptions, Burasagari, CharAlign, CharPosition, CharStyle, Composer, FirstBaseline, GlyphChoice, InlineArt, Justify, Kinsoku,
+    LeadingModel, Mojikumi, ParaDirection, ParaStyle, PathAlign, PathEffect, ScriptMetrics, TabAlign, TabStop, TextKind, TextObject, TextRun,
+    TextStyleDef, TextWrap, VerticalAlign, WrapShape,
 };
 pub use trace::TraceView;
 pub use variables::{DataSet, DataValue, Variable, VariableKind, Variables};
@@ -257,7 +261,8 @@ fn parse_measure(s: &str, default: Unit) -> Option<f64> {
     if s.len() > 4096 {
         return None;
     }
-    parse_measure_at(s, default, 0)
+    let s = digits::ascii_digits(s)?;
+    parse_measure_at(&s, default, 0)
 }
 
 fn parse_measure_at(s: &str, default: Unit, depth: usize) -> Option<f64> {
@@ -340,6 +345,7 @@ fn number_unit(s: &str) -> Option<(f64, Option<Unit>)> {
 /// A unitless field value (percent, degrees, counts) with the same `+ - * /` arithmetic as
 /// [`Unit::parse`] (`45*2`, `100/3`); text other than digits, `.` and operators reads as nothing.
 pub fn parse_number(s: &str) -> Option<f64> {
+    let s = digits::ascii_digits(s)?;
     if !s.chars().all(|c| c.is_ascii_digit() || " .+-*/".contains(c)) {
         return None;
     }
@@ -544,7 +550,7 @@ pub struct Symbol {
 }
 
 /// Encoded image bytes (PNG/JPEG/WebP…) shared by image objects.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 pub struct ImageBlob {
     pub mime: String,
     #[serde(skip)]
@@ -553,6 +559,33 @@ pub struct ImageBlob {
     /// linked images show this blob, and what `bytes` hold while the linked file can't be read.
     #[serde(skip)]
     pub proxy: Option<Arc<Vec<u8>>>,
+    /// Document/undo/clipboard ownership of an admitted file font; never serialized.
+    #[serde(skip)]
+    pub file_font: std::sync::Mutex<Option<Arc<dyn FileFontFace>>>,
+}
+
+impl std::fmt::Debug for ImageBlob {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ImageBlob").field("mime", &self.mime).field("bytes", &self.bytes).field("proxy", &self.proxy).finish()
+    }
+}
+
+impl Clone for ImageBlob {
+    fn clone(&self) -> Self {
+        let mut owner = self.file_font.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if owner.as_ref().is_some_and(|face| {
+            self.mime != crate::FILE_FONT_MIME || (!std::ptr::eq(face.bytes(), self.bytes.as_slice()) && face.bytes() != self.bytes.as_slice())
+        }) {
+            *owner = None;
+        }
+        Self { mime: self.mime.clone(), bytes: self.bytes.clone(), proxy: self.proxy.clone(), file_font: std::sync::Mutex::new(owner.clone()) }
+    }
+}
+
+impl PartialEq for ImageBlob {
+    fn eq(&self, other: &Self) -> bool {
+        self.mime == other.mime && self.bytes == other.bytes && self.proxy == other.proxy
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1147,6 +1180,9 @@ impl Document {
             let old: Vec<Arc<Node>> = std::mem::take(ch);
             *ch = old.iter().map(|c| Arc::new(self.reid(c))).collect();
         }
+        if let Some(mask) = &mut n.mask {
+            mask.art = Arc::new(self.reid(&mask.art));
+        }
         n
     }
 }
@@ -1364,6 +1400,37 @@ mod tests {
         assert_ne!(copy.id, g);
         let ids: Vec<NodeId> = copy.children().unwrap().iter().map(|c| c.id).collect();
         assert!(!ids.contains(&a) && !ids.contains(&b));
+    }
+
+    #[test]
+    fn compound_mask_reid_clones_nested_mask_art_and_preserves_source() {
+        let (mut d, a, b) = doc_with_rects();
+        let mut member = (*d.remove(b).unwrap()).clone();
+        let nested_id = d.alloc_id();
+        let nested = Node::path(nested_id, shapes::rectangle(Rect::new(0.0, 0.0, 5.0, 5.0)), Appearance::default_art());
+        member.mask = Some(Box::new(node::OpacityMask::new(nested, false)));
+        member.mask.as_mut().unwrap().invert = true;
+        let mask_id = d.alloc_id();
+        let art = Node::group(mask_id, vec![Arc::new(member)]);
+        d.node_mut(a).unwrap().mask = Some(Box::new(node::OpacityMask::new(art, true)));
+        let source = d.node(a).unwrap().clone();
+        let original = source.clone();
+        let copy = d.reid(&source);
+        assert_eq!(source, original);
+        assert_eq!(d.node(a), Some(&original));
+        assert_ne!(copy.id, a);
+        let m = copy.mask.as_ref().unwrap();
+        assert_ne!(m.art.id, mask_id);
+        assert!(m.clip && !m.invert && m.linked);
+        let child = &m.art.children().unwrap()[0];
+        assert_ne!(child.id, b);
+        let nested_copy = child.mask.as_ref().unwrap();
+        assert_ne!(nested_copy.art.id, nested_id);
+        assert!(nested_copy.invert && !nested_copy.clip);
+        assert_eq!(nested_copy.art.path_data(), original.mask.as_ref().unwrap().art.children().unwrap()[0].mask.as_ref().unwrap().art.path_data());
+        let ids = [copy.id, m.art.id, child.id, nested_copy.art.id];
+        assert!(ids.iter().all(|id| ![a, b, mask_id, nested_id].contains(id)));
+        assert_eq!(ids.into_iter().collect::<std::collections::HashSet<_>>().len(), 4);
     }
 
     #[test]

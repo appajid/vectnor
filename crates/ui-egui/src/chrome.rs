@@ -343,6 +343,7 @@ fn first_tab_shown(widths: &[f32], active: Option<usize>, room: f32) -> usize {
 /// Document tab strip: "Name* @ 66.67% (RGB/Preview)". User Interface › Large Tabs makes the tabs
 /// taller, with larger titles. Tabs that don't fit are reached from a » button at the strip's
 /// right end, which lists every open document, and the active tab is always in view (#746).
+/// A middle-click on a tab or its close box closes that document through the save prompt.
 pub fn doc_tabs(app: &mut VectnorApp, ui: &mut Ui) {
     /// The width of the » button.
     const MORE: f32 = 30.0;
@@ -392,7 +393,8 @@ pub fn doc_tabs(app: &mut VectnorApp, ui: &mut Ui) {
         let xresp = ui.interact(xr.expand(3.0), ui.id().with(("tabx", i)), Sense::click());
         icons::paint(ui, "x", xr, if xresp.hovered() { t.text_strong } else { t.text });
         ui.painter().galley(egui::pos2(title_left, r.center().y - galley.size().y / 2.0), galley.clone(), t.text);
-        if xresp.clicked() {
+        // Middle-click follows the close box through the existing save prompt (#6568).
+        if xresp.clicked() || resp.middle_clicked() || xresp.middle_clicked() {
             close = Some(i);
         } else if resp.clicked() {
             activate = Some(i);
@@ -889,6 +891,83 @@ mod tests {
         frame(&mut app, vec![press(false)]);
         assert_eq!(app.session.documents().len(), 1, "the × closed the first document");
         assert!(super::CLOSE_BEFORE_TITLE == cfg!(target_os = "macos"));
+    }
+
+    #[test]
+    fn middle_click_closes_tabs_through_the_save_prompt_and_preserves_other_views() {
+        let mut app = crate::VectnorApp::new(Session::new(), Default::default());
+        for _ in 0..3 {
+            app.run("file.new", json!({"width":100,"height":100})).unwrap();
+        }
+        app.session.set_active(1);
+        app.run("shape.rectangle", json!({"x":0,"y":0,"width":10,"height":10})).unwrap();
+        app.session.set_active(2);
+        for (v, zoom) in app.views.iter_mut().zip([1.25, 2.5, 3.5]) {
+            v.zoom = zoom;
+        }
+        let second = app.session.documents()[1].uid;
+        let third = app.session.documents()[2].uid;
+        let original = serde_json::to_value(app.session.documents()[1].doc.as_ref()).unwrap();
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 200.0));
+        let frame = |app: &mut crate::VectnorApp, events: Vec<egui::Event>| {
+            let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), events, ..Default::default() }, |ui| super::doc_tabs(app, ui));
+            out.textures_delta.clear();
+            let mut titles: Vec<_> = out
+                .shapes
+                .iter()
+                .filter_map(|s| match &s.shape {
+                    egui::Shape::Text(t) if t.visual_bounding_rect().width() > 30.0 => Some(t.visual_bounding_rect()),
+                    _ => None,
+                })
+                .collect();
+            titles.sort_by(|a, b| a.left().total_cmp(&b.left()));
+            titles
+        };
+        let click = |app: &mut crate::VectnorApp, at: egui::Pos2, button: egui::PointerButton| {
+            let event = |pressed| egui::Event::PointerButton { pos: at, button, pressed, modifiers: Default::default() };
+            frame(app, vec![egui::Event::PointerMoved(at), event(true)]);
+            frame(app, vec![event(false)])
+        };
+        let titles = frame(&mut app, vec![]);
+        assert_eq!(titles.len(), 3);
+        click(&mut app, titles[1].center(), egui::PointerButton::Middle);
+        assert_eq!(app.session.documents().len(), 3, "modified tab must stay open");
+        let prompt = app.ui.dialog.as_ref().unwrap();
+        assert_eq!(prompt.kind, crate::unsaved::KIND);
+        assert_eq!(prompt.fields["index"], 1);
+        assert_eq!(serde_json::to_value(app.session.documents()[1].doc.as_ref()).unwrap(), original);
+        crate::dialogs::cancel(&mut app);
+        assert!(app.ui.dialog.is_none());
+        assert_eq!(app.session.documents().len(), 3);
+        app.session.set_active(2);
+        click(&mut app, titles[0].center(), egui::PointerButton::Middle);
+        assert_eq!(app.session.documents().len(), 2);
+        assert_eq!((app.session.documents()[0].uid, app.session.documents()[1].uid), (second, third));
+        assert_eq!(app.session.active().unwrap().uid, third, "closing another clean tab must retain the active document");
+        assert_eq!(app.views.iter().map(|v| v.zoom).collect::<Vec<_>>(), vec![2.5, 3.5]);
+        assert!(app.ui.dialog.is_none());
+        let titles = frame(&mut app, vec![]);
+        assert_eq!(titles.len(), 2);
+        click(&mut app, titles[0].center(), egui::PointerButton::Secondary);
+        assert_eq!(app.session.documents().len(), 2, "right-click must not close");
+        assert_eq!(app.session.active().unwrap().uid, third);
+        let title = titles[1];
+        let x = if super::CLOSE_BEFORE_TITLE { title.left() - 16.0 } else { title.right() + 20.0 };
+        click(&mut app, egui::pos2(x, title.center().y), egui::PointerButton::Middle);
+        assert_eq!(app.session.documents().len(), 1, "middle-click on the close box closes too");
+        assert_eq!(app.session.documents()[0].uid, second);
+        assert_eq!(app.views[0].zoom, 2.5);
+        assert!(app.ui.dialog.is_none());
+        assert_eq!(serde_json::to_value(app.session.documents()[0].doc.as_ref()).unwrap(), original);
+        let title = frame(&mut app, vec![])[0];
+        let x = if super::CLOSE_BEFORE_TITLE { title.left() - 16.0 } else { title.right() + 20.0 };
+        click(&mut app, egui::pos2(x, title.center().y), egui::PointerButton::Middle);
+        assert_eq!(app.ui.dialog.as_ref().unwrap().kind, crate::unsaved::KIND);
+        crate::dialogs::cancel(&mut app);
+        assert_eq!(app.session.documents().len(), 1);
+        assert_eq!(serde_json::to_value(app.session.documents()[0].doc.as_ref()).unwrap(), original);
     }
 
     /// One headless frame of the status bar; returns the artboard navigator's buttons, left to

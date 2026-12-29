@@ -17,7 +17,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Fonts in Document",
             [],
             None,
-            "{selectionOnly?} → [{family, style, runs, objects, missing, status: exact|substitute|missing, resolved: {family, style}, missingGlyphs, version?: the installed version the type names (when it names one)}] sorted by name. A font is found by any of its names (ヒラギノ角ゴシック = Hiragino Sans) among the loaded and installed fonts; substitute: the family is there but not the style (resolved names the stand-in); missing: the family is unknown (the fallback family stands in); missingGlyphs: characters of its text the resolved font lacks (drawn by a fallback font)",
+            "{selectionOnly?} → [{family, style, runs, objects, carriedRuns (runs drawn in a document-owned embedded font), missing, status: exact|substitute|missing, resolved: {family, style}, missingGlyphs, version?: the installed version the type names (when it names one)}] sorted by name. A font is found by any of its names (ヒラギノ角ゴシック = Hiragino Sans) among the loaded and installed fonts; substitute: the family is there but not the style (resolved names the stand-in); missing: the family is unknown (the fallback family stands in); missingGlyphs: characters of its text the resolved font lacks (drawn by a fallback font)",
             has_doc,
             fonts
         ),
@@ -115,11 +115,24 @@ pub(super) fn used_fonts(d: &Document) -> BTreeSet<UsedFont> {
 /// families that aren't available: their type is drawn in the fallback font, not the font it names.
 pub(super) fn substitution_warning(d: &Document) -> Option<String> {
     let db = vectnor_text::FontDb::global();
-    let mut missing: Vec<String> = used_fonts(d)
-        .into_iter()
-        .filter(|(family, style, _)| db.resolve(family, style).is_none_or(|(_, m)| m == vectnor_text::FontMatch::Missing))
-        .map(|(family, _, _)| family)
-        .collect();
+    let mut missing = vec![];
+    let mut add = |n: &Node| {
+        if let NodeKind::Text(t) = &n.kind {
+            let carried = db.file_faces(t);
+            for (i, r) in t.runs.iter().enumerate() {
+                if carried.get(i).is_none_or(Option::is_none)
+                    && db.resolve(&r.style.font_family, &r.style.font_style).is_none_or(|(_, m)| m == vectnor_text::FontMatch::Missing)
+                {
+                    missing.push(r.style.font_family.clone());
+                }
+            }
+        }
+    };
+    d.walk(&mut add);
+    for root in d.symbols.iter().map(|s| &s.art).chain(d.patterns.iter().flat_map(|p| &p.art)) {
+        root.walk(&mut add);
+    }
+    missing.sort();
     // Sorted by family: its styles and versions are neighbours.
     missing.dedup();
     (!missing.is_empty()).then(|| {
@@ -131,6 +144,26 @@ pub(super) fn substitution_warning(d: &Document) -> Option<String> {
     })
 }
 
+pub(super) fn carried_face(d: &Document, family: &str, style: &str) -> Option<std::sync::Arc<vectnor_text::FontFace>> {
+    let db = vectnor_text::FontDb::global();
+    let mut found = None;
+    let mut visit = |n: &Node| {
+        if let NodeKind::Text(t) = &n.kind {
+            for (r, face) in t.runs.iter().zip(db.file_faces(t)) {
+                if r.style.font_family == family && r.style.font_style == style && face.is_some() {
+                    found = face;
+                    break;
+                }
+            }
+        }
+    };
+    d.walk(&mut visit);
+    for s in &d.symbols {
+        s.art.walk(&mut visit);
+    }
+    found
+}
+
 fn text(d: &Document, id: NodeId) -> Option<&vectnor_doc::TextObject> {
     match d.node(id).map(|n| &n.kind) {
         Some(NodeKind::Text(t)) => Some(t),
@@ -138,37 +171,47 @@ fn text(d: &Document, id: NodeId) -> Option<&vectnor_doc::TextObject> {
     }
 }
 
+#[derive(Default)]
+struct FontUse {
+    runs: usize,
+    objects: Vec<NodeId>,
+    carried: usize,
+    lacking: BTreeSet<char>,
+}
+
 fn fonts(s: &mut Session, p: &Value) -> Result<Value> {
     let ids = scope(s, bool_or(p, "selectionOnly", false))?;
     let d = &s.doc()?.doc;
     let db = vectnor_text::FontDb::global();
-    let mut found: BTreeMap<UsedFont, (usize, Vec<NodeId>, String)> = BTreeMap::new();
+    let mut found: BTreeMap<UsedFont, FontUse> = BTreeMap::new();
     for id in ids {
-        for r in text(d, id).map(|t| t.runs.as_slice()).unwrap_or_default() {
+        let Some(t) = text(d, id) else { continue };
+        let carried = db.file_faces(t);
+        for (i, r) in t.runs.iter().enumerate() {
             let e = found.entry((r.style.font_family.clone(), r.style.font_style.clone(), r.style.font_version.clone())).or_default();
-            e.0 += 1;
-            e.2.push_str(&r.text);
-            if !e.1.contains(&id) {
-                e.1.push(id);
+            e.runs += 1;
+            let face = carried.get(i).and_then(Option::as_ref).cloned();
+            e.carried += usize::from(face.is_some());
+            let actual = face.or_else(|| db.face_version(&r.style.font_family, &r.style.font_style, r.style.font_version.as_deref()));
+            e.lacking.extend(r.text.chars().filter(|c| !c.is_whitespace() && !c.is_control() && actual.as_ref().is_none_or(|f| !f.covers(*c))));
+            if !e.objects.contains(&id) {
+                e.objects.push(id);
             }
         }
     }
     let list: Vec<Value> = found
         .into_iter()
-        .map(|((family, style, version), (runs, objects, chars))| {
+        .map(|((family, style, version), FontUse { runs, objects, carried, lacking })| {
             // The face the type is set in: the version it names when that one is installed.
             let resolved = db.resolve(&family, &style).map(|(f, m)| (db.face_version(&family, &style, version.as_deref()).unwrap_or(f), m));
             let status = resolved.as_ref().map(|(_, m)| *m).unwrap_or(vectnor_text::FontMatch::Missing);
-            let mut lacking: Vec<char> = chars.chars().filter(|c| !c.is_whitespace() && !c.is_control()).collect();
-            lacking.sort_unstable();
-            lacking.dedup();
-            lacking.retain(|c| !resolved.as_ref().is_some_and(|(f, _)| f.covers(*c)));
             let mut row = json!({
                 "family": family, "style": style, "runs": runs, "objects": objects.len(),
                 "missing": status == vectnor_text::FontMatch::Missing,
                 "status": status.as_str(),
                 "resolved": resolved.as_ref().map(|(f, _)| json!({ "family": f.family, "style": f.style })),
                 "missingGlyphs": lacking.len(),
+                "carriedRuns": carried,
             });
             if let Some(v) = version {
                 row["version"] = json!(v);

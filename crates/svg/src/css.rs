@@ -117,9 +117,19 @@ pub(crate) fn type_props(st: &CharStyle, len: &dyn Fn(f64) -> String) -> Props {
         let v: Vec<String> = st
             .features
             .iter()
-            .map(|t| match t.strip_prefix('-') {
-                Some(off) => format!("\"{off}\" 0"),
-                None => format!("\"{t}\" 1"),
+            .take(256)
+            .filter_map(|t| {
+                let (tag, value) = match t.strip_prefix('-') {
+                    Some(off) => (off, 0),
+                    None => {
+                        let on = t.strip_prefix('+').unwrap_or(t);
+                        match on.split_once('=') {
+                            Some((tag, n)) => (tag, u32::from(n.parse::<u16>().ok()?)),
+                            None => (on, 1),
+                        }
+                    }
+                };
+                (tag.len() == 4 && tag.bytes().all(|b| b.is_ascii_alphanumeric())).then(|| format!("\"{tag}\" {value}"))
             })
             .collect();
         p.push(("font-feature-settings", v.join(", ")));
@@ -660,6 +670,17 @@ mod tests {
         let st = CharStyle { font_family: name.into(), ..CharStyle::default() };
         let p = font_props(&st, &|v| format!("{v}px"));
         p.into_iter().find(|(k, _)| *k == "font-family").unwrap().1
+    }
+
+    #[test]
+    fn alternate_feature_values_export_as_numbers_without_css_injection() {
+        let st = CharStyle {
+            features: vec!["salt=2".into(), "+ss01".into(), "-liga".into(), "swsh=65536".into(), "salt\";fill:red".into()],
+            ..Default::default()
+        };
+        let props = type_props(&st, &|v| format!("{v}px"));
+        let value = &props.iter().find(|(key, _)| *key == "font-feature-settings").unwrap().1;
+        assert_eq!(value, "\"salt\" 2, \"ss01\" 1, \"liga\" 0");
     }
 
     #[test]

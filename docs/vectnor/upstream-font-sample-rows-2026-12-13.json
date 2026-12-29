@@ -1,0 +1,251 @@
+{
+  "date": "2026-12-13",
+  "task": "M0.font-sample-rows",
+  "baseline": "66f69c65ca2cd6082690197ad11e74ba8cb18187",
+  "selected": [
+    {
+      "number": 11674,
+      "title": "Type: font samples sit in the middle of their rows",
+      "head": "81aff12530efe7e1811710fcd138207f734e3301",
+      "base": "d70a5dbe3050a05df9595b21b856cc5b704eda45",
+      "merge": "9918fbbff7e8abbc5928e05510378aa49b5dbace",
+      "merged": true,
+      "url": "https://github.com/storytold/vectorcraft/pull/11674"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "path": "crates/ui-egui/src/font_menu.rs",
+      "blob": "758d188a1cb6d5fbb8f4b74b14a9aed9149f9078",
+      "head": "81aff12530efe7e1811710fcd138207f734e3301",
+      "sha256": "8b34137b205dcdd700ec62412a55c1536c83fae85cd3c3f8b56ac58149cf6e2e",
+      "pr": 11674
+    },
+    {
+      "path": "crates/ui-egui/src/tests/font_menu.rs",
+      "blob": "a68c38e8c9997bc04fd27c9f47850cfb84bfe0b1",
+      "head": "81aff12530efe7e1811710fcd138207f734e3301",
+      "sha256": "6b565f1289e93b9b54ba37aefd9069cf55c165ceab250117b613c01311402f15",
+      "pr": 11674
+    }
+  ],
+  "adaptation": [
+    "Current bitmap preview renderer uses actual glyph-path ink bounds for vertical positioning; empty-ink samples retain the existing baseline. The existing font-size policy, coverage check and generic sample fallback remain in place.",
+    "Painter clips a native-scale texture quad to the sample row; it does not compress an oversized texture into the row. Tests permit equivalent correct cropped-UV implementations and verify the pixel-to-point scale.",
+    "Texture dimensions remain capped at 96 px high and 10:1 aspect; worker rejects invalid heights and bounds width before integer conversion. Existing asynchronous budgets/cache caps are preserved.",
+    "Isolated FontDb tests generate original rectangular-glyph TrueType programs at runtime; no installed-font or global database mutations in tests, no new font binaries/assets/dependencies/translations in the repository.",
+    "Current Character/Properties/Glyphs/Find Font and in-window Type-menu previews use the shared renderer. Newer upstream Retype/Craft UI systems are not introduced or claimed. No document model, typography, format or canvas-renderer change."
+  ],
+  "behavior_qualification": "Visible-ink centering and clipping are Vectnor’s own menu-layout requirements, adapted from upstream MIT OR Apache-2.0 source. No vendor application/install inspected.",
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5553,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_regressions": 3
+    },
+    "baseline": "Two failing baseline cases: deep-descent sample ink at rows 3..6 of 24; row clipping shrank a 48 px texture into 24 px. Blank-sample case passed.",
+    "native_smoke": {
+      "status": "passed",
+      "native_ui_actions": {
+        "filtered_three_original_synthetic_families": true,
+        "visible_ink_centered_in_each_row": "visually inspected native-menu-filtered.png; existing size policy retained",
+        "hover_preview_deep_descent": true,
+        "escape_cancel_exact_nodes": true,
+        "choose_normal_font_and_single_undo_exact_nodes": true,
+        "live_screenshots_inspected": true,
+        "ui_coordinates": "derived from own-app screenshots, 1440x900"
+      },
+      "source_text_and_indic_joiners_unchanged": true,
+      "native_nodes_threads_and_png_roundtrip_exact": true,
+      "source_text_objects": 2,
+      "temporary_synthetic_fonts_only": true,
+      "preferences_saved": false,
+      "native_binary_sha256": "b32b207e28d03bf990ab92d1da1db3b831114d97d6450cff55230f6f0e454dae"
+    },
+    "builds": {
+      "native_app_cli": "passed, normal features",
+      "actual_web_wasm": "passed; existing missing_links.rs dead-code warning",
+      "local_bundle": {
+        "status": "refreshed locally",
+        "profile": "local development opt-level 1, debug info disabled",
+        "binaries": [
+          {
+            "binary": "Vectnor",
+            "before": "4557452558098c43f7f3e9c1784cdd332c84fe61846f3114c70bbe200bcf2df3",
+            "after": "b32b207e28d03bf990ab92d1da1db3b831114d97d6450cff55230f6f0e454dae"
+          },
+          {
+            "binary": "vectnor-cli",
+            "before": "dfbbfc847372c6e52ef027f0125bdfa546d6fc1cb65b86f0c6dcd238920a9834",
+            "after": "dfbbfc847372c6e52ef027f0125bdfa546d6fc1cb65b86f0c6dcd238920a9834"
+          }
+        ]
+      }
+    },
+    "owned_ai": {
+      "comparison": "Exact document.inspect, complete document.node, threads, paragraph catalog, open result/warnings and both artboard PNGs; no canonicalization or ignored fields.",
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "original_frames_restored": 8,
+      "source_unchanged": true,
+      "artboard_pngs_identical": true
+    },
+    "performance": {
+      "before": {
+        "passing": 8,
+        "total": 10,
+        "rows": [
+          {
+            "budget": "render: fit page, 2880×1800",
+            "measured_ms": 80.87,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: background refresh after a pan",
+            "measured_ms": 79.93,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: 400% zoom, 2880×1800",
+            "measured_ms": 21.7,
+            "limit_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "hit test (per click)",
+            "measured_ms": 1.08,
+            "limit_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "budget": "save .vcnr",
+            "measured_ms": 113.99,
+            "limit_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "budget": "open .vcnr",
+            "measured_ms": 313.7,
+            "limit_ms": 300.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "export SVG",
+            "measured_ms": 287.17,
+            "limit_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "budget": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 60.43,
+            "limit_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "budget": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 3.13,
+            "limit_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "budget": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.55,
+            "limit_ms": 8.0,
+            "status": "ok"
+          }
+        ]
+      },
+      "after": {
+        "passing": 9,
+        "total": 10,
+        "rows": [
+          {
+            "budget": "render: fit page, 2880×1800",
+            "measured_ms": 76.96,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: background refresh after a pan",
+            "measured_ms": 76.95,
+            "limit_ms": 100.0,
+            "status": "ok"
+          },
+          {
+            "budget": "render: 400% zoom, 2880×1800",
+            "measured_ms": 21.57,
+            "limit_ms": 16.0,
+            "status": "OVER"
+          },
+          {
+            "budget": "hit test (per click)",
+            "measured_ms": 1.02,
+            "limit_ms": 2.0,
+            "status": "ok"
+          },
+          {
+            "budget": "save .vcnr",
+            "measured_ms": 106.24,
+            "limit_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "budget": "open .vcnr",
+            "measured_ms": 291.05,
+            "limit_ms": 300.0,
+            "status": "ok"
+          },
+          {
+            "budget": "export SVG",
+            "measured_ms": 282.13,
+            "limit_ms": 500.0,
+            "status": "ok"
+          },
+          {
+            "budget": "Pathfinder Unite, 1,000 paths",
+            "measured_ms": 58.33,
+            "limit_ms": 150.0,
+            "status": "ok"
+          },
+          {
+            "budget": "handle drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.83,
+            "limit_ms": 8.0,
+            "status": "ok"
+          },
+          {
+            "budget": "segment drag, 5,000-anchor path (per move)",
+            "measured_ms": 2.3,
+            "limit_ms": 8.0,
+            "status": "ok"
+          }
+        ]
+      },
+      "cli_binary_identical": true,
+      "qualification": "Normal development builds, general 50k-path budgets; changing host load. Only UI font preview code changed; no document renderer/format/geometry changes. No causal speedup claim or dedicated sample-worker performance claim. Existing budget misses remain open. Texture dimensions and async work limits retained."
+    },
+    "owner_instruction_files": "pre-existing edits preserved and excluded",
+    "no_new_repository_dependencies_assets_fonts_or_translations": true
+  },
+  "upload": "none",
+  "catalog": {
+    "implemented": 22,
+    "pending": 240,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-13-font-sample-rows (gitignored)"
+}

@@ -43,7 +43,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Character / Paragraph",
             [],
             None,
-            "{ids?|id?, kerning?: 1/1000 em|\"auto\", baselineShift?: pt, hScale?: %, vScale?: %, rotation?: deg, underline?, strikethrough?, allCaps?, smallCaps?: bool, position?: \"normal\"|\"superscript\"|\"subscript\" (sizes from Document Setup), leftIndent?, rightIndent?, firstLineIndent?, spaceBefore?, spaceAfter?: pt (±1296), hyphenate?: bool, mojikumi?: \"none\"|\"lineEndHalf\" (Japanese punctuation spacing), kinsoku?: \"none\"|\"hard\"|\"soft\" (Kinsoku Set: Soft lets 々, ー and small kana start a line), direction?: \"auto\"|\"leftToRight\"|\"rightToLeft\" (paragraph direction; auto: from each paragraph's first strong character), leadingModel?: \"romanBaseline\"|\"emBoxTop\" (leading measured baseline to baseline, or em box top to top), language?: name|BCP47 tag (document-text language, as text.setRangeStyle), charAlign?: \"romanBaseline\"|\"emBoxTop\"|\"emBoxCenter\"|\"emBoxBottom\"|\"icfTop\"|\"icfBottom\" (where characters smaller than the largest on their line line up with it), burasagari?: \"none\"|\"standard\"|\"forced\" (Paragraph panel menu › Burasagari None/Regular/Force: an East Asian comma or full stop ending an area type line hangs outside it: when it doesn't fit, or always; new type: \"standard\"), composer?: \"singleLine\"|\"everyLine\" (line breaking, Every-line by default), start?: byte, end?: byte} (with a range: the character attributes style that range and the paragraph attributes apply to the paragraphs it touches; without: all the text)",
+            "{ids?|id?, kerning?: 1/1000 em|\"auto\", baselineShift?: pt, hScale?: %, vScale?: %, rotation?: deg, underline?, strikethrough?, allCaps?, smallCaps?: bool, tateChuYoko?: bool, standardVerticalRoman?: bool, tcyUpDown?: pt (positive up), tcyLeftRight?: pt (positive right; manual block offsets ±1296 pt), position?: \"normal\"|\"superscript\"|\"subscript\" (sizes from Document Setup), leftIndent?, rightIndent?, firstLineIndent?, spaceBefore?, spaceAfter?: pt (±1296), hyphenate?: bool, mojikumi?: \"none\"|\"lineEndHalf\" (Japanese punctuation spacing), kinsoku?: \"none\"|\"hard\"|\"soft\" (Kinsoku Set: Soft lets 々, ー and small kana start a line), direction?: \"auto\"|\"leftToRight\"|\"rightToLeft\" (paragraph direction; auto: from each paragraph's first strong character), leadingModel?: \"romanBaseline\"|\"emBoxTop\" (leading measured baseline to baseline, or em box top to top), language?: name|BCP47 tag (document-text language, as text.setRangeStyle), charAlign?: \"romanBaseline\"|\"emBoxTop\"|\"emBoxCenter\"|\"emBoxBottom\"|\"icfTop\"|\"icfBottom\" (where characters smaller than the largest on their line line up with it), burasagari?: \"none\"|\"standard\"|\"forced\" (Paragraph panel menu › Burasagari None/Regular/Force: an East Asian comma or full stop ending an area type line hangs outside it: when it doesn't fit, or always; new type: \"standard\"), composer?: \"singleLine\"|\"everyLine\"|\"worldReady\" (line breaking, Every-line by default), start?: byte, end?: byte} (with a range: the character attributes style that range and the paragraph attributes apply to the paragraphs it touches; without: all the text)",
             has_doc,
             set_format
         ),
@@ -216,6 +216,10 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
         "direction",
         "leadingModel",
         "charAlign",
+        "tateChuYoko",
+        "standardVerticalRoman",
+        "tcyUpDown",
+        "tcyLeftRight",
         "language",
         "burasagari",
         "composer",
@@ -228,11 +232,13 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => Some(match v.as_str() {
             Some("singleLine") => Composer::SingleLine,
             Some("everyLine") => Composer::EveryLine,
-            _ => return Err(bad(C, "composer must be \"singleLine\" or \"everyLine\"")),
+            Some("worldReady" | "worldReadyParagraph") => Composer::WorldReadyParagraph,
+            _ => return Err(bad(C, "composer must be \"singleLine\", \"everyLine\" or \"worldReady\"")),
         }),
     };
     let (position, small_caps) = super::docsetup::script_params(p, &s.doc()?.doc.setup, C)?;
     let char_align = super::textedit::char_align_param(p, C)?;
+    let vertical = super::textedit::CharChange::vertical_controls(p, C)?;
     let language = super::textedit::language_param(p, C)?;
     let mojikumi = match p.get("mojikumi") {
         None => None,
@@ -278,9 +284,12 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
         }),
     };
     let range = super::typecmd::TextRange::parse(p, C)?;
-    s.edit("Character", |d, _| {
+    // Do not record an unchanged format or spuriously reflow its linked paragraph.
+    super::overprint::edit_counted(s, "Character", |d| {
+        let mut changed = 0;
         for id in &ids {
             let Some(NodeKind::Text(t)) = d.node_mut(*id).map(|n| &mut n.kind) else { continue };
+            let before = (t.runs.clone(), t.para.clone(), t.paras.clone());
             super::typecmd::style_chars(t, range, |st| {
                 if let Some(k) = kerning {
                     st.kerning = k;
@@ -318,6 +327,7 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
                 if let Some(v) = &language {
                     st.language.clone_from(v);
                 }
+                vertical.apply(st);
             });
             let span = super::typecmd::para_span(range, t);
             t.edit_paras(span, |para| {
@@ -358,9 +368,12 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
                     para.composer = v;
                 }
             });
-            super::typecmd::refresh_bounds(t);
+            if t.runs != before.0 || t.para != before.1 || t.paras != before.2 {
+                changed += 1;
+                super::typecmd::refresh_bounds(t);
+            }
         }
-        Ok(())
+        Ok(changed)
     })?;
     Ok(json!({ "ids": ids.iter().map(|i| i.0).collect::<Vec<_>>() }))
 }

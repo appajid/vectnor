@@ -4,6 +4,15 @@
 #   background = fetched after the app starts (fonts users pick by name)
 # Read by build.rs (the WEB_FONTS table) and `cargo xtask web-fonts` (copies the files, a Trunk hook).
 startup | Noto Sans Arabic | Regular
+startup | Noto Sans Telugu | Regular
+background | Noto Sans Devanagari | Regular
+background | Noto Sans Bengali | Regular
+background | Noto Sans Gurmukhi | Regular
+background | Noto Sans Gujarati | Regular
+background | Noto Sans Oriya | Regular
+background | Noto Sans Tamil | Regular
+background | Noto Sans Kannada | Regular
+background | Noto Sans Malayalam | Regular
 background | Cairo | Regular
 background | Tajawal | ExtraLight
 background | Tajawal | Light

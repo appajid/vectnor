@@ -456,13 +456,12 @@ pub(crate) fn menu_item_sample(ui: &Ui, slot: egui::Rect, family: &str) {
     }
 }
 
-/// Draw sample `tex` (tinted `tint`) at the left of `area`, centred vertically, cut at its right.
+/// Draw sample `tex` at its native scale, tinted and centered vertically; the row clips it.
 fn paint_sample(ui: &Ui, area: egui::Rect, tex: &egui::TextureHandle, tint: Color32) {
     let size = tex.size_vec2() / ui.ctx().pixels_per_point();
     let at = egui::Rect::from_min_size(area.left_center() - vec2(0.0, size.y * 0.5), size);
-    let shown = at.intersect(area);
-    let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2((shown.width() / size.x).clamp(0.0, 1.0), 1.0));
-    ui.painter_at(area).image(tex.id(), shown, uv, tint);
+    let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+    ui.painter_at(area).image(tex.id(), at, uv, tint);
 }
 
 type Key = (String, String, String, u32);
@@ -568,7 +567,16 @@ const MAX_ASPECT: f32 = 10.0;
 /// `text` (or [`FALLBACK_SAMPLE`] when the font lacks some of its characters) set in `family`,
 /// `px` pixels high: a coverage mask as white with alpha.
 fn render_sample(family: &str, style: &str, text: &str, px: u32) -> Option<egui::ColorImage> {
-    let db = vectnor_text::FontDb::global();
+    render_sample_from(vectnor_text::FontDb::global(), family, style, text, px)
+}
+
+fn render_sample_from(db: &vectnor_text::FontDb, family: &str, style: &str, text: &str, px: u32) -> Option<egui::ColorImage> {
+    use vectnor_geom::Shape;
+
+    // The menu caps its texture height at 96 pixels; keep this worker bounded too.
+    if !(1..=96).contains(&px) {
+        return None;
+    }
     let face: Arc<vectnor_text::FontFace> = db.face(family, style)?;
     let covers = |s: &str| !s.trim().is_empty() && s.chars().filter(|c| !c.is_whitespace()).all(|c| face.covers(c));
     let text = if covers(text) { text } else { FALLBACK_SAMPLE };
@@ -584,11 +592,17 @@ fn render_sample(family: &str, style: &str, text: &str, px: u32) -> Option<egui:
     let layout = vectnor_text::layout(db, &t);
     let mut path = layout.to_bezpath();
     let b = layout.bounds;
-    let w = (b.width().ceil() as u32 + 2).clamp(1, (px as f32 * MAX_ASPECT) as u32) as usize;
+    if !b.width().is_finite() {
+        return None;
+    }
+    let w = (b.width().ceil() + 2.0).clamp(1.0, f64::from(px) * f64::from(MAX_ASPECT)) as usize;
     let h = px as usize;
-    // Baseline where the ascent fits the top (with the air above it).
-    let baseline = px as f64 * 0.1 + asc / face.units_per_em() * size;
-    path.apply_affine(vectnor_geom::Affine::translate((1.0 - b.x0.min(0.0), baseline)));
+    // Keep the existing em-size policy, but center the actual glyph ink, rather than the face's
+    // ascent/descent box. A sample without ink retains the line-box baseline.
+    let ink = path.bounding_box();
+    let has_ink = ink.width() > 0.0 && ink.height() > 0.0 && [ink.x0, ink.y0, ink.x1, ink.y1].iter().all(|v| v.is_finite());
+    let y = if has_ink { f64::from(px) / 2.0 - ink.center().y } else { f64::from(px) * 0.1 + asc / face.units_per_em() * size };
+    path.apply_affine(vectnor_geom::Affine::translate((1.0 - b.x0.min(0.0), y)));
     let mask = crate::panels::glyphs::rasterize(&path, w, h);
     Some(egui::ColorImage::new([w, h], mask.iter().map(|&a| Color32::from_rgba_premultiplied(a, a, a, a)).collect()))
 }
@@ -602,6 +616,8 @@ pub(crate) fn render_sample_for_test(family: &str, text: &str, px: u32) -> Optio
 
 /// Is a font previewed on the text (an interaction is open for it)?
 const PREVIEWING: &str = "font-previewing";
+/// The existing font preview's interaction and undo label.
+pub(crate) const PREVIEW_LABEL: &str = "Font";
 
 /// Where the open font menu was drawn last: (pass, its popup's layer).
 fn open_id() -> egui::Id {
@@ -638,7 +654,7 @@ pub(crate) fn apply(app: &mut VectnorApp, ctx: &egui::Context, pick: FontPick) {
         FontPick::Preview(f, style) => {
             if !previewing {
                 crate::panels::character::end_typing(app);
-                if app.session.begin_interaction("Font").is_err() {
+                if app.session.begin_interaction(PREVIEW_LABEL).is_err() {
                     return;
                 }
                 crate::panels::set_pstate(ctx, PREVIEWING, true);
@@ -701,7 +717,8 @@ fn font_command(app: &VectnorApp, family: &str, style: Option<&str>) -> (&'stati
     if let Some(s) = style {
         p["style"] = json!(s);
     }
-    match crate::panels::character::text_editing(app) {
+    // Each preview restarts on the interaction snapshot, before the previous font reflowed it.
+    match crate::panels::character::text_editing_for_preview(app) {
         Some((id, a, b)) => {
             p["id"] = json!(id.0);
             if b > a {
@@ -710,15 +727,19 @@ fn font_command(app: &VectnorApp, family: &str, style: Option<&str>) -> (&'stati
             }
             ("text.setRangeStyle", p)
         }
-        None => ("text.setStyle", p),
+        None => {
+            crate::panels::character::target_selected_stories(app, &mut p);
+            ("text.setStyle", p)
+        }
     }
 }
 
 /// The text the menus sample: the Type tool's selected characters, else the first line of the
-/// first selected text object, at most a dozen characters.
+/// first selected text object, at most a dozen characters. A live font preview samples the
+/// original selection in the same snapshot its next preview will edit.
 pub(crate) fn sample_text(app: &VectnorApp) -> Option<String> {
-    let doc = &app.session.active()?.doc;
-    let text = match crate::panels::character::text_editing(app) {
+    let doc = crate::panels::character::preview_base(app)?;
+    let text = match crate::panels::character::text_editing_for_preview(app) {
         Some((id, a, b)) if b > a => match &doc.node(id)?.kind {
             vectnor_doc::NodeKind::Text(t) => t.plain_text().get(a..b).map(str::to_string),
             _ => None,
@@ -731,3 +752,7 @@ pub(crate) fn sample_text(app: &VectnorApp) -> Option<String> {
     let line = text.lines().map(str::trim).find(|l| !l.is_empty())?;
     Some(line.chars().take(12).collect())
 }
+
+#[cfg(test)]
+#[path = "font_sample_rows_tests.rs"]
+mod sample_row_tests;

@@ -1,0 +1,353 @@
+{
+  "date": "2026-12-12",
+  "task": "M0.joined-text-carets",
+  "baseline": "200d3738fa506299dbe13e89f66496f72f3fb081",
+  "upstream": "https://github.com/storytold/vectorcraft",
+  "selected": [
+    {
+      "number": 5225,
+      "title": "Type: the caret, a click and the arrow keys reach the characters inside a ligature", "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "url": "https://github.com/storytold/vectorcraft/pull/5225",
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "merged_at": "2026-11-03T09:58:45Z",
+      "local_scope": "Font GDEF ligature carets and grapheme fallback stops feed click, arrow, vertical navigation and selection on straight, vertical and path text. Width excludes tracking/kerning; GPOS placement and RTL manual kerning move ink and inner stops together."
+    },
+    {
+      "number": 6084,
+      "title": "Glyphs: alternates keep the word joined (feature values, one-piece shaping, unencoded glyphs)", "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "Taha-Mahmoodi",
+      "url": "https://github.com/storytold/vectorcraft/pull/6084",
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "merged_at": "2026-11-12T16:53:14Z",
+      "local_scope": "Numeric OpenType feature values and per-run feature ranges shape feature-only style spans in one buffer, preserving joining and kerning. Bounded GSUB indexing, contextual alternate queries, supplying fallback face, explicit glyph choice persistence, unencoded glyph browsing and a cached native Glyphs selection mode share engine commands."
+    },
+    {
+      "number": 6565,
+      "title": "Glyphs: gid null inside a ligature reports the ligature", "provenance_marker": "brand-ok: pinned upstream title",
+      "author": "dotCooCoo",
+      "url": "https://github.com/storytold/vectorcraft/pull/6565",
+      "head": "67462cf04926e1c1bd31c402d84667943c5863b6",
+      "merged_at": "2026-11-11T10:47:52Z",
+      "local_scope": "A no-op glyph reset inside a ligature reports the unchanged layout glyph, preserving runs and history."
+    }
+  ],
+  "verified_postimages": [
+    {
+      "pr": 5225,
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "path": "crates/engine/src/tests/textedit.rs",
+      "blob": "2cdf299ce87f27e5e2868178ead77f9a11a6b65a",
+      "sha256": "cbe697e982684ea88abdcc89db2ef3fd79b8f908d0d95ce2ee5c7ec78775d3e6"
+    },
+    {
+      "pr": 5225,
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "path": "crates/text/src/fontdb/face.rs",
+      "blob": "506c3b1bf15aff2f08fa7025ca6490f6a6a47d1d",
+      "sha256": "3e99beefcb334ae54f0bb1d49004c0a841e3e88b1708b4bf2735b3107aea53ec"
+    },
+    {
+      "pr": 5225,
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "path": "crates/text/src/layout.rs",
+      "blob": "cbdd41725ccfe56f0289e79111c138b359137dbf",
+      "sha256": "914ec28d847dd3bae2026fd07f7f1bb027183bba3ad4215c1e40479ef4c72bbc"
+    },
+    {
+      "pr": 5225,
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "path": "crates/text/src/layout/driver.rs",
+      "blob": "01fef176566023f637c62448c630512e67733c67",
+      "sha256": "9638af5d63060f01d1348af7f75ca6c923bf11cd3a5e97f86a6faba6b6b84215"
+    },
+    {
+      "pr": 5225,
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "path": "crates/text/src/layout/ruby.rs",
+      "blob": "1cf34e24ce07702341075d1c23de0d76905a3bb5",
+      "sha256": "9e396df85be5cf0e9290ab3f7bf8290308168d76055d4c2a45625be21c371ba5"
+    },
+    {
+      "pr": 5225,
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "path": "crates/text/src/layout/vertical.rs",
+      "blob": "8f01a5d32b9a4710a4b70062f64f13c0fe3d6a9b",
+      "sha256": "9f1d2d4509ced28081c696b890ef17573ad6c3793aecb40b0914aba2fa9312d2"
+    },
+    {
+      "pr": 5225,
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "path": "crates/text/src/lib.rs",
+      "blob": "bafaf70af060d3d653d3378bfcae1792a5c3071f",
+      "sha256": "6772aaa0455a230f7b4e6496d6e1af5b1c1246e4cacfe0b89d95be98a4244a93"
+    },
+    {
+      "pr": 5225,
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "path": "crates/text/src/test_fonts.rs",
+      "blob": "2a6072762c5ca67e97ed07a45ac48367f3eacc4c",
+      "sha256": "2dd61c19c055d082f99c3314b482b12e606c57394a8a5bfb37ffb15272ab3742"
+    },
+    {
+      "pr": 5225,
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "path": "crates/text/src/tests.rs",
+      "blob": "3f86a85bdc40716d11114a6283d63b4fbe9e2b9c",
+      "sha256": "8383a1f10e9f759884cd00a5da9de36d05e1d3daecc5c9cb8c41238c9e3c2314"
+    },
+    {
+      "pr": 5225,
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "path": "crates/text/src/tests/bidi.rs",
+      "blob": "d7cd58401398d92f59a1e88fa1d6092ac1bb2d11",
+      "sha256": "3948c36421dbae22b2d9fc2c6cb30a6da97eb5839a2bb63c6956580b75438aed"
+    },
+    {
+      "pr": 5225,
+      "head": "e1ea0ecad1cd4a2555fbf863c80584f824f21cea",
+      "path": "crates/text/src/tests/ligature_carets.rs",
+      "blob": "ee42864c5856d8881a8f8fe9027b817db0a9aa45",
+      "sha256": "7758c5c57d03b190101e5c2f0a2a1389eac2b76ac9952e0adac559d6e201e437"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/doc/src/text/char_style.rs",
+      "blob": "fcaa78e494ed8f1fcebc130ec576768f543ee143",
+      "sha256": "69f12395ef8438ac02e506bec7dbab3ad526dd4d8482012158c7a6d851ef7fd3"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/engine/src/cmd/textedit.rs",
+      "blob": "891e518a33945e7ca2c2e9dbe8de79970a672a55",
+      "sha256": "973b992ec09f20bfdf4e29ae39119f9a66659fe5d4426f4baa781ee878cfe830"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/engine/src/cmd/textstyles/tests.rs",
+      "blob": "74544058cf817639337c2b8b963624be1847156a",
+      "sha256": "c6aa3f3cdee8f0b7520f8ceb9090424e5eb43efaa5b23696f79ea18f5718e32a"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/engine/src/cmd/typecmd.rs",
+      "blob": "e71267a2de7d70664785369a6cdce7a4f369f001",
+      "sha256": "c2f98b666201ff8bfa243599a4b07537ec081e704677dce8c61253de81fd2671"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/engine/src/tests/textedit.rs",
+      "blob": "46d41adaead8e800b8b2e23b9d2ebb496a0c5f3e",
+      "sha256": "9e0aa0e88696c95468de5dfd6690c28e9637dd148b1ce932be9deb2cc5324bad"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/svg/src/css.rs",
+      "blob": "2848e8b6723d9fbf29f05a0d7669ac11ceb14676",
+      "sha256": "d809918c4c59168507c0031536693dff461ecd519ddd9aa3687786e6cd88b88d"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/svg/tests/it/text_layout.rs",
+      "blob": "4bb4b71d829c22bf58f8540b27217f7699d27f16",
+      "sha256": "5226521bb2981ba1a7a49844dc4179c654dacace329f1fe898024c48074596d2"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/context_alternates.rs",
+      "blob": "034f65f1d57af9417b42aa893082999c0015e047",
+      "sha256": "0e5c0ee3dc9da74f64a27227713063cb635274b1a983a131c933e6adc83b1f72"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/features.rs",
+      "blob": "9f2b555e23fa676866907c2d0db62de2f6841f2e",
+      "sha256": "d91d8ad0a7c71c1619146fff2f8c2020bad7279c920c5a448131f1a858ee5fc9"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/fontdb.rs",
+      "blob": "9e18b2a86c800c96fd42ca84333949eb2f58823e",
+      "sha256": "c7aba0c95e8a1f9aac730fff3d167db7552e6ca9817c259a4037fbf281edee26"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/fontdb/alternates.rs",
+      "blob": "4a374755ef3a7c52f1b36104619e5fc6fc378cef",
+      "sha256": "02ab1d9ca44d6ee7f754a971e480c7b1bbf4f3d63a95618f350fcb586eff22a2"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/fontdb/build.rs",
+      "blob": "afdee14a552e90a040f0a8b2e144a921e0e29d6d",
+      "sha256": "ec389e4cf386752184a2860f1a2abfc21bf595b4a5c3fd5a8a0b780222405979"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/fontdb/face.rs",
+      "blob": "ff9ad8d58fbad50c6ff69903cf4c204d8f254701",
+      "sha256": "ecc741f84384c03127764786daf70dfaf1e7394f88e30fc7f5bef21fbc1869f0"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/fontdb/gsub.rs",
+      "blob": "888c89ab09e1e40a6c7593a87797e2b8e743ea61",
+      "sha256": "d2709db8c75c10e02dbf7bcacc17e3a8f0063c761ab639d6f4af9ec594e05aeb"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/harakat.rs",
+      "blob": "b181672569109728e95028916e0d72b20665a113",
+      "sha256": "b940334eb9afab5316de4deb56f2b9e2f5f1d843c88e2dd81d3b21da5a947e26"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/lib.rs",
+      "blob": "96b51e7b4c1afe2a263ed04786b1f873aa6b3884",
+      "sha256": "798671c91b0f59b36f30b71f4d2e1e180f20ef43e879531e403bf9e0544858bc"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/shape.rs",
+      "blob": "c1e2b9e0f5e469e984299eb1a5456af085dcee2d",
+      "sha256": "001b1d2deb59001eff671ead0b2ebea6f34c570a69d1eed0083bf8f695dbc641"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/test_fonts.rs",
+      "blob": "2d766ae571da790a4271aa4abdb99ac7c5c9f298",
+      "sha256": "726252a330a6b1db1067f387c5fa424a1f6ed12eaab86a2c3e22515cf690cdbe"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/tests.rs",
+      "blob": "30713d33aad544b84c26d69d9a57a102d89336fb",
+      "sha256": "994669049d6dbe2b19e8674dee31e47f6674f00d263cc27479ea400bdbd0ec4d"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/tests/glyph_alternates.rs",
+      "blob": "6a47a3b0eeb2d43662df907fbbea3aa70c7d6188",
+      "sha256": "f154990bfa826af9820059957ef0a740841f44536ffed64f21de86840f67401c"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/tests/harakat.rs",
+      "blob": "b50b39da8397b8150ea3d2bc97aef805972b8fae",
+      "sha256": "aef8f480809abdd4cda98951532e51a22112ae712ecef8d52319ded00777537e"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/text/src/tests/ligature_carets.rs",
+      "blob": "d7d8334400db3f1cce2a64c03619435b279579e2",
+      "sha256": "3dd212e02f11acfd75f0b6657d04ed35e400024a2a4cc9a5bd768ad4bb5b7b1d"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/ui-egui/src/dialogs/char_style_options.rs",
+      "blob": "8e4678ae50bb45b6e6181ee989a6e5dadf646e20",
+      "sha256": "8ccb3f7c3674c9ad7ab0fbf712382ea9c8e31b917aa2a497024ade30c686fcea"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/ui-egui/src/panels/glyphs.rs",
+      "blob": "7c0a18d14f244c863147d256bf1adcb41032ccd4",
+      "sha256": "369c476674388f08cc792c902d1e7982d8b2f809640ab3b3bd0dca8c09658466"
+    },
+    {
+      "pr": 6084,
+      "head": "2d62c35d69f78c46956979d09c78175b9b92c015",
+      "path": "crates/ui-egui/src/panels/opentype.rs",
+      "blob": "64daf1ac76ae7decb82d07af52c0ce9084dd52ca",
+      "sha256": "15a15c36916e4cc3af174743803b401f5fad67d162339888f4f1edec23e5d6b6"
+    }
+  ],
+  "additional_diff_review": {
+    "number": 6565,
+    "head": "67462cf04926e1c1bd31c402d84667943c5863b6",
+    "files": [
+      {
+        "path": "crates/engine/src/cmd/textedit.rs",
+        "blob": "79dcee71350057f588054ae369e93392d20ecbc9",
+        "patch_reviewed": true
+      },
+      {
+        "path": "crates/engine/src/tests/textedit.rs",
+        "blob": "4447946190813b800659ccd2a941aec74b572149",
+        "patch_reviewed": true
+      }
+    ],
+    "note": "The same no-op implementation is present in the verified #6084 postimage; its regression is adapted separately."
+  },
+  "compatibility": [
+    "Keep the older monolithic layout/font database and public command APIs; no dependency upgrades.",
+    "Feature-only boundaries coalesce; paint or geometry changes retain separate shaping spans and Unicode pre/post context. Existing Indic whole-grapheme fallback and ZWJ/ZWNJ safeguards remain.",
+    "Explicit glyph choices stay separate from their neighbours, identify font PostScript name/version and never replace a multi-glyph grapheme. Feature-driven alternates retain whole-word shaping.",
+    "Synthetic upright ligature tests use naturally upright Unicode characters, retaining the current vertical model. Newer manual vertical Roman alignment, styled harakat, arbitrary font-axis controls, ruby and composite-font models are separate prerequisites/scopes.",
+    "No translations, font binaries, vendor assets or external services added. Original owner files remain local and untouched.",
+    "SVG outlines explicit glyph choices, with a diagnostic, since Unicode text cannot encode a font glyph id. Numeric feature values remain live CSS text."
+  ],
+  "verification": {
+    "status": "passed",
+    "full_ci": {
+      "gates": 8,
+      "passed": 5463,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_regressions": 54
+    },
+    "focused_text_tests": 278,
+    "focused_engine_text_edit_tests": 35,
+    "native_app": "Passed ligature arrows/Shift selection, real menu Undo/Redo, ss02 contextual alternate, direct glyph choice, typed choice reset, Indic joiner retention and exact node/PNG native roundtrip. Entire Font panel inspected; contextual panel cache/invalidation covered by an egui frame regression.",
+    "actual_web_wasm": "passed; existing missing_links.rs ask_update_changed warning",
+    "owned_ai_comparison": {
+      "status": "passed",
+      "node_geometry_and_effective_formatting_unchanged": true,
+      "linked_pairs_unchanged": true,
+      "both_artboards_pixel_identical": true,
+      "warnings_unchanged": true,
+      "catalog_before": 1,
+      "catalog_after": 1,
+      "source_sha256": "3e01d6b49c2e42291bc979d0e0812534ff6465c839584942745a7791f96b44e4"
+    },
+    "performance": "Sequential before/after both 8/10 budgets. 400% zoom:21.96→21.62ms/16ms; open:305.07→311.07ms/300ms. Owned AI four-thread draw95.1→94.1ms; auto121.6→119.1ms. Changing host load; no speedup or causation claim.",
+    "bundle": {
+      "vectnor": {
+        "build_sha256": "5f459d37a1206f39e5f4e881879e8cbf791ac7789ba203d8ba3fc104bb6a6346",
+        "bundle_sha256": "5f459d37a1206f39e5f4e881879e8cbf791ac7789ba203d8ba3fc104bb6a6346"
+      },
+      "vectnor-cli": {
+        "build_sha256": "76bbc3c792207ed44c17d2abfec49d5176303f75f62c587fc86447bf832fdaa3",
+        "bundle_sha256": "76bbc3c792207ed44c17d2abfec49d5176303f75f62c587fc86447bf832fdaa3"
+      },
+      "owner_instruction_files_unchanged": true
+    },
+    "evidence": "plan/verification-2026-12-12-joined-text"
+  },
+  "upload": false,
+  "remaining_catalog_scopes": 249
+}

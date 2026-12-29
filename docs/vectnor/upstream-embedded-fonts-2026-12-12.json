@@ -1,0 +1,169 @@
+{
+  "date": "2026-12-12",
+  "task": "M0.embedded-font-preservation",
+  "baseline": "c5f4f4526a0045562b63bcc8c154a5e89dd9b0ce",
+  "selected": [
+    {
+      "number": 4569,
+      "title": "Fix #4568: PDF import keeps embedded fonts for text whose family isn't installed",
+      "url": "https://github.com/storytold/vectorcraft/pull/4569",
+      "head": "8676f599a55021c1ead42a941add5dd618d1c9f3",
+      "merge": "5af36bae87a694b1e8a23eea15f0f8bd7f0578d0",
+      "merged": true
+    }
+  ],
+  "verified_postimages": [
+    {
+      "path": "crates/text/src/file_font.rs",
+      "head": "8676f599a55021c1ead42a941add5dd618d1c9f3",
+      "blob": "21215aa5f5f9ab4fa29f13290fe5a466749287d9",
+      "sha256": "fe3b7e592e99d3673afd0e10eede000baf0902c173c9736abfdf346086607f06"
+    },
+    {
+      "path": "crates/text/src/fontdb/lookup.rs",
+      "head": "8676f599a55021c1ead42a941add5dd618d1c9f3",
+      "blob": "f6ffca1254b8b22f0a3c93ba957e7dad2491bd32",
+      "sha256": "e161f02e545d8b77301797e450bf07b07837bdb9923438af0373e140513b4d32"
+    },
+    {
+      "path": "crates/text/src/fontdb/file_fonts_tests.rs",
+      "head": "8676f599a55021c1ead42a941add5dd618d1c9f3",
+      "blob": "54194f47b3f884e7ce582fc8d9877f18b7fcc401",
+      "sha256": "dd6947c03a77f1bd627994f10b4a8d420f7c4918e9322ce75db66e3804ec7163"
+    },
+    {
+      "path": "crates/doc/src/text/file_fonts.rs",
+      "head": "8676f599a55021c1ead42a941add5dd618d1c9f3",
+      "blob": "914b529b0f3ea56ccbd7af63152b02d8a6e93885",
+      "sha256": "00867694e48eb4f97964cd0bfa6686a0284a809ef9763e31cf83210a2f815486"
+    },
+    {
+      "path": "crates/pdf/src/import_fonts.rs",
+      "head": "8676f599a55021c1ead42a941add5dd618d1c9f3",
+      "blob": "034d9e068c0b2c3da230ee8a5ffa68f5249322f6",
+      "sha256": "ab295367a259dcdf1d5ba3f548f525ac03644302f4c4f5ac6567f145ac8df11c"
+    },
+    {
+      "path": "crates/pdf/src/tests/file_fonts.rs",
+      "head": "8676f599a55021c1ead42a941add5dd618d1c9f3",
+      "blob": "cd175d063031c0c0b6edb656740b9d3cf765f87a",
+      "sha256": "b91819b04316a64fdecdcbaf30ef1fd0ff19143964f9e68ade4db4d76d22b0d6"
+    },
+    {
+      "path": "crates/pdf/src/import_text.rs",
+      "head": "8676f599a55021c1ead42a941add5dd618d1c9f3",
+      "blob": "436db268cec1767b73ee3b44053b5020bdab43ae",
+      "sha256": "d0e2dd8e75c1d3d9c7d6fd90d67208538f058ecc05f20cd47aa3883d4f7de433"
+    }
+  ],
+  "adaptation": [
+    "Adapted source contour/advance synthesis and per-glyph spacing prerequisites to the existing monolithic hayro importer, without moving to newer shared libraries.",
+    "Document ImageBlob owners hold validated faces; text stores weak bindings. Runtime IDs are skipped by serialization. Resource keys never authorize cross-document font access.",
+    "Native save, clipboard collisions, editable placement, preference override, font discovery and SVG/PDF flags are integrated. Installing an exact face wins; rescanning after its removal restores the carried snapshot.",
+    "Local size/hScale/vScale metrics retained; unsupported newer FontHeightReference model not added. Glyph/point/font-byte/live-face limits guard untrusted data.",
+    "Native-first AI text/frame parsing remains independent; no font binary or user artwork is committed.",
+    "When AI editing data will restore original frame ownership, PDF paragraph inference is deferred. This prevents embedded-font metrics from merging independent original frames; raw PDF/page-only imports retain paragraph reconstruction."
+  ],
+  "verification": {
+    "status": "passed",
+    "new_regressions": 29,
+    "red_baseline": "Uninstalled-source serif ink was displaced by 0.624 pt before preservation. Source-glyph and installed-face geometry comparisons now pass.",
+    "full_ci": {
+      "gates": 8,
+      "passed": 5509,
+      "failed": 0,
+      "ignored": 4
+    },
+    "native_cli": {
+      "status": "passed",
+      "font_not_installed": true,
+      "text_objects": 2,
+      "engine_reference_and_native_reopen_pixel_identical": true
+    },
+    "native_app": {
+      "status": "passed",
+      "font_not_installed": true,
+      "carried_runs": 2,
+      "editable_text_objects": 2,
+      "engine_reference_pixel_identical": true,
+      "edit_changes_only_edited_object_to_substitute": true,
+      "undo_and_native_reopen_pixel_identical": true
+    },
+    "native_ui": "Observed preserved serif text, live type controls, and an accurate theme-colored embedded-font badge in Missing Fonts. Only the synthetic test instance was opened and closed.",
+    "owned_ai": {
+      "original_source_unchanged": true,
+      "text_objects": 10,
+      "native_text_objects_unchanged": 8,
+      "carried_pdf_text_objects": 2,
+      "all_other_artwork_and_formatting_unchanged": true,
+      "linked_pairs_and_named_styles_unchanged": true,
+      "frame_restore_and_overflow_notes_unchanged": true,
+      "pixel_changes_confined_to_carried_text_bounds_on_both_artboards": true,
+      "font_warning_updated_for_partial_preservation": true
+    },
+    "actual_web_wasm": "passed; existing unused missing_links::ask_update_changed warning remains",
+    "performance": {
+      "before": {
+        "within_budget": 8,
+        "over_budget": 2
+      },
+      "after": {
+        "within_budget": 9,
+        "over_budget": 1,
+        "returncode": 1,
+        "seconds": 17.298627041993313,
+        "load_before": [
+          4.92431640625,
+          5.7353515625,
+          7.6484375
+        ],
+        "load_after": [
+          4.34375,
+          5.5673828125,
+          7.5546875
+        ]
+      },
+      "interpretation": "Baseline ran during compilation, with changing host load. Budget misses are retained; no speedup or causal performance claim.",
+      "cli_sha256": "80e63ae63f419af18e248ba705b0821591822867ead02e73f1f04170650a283a"
+    },
+    "bundle": {
+      "status": "refreshed locally",
+      "binaries": [
+        {
+          "binary": "Vectnor",
+          "before": "adead7dd93ce5a26d32ccc2bdea1e23d07b082469f6151ae3e1ddd8f73f2c51d",
+          "after": "95f663bdbcfad9e6da4676d01eb6668b74e49f86db4652e3e31afe10592d1ca5",
+          "profile": "local development: opt-level 1, debug info disabled"
+        },
+        {
+          "binary": "vectnor-cli",
+          "before": "d4a824e98f44b36fade51d49a5b5120b5fbda8c0e6480aad325ec01f312c255a",
+          "after": "80e63ae63f419af18e248ba705b0821591822867ead02e73f1f04170650a283a",
+          "profile": "local development: opt-level 1, debug info disabled"
+        }
+      ]
+    },
+    "evidence": "Local only: plan/verification-2026-12-12-embedded-fonts/"
+  },
+  "limitations": [
+    "Preservation requires an actual embedded program and usable Unicode/glyph mapping. Multi-character glyph mappings and conflicting character contours/widths conservatively retain source outlines.",
+    "Text edits switch the whole edited object to its named installed face or substitute. Undo to original text reactivates carried glyphs; new text is not generated from a partial source subset.",
+    "Embedding restrictions remain attached to reconstructed programs; existing writer policy determines whether exports embed or outline.",
+    "Broad parity scores and performance budgets remain unchanged.",
+    "Restored native AI frames keep their independent font resolution. This batch preserves embedded fonts for PDF artwork without changing original AI frame identities or making native AI recovery depend on PDF."
+  ],
+  "upload": "none",
+  "remaining_catalog": {
+    "implemented": 16,
+    "pending": 246,
+    "pending_priority_counts": {
+      "P1": 93,
+      "P2": 127,
+      "P3": 26
+    },
+    "pending_upstream_status_counts": {
+      "merged": 221,
+      "open": 25
+    }
+  }
+}

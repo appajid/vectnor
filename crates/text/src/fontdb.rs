@@ -13,6 +13,13 @@ use skrifa::raw::FileRef;
 use skrifa::string::StringId;
 use skrifa::{GlyphId, MetadataProvider, Tag};
 
+mod alternates;
+mod gsub;
+mod indic;
+pub use alternates::GlyphAlternate;
+pub(crate) use alternates::listed;
+pub use gsub::{GlyphOrigin, JoiningPosition, Substitution, SubstitutionKind};
+
 /// The family used when a requested family is unknown (Illustrator's Myriad Pro analogue).
 pub const FALLBACK_FAMILY: &str = "Source Sans 3";
 
@@ -89,6 +96,12 @@ pub struct FontFace {
     pub(crate) instance: Option<harfrust::ShaperInstance>,
     /// [`Self::ideographic_centre`], read once: layout asks for it per glyph.
     ideographic_centre: std::sync::OnceLock<f64>,
+    gsub: std::sync::OnceLock<gsub::GsubIndex>,
+    unencoded: std::sync::OnceLock<Arc<[u32]>>,
+    named_chars: std::sync::OnceLock<HashMap<String, char>>,
+    /// Indic scripts advertised by GSUB, or an AAT substitution program. Coverage alone can
+    /// otherwise select a generic Unicode face that draws detached consonants and marks.
+    indic_layout: std::sync::OnceLock<u16>,
     /// [`Self::icf_margins`], read once.
     icf_margins: std::sync::OnceLock<IcfMargins>,
 }
@@ -154,6 +167,17 @@ impl FontFace {
     pub fn vertical_metrics(&self) -> (f64, f64) {
         (self.ascent, self.descent)
     }
+    pub fn postscript_name(&self) -> String {
+        let squeeze = |s: &str| -> String { s.chars().filter(|c| c.is_ascii_graphic() && !"[](){}<>/%".contains(*c)).collect() };
+        let own = self.skrifa().and_then(|f| localized(&f, StringId::POSTSCRIPT_NAME).into_iter().map(|(_, s)| s).next()).map(|s| squeeze(&s));
+        match own.filter(|s| !s.is_empty()) {
+            Some(name) if self.variations.is_empty() => name,
+            own => {
+                let prefix = own.as_deref().and_then(|n| n.split('-').next()).map_or_else(|| squeeze(&self.family), str::to_string);
+                format!("{prefix}-{}", squeeze(&self.style))
+            }
+        }
+    }
     /// Every mapped character and its glyph id, sorted by code point (the Glyphs panel).
     pub fn chars(&self) -> Vec<(char, u32)> {
         let Some(f) = self.skrifa() else { return vec![] };
@@ -168,6 +192,54 @@ impl FontFace {
             .and_then(|f| f.glyph_metrics(Size::unscaled(), self.location()).advance_width(GlyphId::new(gid)))
             .map(|a| a as f64)
             .unwrap_or(self.upem * 0.5)
+    }
+    fn ligature_caret_coordinates(&self, gid: u32, count: usize) -> Option<Vec<f64>> {
+        use skrifa::raw::TableProvider;
+        use skrifa::raw::tables::gdef::CaretValue;
+        use skrifa::raw::tables::layout::DeviceOrVariationIndex;
+        use skrifa::raw::tables::variations::DeltaSetIndex;
+        let font = self.skrifa()?;
+        let gdef = font.gdef().ok()?;
+        let list = gdef.lig_caret_list()?.ok()?;
+        let index = list.coverage().ok()?.get(GlyphId::new(gid))?;
+        let glyph = list.lig_glyphs().get(usize::from(index)).ok()?;
+        if usize::from(glyph.caret_count()) != count {
+            return None;
+        }
+        let carets = glyph
+            .caret_values()
+            .iter()
+            .map(|c| match c.ok()? {
+                CaretValue::Format1(v) => Some(f64::from(v.coordinate())),
+                CaretValue::Format3(v) => {
+                    let coordinate = f64::from(v.coordinate());
+                    if v.device_offset().is_null() {
+                        return Some(coordinate);
+                    }
+                    match v.device().ok()? {
+                        DeviceOrVariationIndex::Device(_) => Some(coordinate),
+                        DeviceOrVariationIndex::VariationIndex(ix) => {
+                            let store = gdef.item_var_store()?.ok()?;
+                            let index = DeltaSetIndex { outer: ix.delta_set_outer_index(), inner: ix.delta_set_inner_index() };
+                            Some(coordinate + store.compute_delta(index, self.location.coords()).ok()?.to_f64())
+                        }
+                    }
+                }
+                CaretValue::Format2(_) => None,
+            })
+            .collect::<Option<Vec<f64>>>()?;
+        (!carets.is_empty()).then_some(carets)
+    }
+    pub fn ligature_carets(&self, gid: u32, count: usize) -> Option<Vec<f64>> {
+        let carets = self.ligature_caret_coordinates(gid, count)?;
+        let advance = self.advance(gid);
+        let inside = carets.iter().all(|x| *x > 0.0 && *x < advance) && carets.windows(2).all(|w| w[0] < w[1]);
+        inside.then_some(carets)
+    }
+    pub fn vertical_ligature_carets(&self, gid: u32, count: usize, top: f64, cell: f64) -> Option<Vec<f64>> {
+        let carets = self.ligature_caret_coordinates(gid, count)?;
+        let inside = carets.iter().all(|y| *y < top && *y > top - cell) && carets.windows(2).all(|w| w[0] < w[1]);
+        inside.then(|| carets.iter().rev().map(|y| top - y).collect())
     }
     /// Glyph `gid` set upright in vertical type, from the font's vertical metrics: (its advance down
     /// the column, the height above the baseline of its vertical origin, the top of its cell), in
@@ -320,9 +392,28 @@ type Catalog = HashMap<String, CatalogFamily>;
 /// The installed faces' (family, style) by normalized PostScript name ([`norm`]).
 type PostScriptNames = HashMap<String, (String, String)>;
 
+#[derive(Default)]
+struct FileFaces {
+    by_key: HashMap<String, Vec<std::sync::Weak<FontFace>>>,
+    by_id: HashMap<u32, std::sync::Weak<FontFace>>,
+    by_blob: HashMap<usize, std::sync::Weak<FontFace>>,
+}
+pub const MAX_FILE_FACES: usize = 4096;
+mod file_fonts;
+
+impl vectnor_doc::FileFontFace for FontFace {
+    fn id(&self) -> u32 {
+        self.id
+    }
+    fn bytes(&self) -> &[u8] {
+        self.data()
+    }
+}
+
 /// Process-wide font database.
 pub struct FontDb {
     faces: RwLock<Vec<Arc<FontFace>>>,
+    file_faces: RwLock<FileFaces>,
     outlines: Mutex<HashMap<(u32, u32), Arc<BezPath>>>,
     catalog: RwLock<Catalog>,
     /// The installed faces by PostScript name (documents name fonts so: PDF, EPS, .ai).
@@ -1358,6 +1449,10 @@ fn make_face(bytes: FontBytes, index: u32, spec: FaceStyle, path: Option<std::pa
         path,
         ideographic_centre: std::sync::OnceLock::new(),
         icf_margins: std::sync::OnceLock::new(),
+        gsub: std::sync::OnceLock::new(),
+        unencoded: std::sync::OnceLock::new(),
+        named_chars: std::sync::OnceLock::new(),
+        indic_layout: std::sync::OnceLock::new(),
     })
 }
 
@@ -1431,12 +1526,18 @@ impl FontDb {
     }
 
     fn new(font_paths: FontPaths) -> Self {
+        Self::with_extra_fonts(font_paths, crate::craft_fonts::document_fonts().into_iter().map(|f| f.bytes))
+    }
+
+    /// Keep synthetic fallback tests independent of optional release fonts.
+    #[cfg(test)]
+    pub(crate) fn without_craft_fonts(font_dirs: Vec<PathBuf>) -> Self {
+        Self::with_extra_fonts(FontPaths::Fixed(font_dirs), std::iter::empty())
+    }
+
+    fn with_extra_fonts(font_paths: FontPaths, extra: impl Iterator<Item = &'static [u8]>) -> Self {
         let mut faces = Vec::new();
-        // The bundled fonts, then the craft-fonts faces (when built with them): Japanese, Mincho
-        // first, then Arabic with Noto Sans Arabic first. They are fallbacks for those scripts
-        // after the requested and bundled fonts, and families users can pick by name.
-        let craft = crate::craft_fonts::document_fonts().into_iter().map(|f| f.bytes);
-        for data in BUNDLED.iter().copied().chain(craft) {
+        for data in BUNDLED.iter().copied().chain(extra) {
             for (i, spec) in enumerate_faces(data) {
                 if let Some(f) = make_face(FontBytes::Static(data), i, spec, None) {
                     faces.push(Arc::new(f));
@@ -1445,6 +1546,7 @@ impl FontDb {
         }
         Self {
             faces: RwLock::new(faces),
+            file_faces: RwLock::new(FileFaces::default()),
             outlines: Mutex::new(HashMap::new()),
             catalog: RwLock::new(Catalog::new()),
             postscript: RwLock::new(PostScriptNames::new()),
@@ -1746,6 +1848,10 @@ impl FontDb {
         }
         log::debug!("cataloged {n} system font faces");
         *self.stamp.lock().unwrap_or_else(|e| e.into_inner()) = Some(ScanStamp { paths, modified: modified_at });
+        // A removed installed face must stop winning over a document-owned font. Bundled
+        // and explicitly added fonts have no source path and remain available.
+        let installed: std::collections::HashSet<_> = catalog.values().flat_map(|f| f.faces.iter().map(|f| f.path.clone())).collect();
+        self.faces.write().unwrap_or_else(|e| e.into_inner()).retain(|face| face.path.as_ref().is_none_or(|p| installed.contains(p)));
         *self.catalog.write().unwrap_or_else(|e| e.into_inner()) = catalog;
         *self.aliases.write().unwrap_or_else(|e| e.into_inner()) = aliases;
         *self.postscript.write().unwrap_or_else(|e| e.into_inner()) = postscript;
@@ -1941,7 +2047,7 @@ impl FontDb {
 
     /// The loaded face with [`FontFace::id`] `id` (the face a laid-out glyph came from).
     pub fn face_by_id(&self, id: u32) -> Option<Arc<FontFace>> {
-        self.read_faces().iter().find(|f| f.id == id).cloned()
+        self.read_faces().iter().find(|f| f.id == id).cloned().or_else(|| self.read_file_faces().by_id.get(&id).and_then(std::sync::Weak::upgrade))
     }
 
     /// The available family `name` names, ignoring case and anything but letters and digits, as
@@ -1986,16 +2092,17 @@ impl FontDb {
             .map(|f| (*f).clone())
     }
 
-    /// First face (fallback family first, then load order) that covers `c`; on native, system
-    /// fonts are loaded lazily the first time no loaded face covers a character.
+    /// First face (fallback family first, then load order) that covers `c` and can shape its
+    /// Indic script. On native, search installed shaping faces before accepting nominal-only
+    /// coverage. Such coverage remains a last resort when no suitable shaping font is available.
     pub(crate) fn fallback_for(&self, c: char, exclude: u32) -> Option<Arc<FontFace>> {
-        if let Some(f) = self.loaded_fallback(c, exclude) {
+        if let Some(f) = self.loaded_fallback(c, exclude, true) {
             return Some(f);
         }
         #[cfg(not(target_arch = "wasm32"))]
         self.system_fallback(c);
         // Another lookup may have loaded the face while this one searched.
-        self.loaded_fallback(c, exclude)
+        self.loaded_fallback(c, exclude, true).or_else(|| self.loaded_fallback(c, exclude, false))
     }
 
     /// A face that covers `c`, for text drawn outside the canvas (the app's own UI): the loaded
@@ -2005,11 +2112,11 @@ impl FontDb {
         self.fallback_for(c, 0)
     }
 
-    fn loaded_fallback(&self, c: char, exclude: u32) -> Option<Arc<FontFace>> {
+    fn loaded_fallback(&self, c: char, exclude: u32, require_layout: bool) -> Option<Arc<FontFace>> {
         let faces = self.read_faces();
         let mut order: Vec<&Arc<FontFace>> = faces.iter().filter(|f| f.id != exclude).collect();
         order.sort_by_key(|f| (!f.family.eq_ignore_ascii_case(FALLBACK_FAMILY), f.italic, (f.weight - 400.0).abs() as i32));
-        order.into_iter().find(|f| f.covers(c)).cloned()
+        order.into_iter().find(|f| f.covers(c) && (!require_layout || f.fallback_has_layout(c))).cloned()
     }
 
     /// Load a system font covering `c` (preferred fallback families first, then any cataloged
@@ -2025,7 +2132,7 @@ impl FontDb {
                 return false;
             }
         }
-        let covered = |db: &FontDb| db.read_faces().iter().any(|f| f.covers(c));
+        let covered = |db: &FontDb| db.read_faces().iter().any(|f| f.covers(c) && f.fallback_has_layout(c));
         for fam in SYSTEM_FALLBACKS {
             if !self.is_loaded(fam) && self.load_cataloged(fam) && covered(self) {
                 return true;
@@ -2269,3 +2376,6 @@ mod name_limits_tests {
         assert_eq!(localized(&font, StringId::FAMILY_NAME).len(), MAX_NAME_RECORDS);
     }
 }
+
+#[cfg(test)]
+mod file_fonts_tests;

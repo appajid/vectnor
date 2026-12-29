@@ -120,7 +120,13 @@ fn main() -> ExitCode {
     #[cfg(target_os = "macos")]
     mac_fonts::install();
     prefs_dir::install_fonts();
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args = match arguments(std::env::args_os().skip(1)) {
+        Ok(args) => args,
+        Err(e) => {
+            eprintln!("vectnor-cli: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let r = match args.first().map(String::as_str) {
         Some("mcp") => mcp(&args[1..]),
         Some("run") => run(&args[1..]),
@@ -146,6 +152,13 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// The arguments as text. File names go to the commands as text, so one that isn't Unicode is an
+/// error naming it (`std::env::args` would panic).
+fn arguments(args: impl Iterator<Item = std::ffi::OsString>) -> Result<Vec<String>, String> {
+    args.map(|a| a.into_string().map_err(|a| format!("`{}` isn't a Unicode name: rename the file or folder to use it", a.to_string_lossy())))
+        .collect()
 }
 
 fn mcp(args: &[String]) -> Result<(), String> {

@@ -1,0 +1,252 @@
+{
+  "date": "2026-12-15",
+  "verified_at": "2026-12-15T01:49:32.362028+05:30",
+  "task": "M6.cleanup-clipping-masks",
+  "baseline": "ff61d6a9205355224caae64440797859a0084afc",
+  "selected": [
+    {
+      "number": 9793,
+      "title": "Clean Up: keep the clipping paths of groups and layers",
+      "url": "https://github.com/storytold/vectorcraft/pull/9793",
+      "head_sha": "44401d87398494f81dac4f001cec635698786189",
+      "base_sha": "98b56f3d97ab34257caef16dd505e55974a6736b",
+      "merge_commit_sha": "37484b643de4e8306b21eeca23c70a7594a24cf2",
+      "merged": true,
+      "head_repo_full_name": "dotCooCoo/vectorcraft"
+    }
+  ],
+  "verified_postimages": [
+    {
+      "path": "crates/engine/src/cmd/pathops.rs",
+      "blob_sha1": "30bb5efc1a6792675dceb79c55c6d83076d5f1c7",
+      "sha256": "591962c59da5b96ef6bf6b0aab9b49cd15a74e5971e128c7b460b9f549f746a1",
+      "url": "https://github.com/storytold/vectorcraft/blob/44401d87398494f81dac4f001cec635698786189/crates/engine/src/cmd/pathops.rs"
+    },
+    {
+      "path": "crates/engine/src/tests/pathops.rs",
+      "blob_sha1": "78e75dba1d1e792666f93080dff6e78c10679b3d",
+      "sha256": "7d0c0cc738047312cf04ae5363a7e5100327b6c8408433b62109e42fc035ad6b",
+      "url": "https://github.com/storytold/vectorcraft/blob/44401d87398494f81dac4f001cec635698786189/crates/engine/src/tests/pathops.rs"
+    }
+  ],
+  "adaptation": [
+    "Before matching any node kind, skip the whole first-child mask subtree when its group or layer clips.",
+    "Use existing Node::clips for groups and layers; retain the current first-child convention. No newer marked-mask model introduced.",
+    "Outside mask subtrees, the selected cleanup options and one-step history retain their behavior.",
+    "No document field, font, asset, dependency, geometry algorithm or interface translation added.",
+    "Restore the exact pinned upstream copyright wording in existing MIT and NOTICE records; licence terms and app developer identity retained."
+  ],
+  "verification": {
+    "status": "passed locally",
+    "ci": {
+      "gates": [
+        "fmt",
+        "clippy",
+        "test",
+        "assets",
+        "brands",
+        "cleanroom",
+        "layers",
+        "wasm"
+      ],
+      "passed": 5578,
+      "failed": 0,
+      "existing_ignored": 4,
+      "new_tests": 2
+    },
+    "baseline": "Existing junk-removal regression passed; both new tests failed on unintended mask-member deletion. Of eight original runtime cases, two plain-path controls passed and six compound/group/text cases failed before.",
+    "regressions": "56 protected-only combinations (group/layer, four mask kinds, seven nonempty option combinations): complete document/selection/history unchanged. Four mixed-junk cases: only three ordinary nodes removed, mask subtree unchanged, one exact Undo/Redo.",
+    "original_runtime_fixtures": {
+      "phase": "after",
+      "cli_sha256": "fb402d5bae5adbf89826d10d3b4f647c921b48c40f2e36f51734c441ea5dae5f",
+      "cases": [
+        {
+          "name": "group-path",
+          "removed": 3,
+          "expected_removed": 3,
+          "source_equals_original_minus_only_ordinary_junk": true,
+          "png_unchanged": true,
+          "passed": true
+        },
+        {
+          "name": "group-compound",
+          "removed": 3,
+          "expected_removed": 3,
+          "source_equals_original_minus_only_ordinary_junk": true,
+          "png_unchanged": true,
+          "passed": true
+        },
+        {
+          "name": "group-group",
+          "removed": 3,
+          "expected_removed": 3,
+          "source_equals_original_minus_only_ordinary_junk": true,
+          "png_unchanged": true,
+          "passed": true
+        },
+        {
+          "name": "group-text",
+          "removed": 3,
+          "expected_removed": 3,
+          "source_equals_original_minus_only_ordinary_junk": true,
+          "png_unchanged": true,
+          "passed": true
+        },
+        {
+          "name": "layer-path",
+          "removed": 3,
+          "expected_removed": 3,
+          "source_equals_original_minus_only_ordinary_junk": true,
+          "png_unchanged": true,
+          "passed": true
+        },
+        {
+          "name": "layer-compound",
+          "removed": 3,
+          "expected_removed": 3,
+          "source_equals_original_minus_only_ordinary_junk": true,
+          "png_unchanged": true,
+          "passed": true
+        },
+        {
+          "name": "layer-group",
+          "removed": 3,
+          "expected_removed": 3,
+          "source_equals_original_minus_only_ordinary_junk": true,
+          "png_unchanged": true,
+          "passed": true
+        },
+        {
+          "name": "layer-text",
+          "removed": 3,
+          "expected_removed": 3,
+          "source_equals_original_minus_only_ordinary_junk": true,
+          "png_unchanged": true,
+          "passed": true
+        }
+      ],
+      "passed": 8
+    },
+    "native": {
+      "status": "passed",
+      "native_binary_sha256": "d31aa2a8b4ffd426b350c49c15d6d62b50b281502f647402fbdc28aed9eb0ad3",
+      "checks": [
+        {
+          "case": "layer-compound",
+          "only_three_ordinary_junk_nodes_removed": true,
+          "complete_mask_subtree_unchanged": true,
+          "undo_and_redo_exact": true,
+          "closed_and_reopened_from_disk_exact": true,
+          "pngs_unchanged": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-cleanup-clips-2026-12-15/native-layer-compound-screen.png"
+          }
+        },
+        {
+          "case": "group-group",
+          "only_three_ordinary_junk_nodes_removed": true,
+          "complete_mask_subtree_unchanged": true,
+          "undo_and_redo_exact": true,
+          "closed_and_reopened_from_disk_exact": true,
+          "pngs_unchanged": true,
+          "screenshot": {
+            "status": "captured",
+            "path": "/tmp/vectnor-cleanup-clips-2026-12-15/native-group-group-screen.png"
+          }
+        }
+      ],
+      "preferences_saved": false,
+      "input_qualification": "Explicit native commands on generated documents; no OS pointer or keyboard input claimed.",
+      "visual_inspection": {
+        "status": "inspected",
+        "native_screens": [
+          "native-layer-compound-screen.png",
+          "native-group-group-screen.png"
+        ],
+        "cpu_art": [
+          "art/after-group-group.png"
+        ],
+        "before_control": "art/before-group-group.png blank vs original two orange regions; after retains both"
+      }
+    },
+    "fresh_supplied_ai": {
+      "comparison": "Exact JSON equality, without canonicalization or ignored fields",
+      "equal_results": {
+        "document.inspect": true,
+        "document.node": true,
+        "text.thread.info": true,
+        "paraStyle.list": true
+      },
+      "open_warnings_unchanged": true,
+      "editable_text_objects": 10,
+      "linked_pairs": 2,
+      "both_artboard_pngs_byte_identical": true,
+      "source_unchanged": true,
+      "before_cli_sha256": "6d660cdee1f2b340aef3c9b08eb856433eb28cade908aa73d80e7f401750f5ec",
+      "after_cli_sha256": "fb402d5bae5adbf89826d10d3b4f647c921b48c40f2e36f51734c441ea5dae5f",
+      "no_supplied_bytes_dumps_or_artwork_in_repository": true
+    },
+    "builds": {
+      "normal_native_app_cli": "passed",
+      "actual_web_wasm": "passed",
+      "local_bundle": [
+        {
+          "name": "Vectnor",
+          "before": "bca48cb079a03efe0f8cf7583ff4fc053cf824fca8aa73bb9efca9bdb0d958b1",
+          "after": "d31aa2a8b4ffd426b350c49c15d6d62b50b281502f647402fbdc28aed9eb0ad3"
+        },
+        {
+          "name": "vectnor-cli",
+          "before": "6d660cdee1f2b340aef3c9b08eb856433eb28cade908aa73d80e7f401750f5ec",
+          "after": "fb402d5bae5adbf89826d10d3b4f647c921b48c40f2e36f51734c441ea5dae5f"
+        }
+      ]
+    },
+    "rust_source_sha256": {
+      "crates/engine/src/cmd/pathops.rs": "d3e3ec987476468057d22b57c28b6a66c611c3b0bd02cae5cd609238c3634aa7",
+      "crates/engine/src/tests_pathops.rs": "c23aeb4cbe2dc6973406b2dacb88d5301c648769c4d9eee71a1192804cba9171"
+    },
+    "environment": {
+      "filesystem": "apfs",
+      "mountpoint": "/private/tmp/vectnor-ci-apfs-2026-12-15",
+      "device": "disk10s1",
+      "unique_subsecond_timestamps": 4,
+      "backing_image": "/Volumes/Seagate/Vectnor-Development-Cache/2026-12-15-cleanup-clips/ci-temp.sparseimage",
+      "reusable_rust_cache_unchanged": true
+    },
+    "owner_instruction_files": "pre-existing edits preserved and excluded",
+    "source_licence": {
+      "source_url": "https://github.com/storytold/vectorcraft/blob/44401d87398494f81dac4f001cec635698786189/LICENSE-MIT",
+      "blob_sha1": "ac0ca44a4bfdf33240b8a5bcc76ae3b8df5ac388",
+      "sha256": "8b6025dc4b707e0fb08b9c2054096f1be3ae61529399aa2c348dec676562dc71",
+      "local_mit_exactly_matches_pinned_upstream": true,
+      "rust_sources_and_tested_binaries_unchanged": true
+    },
+    "bundle_licences": [
+      {
+        "name": "LICENSE-MIT",
+        "before": "46699df5325dfe669fc2851386be60448fd29ea64b7b08e051cb7b9977cc7ea7",
+        "after": "8b6025dc4b707e0fb08b9c2054096f1be3ae61529399aa2c348dec676562dc71"
+      },
+      {
+        "name": "NOTICE",
+        "before": "20c1f7e72600d964118c264d07fafb3d29e11713cb1c0a4f583bc4865ed822be",
+        "after": "cf753afb9422796128457436075b832e85cbc8371f15105f9ccc547adc0467a1"
+      }
+    ]
+  },
+  "limits": [
+    "Current first-child clipping ownership retained; newer marked-mask and compound-shape systems are not introduced.",
+    "No renderer, format or geometry algorithm change and no performance claim. Existing general performance budget misses and the HFS same-second link-watch limitation remain open.",
+    "Native verification uses explicit commands on generated fixtures; no OS pointer or keyboard input claimed.",
+    "Scores and hour estimates unchanged."
+  ],
+  "catalog": {
+    "adapted": 28,
+    "pending": 234,
+    "total": 262
+  },
+  "local_evidence": "plan/verification-2026-12-15-cleanup-clipping-masks (gitignored)",
+  "upload": "none"
+}

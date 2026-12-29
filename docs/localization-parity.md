@@ -1,6 +1,6 @@
 # Interface language and document scripts
 
-> **Last reviewed:** 2026-10-12 · **Last updated:** 2026-10-12 · **Change:** scope (English-only interface; Indic document text remains required) · **Target:** owner requirements; public specifications
+> **Last reviewed:** 2026-12-11 · **Last updated:** 2026-12-11 · **Change:** minor (AI text/frame fidelity and Indic numeric input; scores unchanged) · **Target:** owner requirements; public specifications
 
 Appaji Ambarisha requested an English-only Vectnor interface on 2026-10-12 and clarified that Indic
 language support is still required. Interface translations and document text are separate concerns.
@@ -62,3 +62,9 @@ coverage, not a claim of complete Indic IME/editor/export parity.
 | 2026-10-12 | minor | Alt/Option switches to Smooth label added to all eleven existing non-English catalogs; baseline scores unchanged, native review still pending. |
 | 2026-10-12 | minor | Pencil/Paintbrush Keep selected label added to all eleven existing non-English catalogs; complete-language coverage remains enforced. Baseline scores unchanged; these labels have not had native-speaker review. |
 | 2026-10-10 | major | First per-language table, measured from the catalog row counts against the complete French catalog |
+
+## Indic numeric input — 2026-12-11
+
+English measurement/unitless fields, screen export sizes and raster resolution accept Unicode decimal digits, including Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada and Malayalam. Each numeric token uses one digit set; existing ASCII syntax and ambiguity/error checks stay in effect. The bounded normalizer uses the [Unicode 16 decimal sets](https://www.unicode.org/versions/Unicode16.0.0/core-spec/chapter-4/). This adds no UI language, locale probing, translation catalog or font dependency. [Tests and provenance](vectnor/upstream-ai-indic-2026-12-11.json).
+
+Indic shaping follow-up in this batch: a style/kerning boundary inside a grapheme now takes effect at the next grapheme, retaining the complete syllable/combining sequence in one fallback span. Source runs remain intact for editing. Glyph IDs and source-byte clusters are regression checked.

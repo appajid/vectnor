@@ -1,0 +1,13 @@
+# Middle-click document tabs
+
+[#6568](https://github.com/storytold/vectorcraft/pull/6568) closes a document tab by middle-clicking its body or close box. The adaptation adds the two existing egui responses to the current tab strip’s close request, which already routes through `unsaved::close`. Modified documents retain the existing Save / Don’t Save / Cancel flow, including background-save waiting. Clean nonactive tabs close without changing the remaining document/view association. Primary selection and the close box keep their current behavior.
+
+A local session prerequisite preserves the current document’s identity and live tool state when another tab closes. Closing the active document still finishes its tool and selects an adjacent document. The independent workspace close remains in the command journal while typing continues; regressions cover Telugu prefix continuation, one-step Undo/Redo and full journal replay.
+
+The newer upstream multi-view/document-window foundation is absent locally and is not introduced by this input change. A tab remains one document in the current model. Welcome thumbnails, recent-file reuse and canvas scrollbars are retained. This is a Vectnor convenience addition, not a reference-app parity score increase. No document-format field, dependency, font, asset or interface translation is added.
+
+An original expanded headless egui regression covers actual Middle events on the body and close box, the modified-document prompt and Cancel, exact source preservation, clean nonactive closing, remaining document identities/zoom values, and a right-click control. Runtime input coverage, screenshots, builds and provenance are recorded in the [pinned audit](upstream-middle-click-tabs-2026-12-14.json).
+
+## Local verification
+
+All eight CI gates pass (5574 tests; four existing ignored); normal native app/CLI and actual web WASM builds pass. Four new regressions cover Middle input, document/tool identity and live Telugu typing with Undo/Redo/replay, and the actual Cancel button. Explicit native command checks preserve source, view and exact native reopen/PNG; CPU render inspected. Native OS Middle and pointer Cancel were unavailable/unreliable and are not claimed: the optional bridge stalled and the window stopped presenting frames. A generated fixture was closed during the unsuccessful coordinate attempt; no user document was open. The supplied AI’s complete inspect/nodes/styles/threads/warnings and both PNGs match the frozen before CLI exactly; source unchanged. Updated local bundle matches tested binaries. Catalog26 adapted/236 pending; no upload.

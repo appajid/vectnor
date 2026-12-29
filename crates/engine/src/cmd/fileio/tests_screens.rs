@@ -134,7 +134,7 @@ fn a_hostile_suffix_or_prefix_stays_in_the_export_folder() {
     let folder = dir.to_string_lossy().replace('\\', "/");
     for text in ["/../../up", "\\..\\up", "/etc/x", "C:\\Windows\\x", "\\\\server\\share\\x", "/..", ".."] {
         for key in ["suffix", "prefix"] {
-            let mut p = json!({"folder": folder, "formats": [{"format": "svg"}]});
+            let mut p = json!({"folder": folder, "overwrite": true, "formats": [{"format": "svg"}]});
             if key == "suffix" {
                 p["formats"][0][key] = json!(text);
             } else {
@@ -161,6 +161,51 @@ fn a_zip_is_written_into_the_folder() {
     let r = export(&mut s, json!({"folder": folder, "zip": true, "formats": [{"format": "png"}, {"format": "svg"}]}));
     let zip = std::fs::read(r["path"].as_str().unwrap()).unwrap();
     assert_eq!(super::zip::entries(&zip).unwrap().len(), 2);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Files already in the folder aren't replaced unasked: nothing is written, not even the new ones.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn files_already_in_the_folder_are_kept_unless_told_otherwise() {
+    let mut s = session(3);
+    let dir = std::env::temp_dir().join(format!("vc-screens-keep-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("svg")).unwrap();
+    let folder = dir.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/");
+    let mine = dir.join("Artboard-2.png");
+    std::fs::write(&mine, "mine").unwrap();
+    let title = super::file_stem(&s.doc().unwrap().doc.title);
+    std::fs::write(dir.join(format!("{title}.pdf")), "mine").unwrap();
+    std::fs::write(dir.join(format!("{title}.zip")), "mine").unwrap();
+    let before = std::fs::read_dir(&dir).unwrap().count();
+    for (more, name) in [
+        (json!({"formats": [{"format": "png"}, {"format": "svg"}]}), "Artboard-2.png".to_string()),
+        (json!({"fullDocument": true, "formats": [{"format": "pdf"}]}), format!("{title}.pdf")),
+        (json!({"zip": true}), format!("{title}.zip")),
+    ] {
+        let mut p = more;
+        p["folder"] = json!(folder);
+        let e = s.execute("document.exportForScreens", &p).unwrap_err().to_string();
+        assert!(e.contains(&name) && e.contains("overwrite: true"), "{e}");
+        assert_eq!(super::screens_replaced(&s, &p).unwrap(), std::slice::from_ref(&name));
+        assert_eq!(std::fs::read(dir.join(&name)).unwrap(), b"mine");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), before, "nothing else was written");
+        p["overwrite"] = json!(true);
+        s.execute("document.exportForScreens", &p).unwrap();
+        assert_ne!(std::fs::read(dir.join(&name)).unwrap(), b"mine");
+        assert!(s.doc().unwrap().doc.export_settings.get("overwrite").is_none(), "the next export asks again");
+        // Back to the files as they were.
+        for f in std::fs::read_dir(&dir).unwrap().flatten().filter(|f| f.path().is_file()) {
+            let name = f.file_name().to_string_lossy().into_owned();
+            if name == "Artboard-2.png" || name.starts_with(&title) {
+                std::fs::write(f.path(), "mine").unwrap()
+            } else {
+                std::fs::remove_file(f.path()).unwrap()
+            }
+        }
+    }
+    // Without a clash nothing changes.
+    s.execute("document.exportForScreens", &json!({"folder": folder, "range": "3"})).unwrap();
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -298,4 +343,20 @@ fn the_document_remembers_its_export_settings() {
     let plain = String::from_utf8(vectnor_format::save(&vectnor_doc::Document::new(5.0, 5.0), false)).unwrap();
     assert!(!plain.contains("export_settings") && !plain.contains("exportSettings"), "not written when empty");
     assert!(vectnor_format::load(plain.as_bytes()).unwrap().export_settings.is_empty());
+}
+
+#[test]
+fn screen_sizes_accept_indic_digits_without_changing_units() {
+    for (text, size) in [
+        ("౨x", ScreenSize::Scale(2.0)),
+        ("१२.५w", ScreenSize::Width(12.5)),
+        ("১০০h", ScreenSize::Height(100.0)),
+        ("೩೦೦ppi", ScreenSize::Ppi(300.0)),
+        ("१e२x", ScreenSize::Scale(100.0)),
+    ] {
+        assert_eq!(ScreenSize::parse(text), Some(size), "{text}");
+    }
+    for bad in ["१2x", "१e2x", "१.2ppi", "²x", "१,५x", "०x", "-१w", "NaN", "inf"] {
+        assert_eq!(ScreenSize::parse(bad), None, "{bad}");
+    }
 }

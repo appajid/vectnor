@@ -17,6 +17,8 @@ use crate::{Services, SystemClipboard, VectnorApp, menus};
 pub(super) struct Board {
     flavours: Vec<Flavour>,
     ours: bool,
+    /// Why what "another app" copied can't be read (when nothing in `flavours` can be).
+    broken: Option<String>,
 }
 
 struct Fake(Rc<RefCell<Board>>);
@@ -31,14 +33,17 @@ impl Fake {
 
 impl SystemClipboard for Fake {
     fn write(&mut self, flavours: &[Flavour]) -> Result<(), String> {
-        *self.0.borrow_mut() = Board { flavours: flavours.to_vec(), ours: true };
+        *self.0.borrow_mut() = Board { flavours: flavours.to_vec(), ours: true, broken: None };
         Ok(())
     }
     fn holds_ours(&mut self) -> bool {
         self.0.borrow().ours
     }
-    fn read(&mut self, mimes: &[&'static str]) -> Option<Flavour> {
-        self.find(mimes)
+    fn read(&mut self, mimes: &[&'static str]) -> Result<Option<Flavour>, String> {
+        match (self.find(mimes), &self.0.borrow().broken) {
+            (None, Some(e)) if mimes.contains(&BITMAP) => Err(e.clone()),
+            (f, _) => Ok(f),
+        }
     }
     fn has(&mut self, mimes: &[&'static str]) -> bool {
         self.find(mimes).is_some()
@@ -59,7 +64,7 @@ pub(super) fn app() -> (VectnorApp, Rc<RefCell<Board>>) {
 /// Another app copies `flavours`.
 pub(super) fn copy_elsewhere(board: &Rc<RefCell<Board>>, flavours: Vec<(&'static str, Vec<u8>)>) {
     let flavours = flavours.into_iter().map(|(mime, data)| Flavour { mime, data }).collect();
-    *board.borrow_mut() = Board { flavours, ours: false };
+    *board.borrow_mut() = Board { flavours, ours: false, broken: None };
 }
 
 pub(super) fn run(app: &mut VectnorApp, id: &str, p: Value) -> Value {
@@ -168,6 +173,35 @@ fn text_from_another_app_pastes_as_point_text_and_svg_text_as_art() {
     assert!(app.run("edit.paste", json!({})).is_err());
     assert!(app.ui.status.starts_with("Couldn't paste"), "{}", app.ui.status);
     assert_eq!(count(&app), before);
+}
+
+/// A picture copied elsewhere that can't be read is an error, never a paste of what was copied here
+/// before it.
+#[test]
+fn a_picture_that_cannot_be_read_does_not_paste_the_last_copy() {
+    let (mut app, board) = app();
+    copy_rect(&mut app);
+    let before = count(&app);
+    for text in [None, Some(b" \n".to_vec())] {
+        copy_elsewhere(&board, text.into_iter().map(|t| (TEXT, t)).collect());
+        board.borrow_mut().broken = Some("the copied picture is damaged".into());
+        for paste in ["edit.paste", "edit.pasteInPlace"] {
+            let e = app.run(paste, json!({})).unwrap_err();
+            assert!(e.contains("the copied picture is damaged"), "{e}");
+            assert_eq!(count(&app), before);
+        }
+    }
+    // With something it can read, that is pasted.
+    let url = b"https://example.com/cat.png".to_vec();
+    copy_elsewhere(&board, vec![(TEXT, url)]);
+    board.borrow_mut().broken = Some("the copied picture is damaged".into());
+    run(&mut app, "edit.paste", json!({}));
+    assert!(matches!(pasted(&app)[0].kind, NodeKind::Text(_)));
+    // An empty clipboard says nothing newer was copied: the app's own copy pastes.
+    copy_rect(&mut app);
+    copy_elsewhere(&board, vec![]);
+    run(&mut app, "edit.paste", json!({}));
+    assert!(matches!(pasted(&app)[0].kind, NodeKind::Path { .. }));
 }
 
 /// A browser's Copy Image: the picture with its address as text (and HTML, which Paste doesn't

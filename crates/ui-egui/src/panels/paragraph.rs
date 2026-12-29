@@ -4,7 +4,7 @@
 
 use egui::{Ui, vec2};
 use serde_json::{Value, json};
-use vectnor_doc::{Composer, Justify, NodeKind, ParaDirection, ParaStyle};
+use vectnor_doc::{Composer, Justify, NodeKind, ParaStyle, TextObject};
 
 use super::character::text_style;
 use super::{pstate, set_pstate};
@@ -28,26 +28,75 @@ fn format(app: &mut VectnorApp, p: Value) {
     para_cmd(app, "text.setFormat", p);
 }
 
-fn para_cmd(app: &mut VectnorApp, cmd: &str, mut p: Value) {
+fn para_cmd(app: &mut VectnorApp, cmd: &str, p: Value) {
+    run_on_paragraphs(app, cmd, p).ok();
+}
+
+pub(crate) fn run_on_paragraphs(app: &mut VectnorApp, cmd: &str, mut p: Value) -> Result<Value, String> {
     if let Some((id, a, b)) = super::character::text_editing(app) {
         super::character::end_typing(app);
         p["ids"] = json!([id.0]);
         p["start"] = json!(a);
         p["end"] = json!(b);
+    } else {
+        super::character::target_selected_stories(app, &mut p);
     }
-    app.run(cmd, p).ok();
+    app.run(cmd, p)
 }
 
-/// Does the paragraph being edited (at the caret), else the selected text's first paragraph, run
-/// right to left: its Paragraph Direction, else from its first strong character?
-fn resolved_rtl(app: &VectnorApp, para: &ParaStyle) -> bool {
-    let editing = super::character::text_editing(app);
-    let selected = super::first_selected(app);
-    let node = editing.and_then(|(id, _, _)| app.session.active().and_then(|d| d.doc.node(id))).or(selected.as_ref());
-    let Some(NodeKind::Text(t)) = node.map(|n| &n.kind) else { return para.direction == Some(ParaDirection::RightToLeft) };
-    let plain = t.plain_text();
-    let paragraph = vectnor_text::edit::paragraph_at(&plain, editing.map_or(0, |(_, a, _)| a));
-    vectnor_text::paragraph_is_rtl(plain.get(paragraph).unwrap_or_default(), para.direction)
+/// Visit exactly the paragraphs the panel edits; an empty frame still has its insertion
+/// paragraph. Text is split once per frame, rather than once for each paragraph's direction.
+fn visit_paragraphs(app: &VectnorApp, mut f: impl FnMut(&ParaStyle, &str)) {
+    let visit = |t: &TextObject, range: std::ops::Range<usize>, f: &mut dyn FnMut(&ParaStyle, &str)| {
+        let text = t.plain_text();
+        for (i, text) in text.split('\n').enumerate().filter(|(i, _)| range.contains(i)) {
+            f(t.para_at(i), text);
+        }
+    };
+    if let Some((id, a, b)) = super::character::text_editing(app) {
+        if let Some(NodeKind::Text(t)) = app.session.active().and_then(|s| s.doc.node(id)).map(|n| &n.kind) {
+            visit(t, t.paragraphs_in(a, b), &mut f);
+        }
+    } else {
+        for t in super::character::selected_story_texts(app) {
+            visit(t, 0..t.paragraph_count(), &mut f);
+        }
+    }
+}
+
+fn shared_value<T: PartialEq>(app: &VectnorApp, mut f: impl FnMut(&ParaStyle, &str) -> T) -> Option<T> {
+    let mut value = None;
+    let mut mixed = false;
+    visit_paragraphs(app, |p, text| {
+        let next = f(p, text);
+        if value.as_ref().is_some_and(|old| old != &next) {
+            mixed = true;
+        }
+        if value.is_none() {
+            value = Some(next);
+        }
+    });
+    if mixed { None } else { value }
+}
+
+pub(crate) fn shared<T: PartialEq>(app: &VectnorApp, f: impl Fn(&ParaStyle) -> T) -> Option<T> {
+    shared_value(app, |p, _| f(p))
+}
+
+fn shared_direction(app: &VectnorApp) -> Option<bool> {
+    shared_value(app, |p, text| vectnor_text::paragraph_is_rtl(text, p.direction))
+}
+
+fn shared_alignment(app: &VectnorApp) -> Option<Justify> {
+    shared_value(app, |p, text| shown_alignment(p.justify, vectnor_text::paragraph_is_rtl(text, p.direction)))
+}
+
+pub(crate) fn any_tabs(app: &VectnorApp) -> bool {
+    let mut any = false;
+    visit_paragraphs(app, |p, _| {
+        any |= !p.tabs.is_empty();
+    });
+    any
 }
 
 /// The alignment button that shows `justify` in a paragraph running right to left (`rtl`) or not:
@@ -62,19 +111,20 @@ fn shown_alignment(justify: Justify, rtl: bool) -> Justify {
 
 /// The seven alignment buttons, `size` points square, the one of `para`'s alignment on (the
 /// Paragraph panel's and the Properties panel's).
-pub fn alignment_buttons(app: &mut VectnorApp, ui: &mut Ui, para: &ParaStyle, size: f32) {
-    let shown = shown_alignment(para.justify, resolved_rtl(app, para));
+pub fn alignment_buttons(app: &mut VectnorApp, ui: &mut Ui, _para: &ParaStyle, size: f32) {
+    let shown = shared_alignment(app);
     for (j, icon, tip, id) in ALIGNMENTS {
-        if widgets::icon_button(ui, icon, tip, shown == j, size).clicked() {
+        if widgets::icon_button(ui, icon, tip, shown == Some(j), size).clicked() {
             para_cmd(app, "text.setStyle", json!({"justify": id}));
         }
     }
 }
 
 /// The Hyphenate checkbox of `para`'s paragraphs.
-pub fn hyphenate_check(app: &mut VectnorApp, ui: &mut Ui, para: &ParaStyle) {
-    if widgets::check(ui, tl!("Hyphenate"), para.hyphenate, true) {
-        format(app, json!({"hyphenate": !para.hyphenate}));
+pub fn hyphenate_check(app: &mut VectnorApp, ui: &mut Ui, _para: &ParaStyle) {
+    let on = shared(app, |p| p.hyphenate) == Some(true);
+    if widgets::check(ui, tl!("Hyphenate"), on, true) {
+        format(app, json!({"hyphenate": !on}));
     }
 }
 
@@ -84,7 +134,7 @@ pub fn show(app: &mut VectnorApp, ui: &mut Ui) {
         super::empty_state(ui, "pilcrow", tl!("No text selected"), tl!("Select a text object to edit its paragraph attributes."));
         return;
     };
-    let rtl = resolved_rtl(app, &para);
+    let rtl = shared_direction(app);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
         alignment_buttons(app, ui, &para, 28.0);
@@ -95,7 +145,7 @@ pub fn show(app: &mut VectnorApp, ui: &mut Ui) {
                 (false, "dc-para-ltr", tl!("Left-to-Right Paragraph Direction"), "leftToRight"),
                 (true, "dc-para-rtl", tl!("Right-to-Left Paragraph Direction"), "rightToLeft"),
             ] {
-                if widgets::icon_button(ui, icon, tip, rtl == to_rtl, 28.0).clicked() {
+                if widgets::icon_button(ui, icon, tip, rtl == Some(to_rtl), 28.0).clicked() {
                     format(app, json!({"direction": id}));
                 }
             }
@@ -111,27 +161,27 @@ pub fn show(app: &mut VectnorApp, ui: &mut Ui) {
     };
     egui::Grid::new("para-grid").num_columns(4).spacing([4.0, 4.0]).show(ui, |ui| {
         label(ui, "→|", tl!("Left Indent"));
-        if let Some(v) = widgets::spin_field(ui, "pa-li", Some(para.left_indent), unit, fw, 1.0, -1296.0, &[]) {
+        if let Some(v) = widgets::spin_field(ui, "pa-li", shared(app, |p| p.left_indent), unit, fw, 1.0, -1296.0, &[]) {
             format(app, json!({"leftIndent": v}));
         }
         label(ui, "|←", tl!("Right Indent"));
-        if let Some(v) = widgets::spin_field(ui, "pa-ri", Some(para.right_indent), unit, fw, 1.0, -1296.0, &[]) {
+        if let Some(v) = widgets::spin_field(ui, "pa-ri", shared(app, |p| p.right_indent), unit, fw, 1.0, -1296.0, &[]) {
             format(app, json!({"rightIndent": v}));
         }
         ui.end_row();
         label(ui, "1→", tl!("First-line Left Indent"));
-        if let Some(v) = widgets::spin_field(ui, "pa-fi", Some(para.first_line_indent), unit, fw, 1.0, -1296.0, &[]) {
+        if let Some(v) = widgets::spin_field(ui, "pa-fi", shared(app, |p| p.first_line_indent), unit, fw, 1.0, -1296.0, &[]) {
             format(app, json!({"firstLineIndent": v}));
         }
         ui.label("");
         ui.label("");
         ui.end_row();
         label(ui, "↑¶", tl!("Space Before Paragraph"));
-        if let Some(v) = widgets::spin_field(ui, "pa-sb", Some(para.space_before), unit, fw, 1.0, 0.0, &[]) {
+        if let Some(v) = widgets::spin_field(ui, "pa-sb", shared(app, |p| p.space_before), unit, fw, 1.0, 0.0, &[]) {
             format(app, json!({"spaceBefore": v}));
         }
         label(ui, "↓¶", tl!("Space After Paragraph"));
-        if let Some(v) = widgets::spin_field(ui, "pa-sa", Some(para.space_after), unit, fw, 1.0, 0.0, &[]) {
+        if let Some(v) = widgets::spin_field(ui, "pa-sa", shared(app, |p| p.space_after), unit, fw, 1.0, 0.0, &[]) {
             format(app, json!({"spaceAfter": v}));
         }
         ui.end_row();
@@ -146,7 +196,11 @@ pub fn show(app: &mut VectnorApp, ui: &mut Ui) {
         ui.horizontal(|ui| {
             widgets::dim_label(ui, tl!("Mojikumi Set"));
             let sets = [tl!("None"), tl!("Line-end Punctuation Half Width")];
-            let current = if para.mojikumi == vectnor_doc::Mojikumi::LineEndHalf { sets[1] } else { sets[0] };
+            let current = match shared(app, |p| p.mojikumi) {
+                Some(vectnor_doc::Mojikumi::LineEndHalf) => sets[1],
+                Some(_) => sets[0],
+                None => "",
+            };
             // Already translated: shown as they are.
             if let Some(i) = widgets::dropdown_names(ui, "pa-mojikumi", current, &sets, ui.available_width() - 4.0) {
                 format(app, json!({"mojikumi": if i == 1 { "lineEndHalf" } else { "none" }}));
@@ -158,7 +212,7 @@ pub fn show(app: &mut VectnorApp, ui: &mut Ui) {
             widgets::dim_label(ui, tl!("Kinsoku Set"));
             let sets = [(tl!("None"), Kinsoku::None, "none"), (tl!("Hard"), Kinsoku::Hard, "hard"), (tl!("Soft"), Kinsoku::Soft, "soft")];
             let names = sets.map(|s| s.0);
-            let current = sets.iter().find(|s| s.1 == para.kinsoku).map_or(names[1], |s| s.0);
+            let current = sets.iter().find(|s| Some(s.1) == shared(app, |p| p.kinsoku)).map_or("", |s| s.0);
             // Already translated: shown as they are.
             if let Some(i) = widgets::dropdown_names(ui, "pa-kinsoku", current, &names, ui.available_width() - 4.0)
                 && let Some((_, _, key)) = sets.get(i)
@@ -184,15 +238,16 @@ pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
     // the East Asian options.
     if app.session.prefs.show_east_asian_options {
         ui.separator();
-        let top_to_top = style.as_ref().is_some_and(|(_, p)| p.leading_model == vectnor_doc::LeadingModel::EmBoxTop);
+        let leading = shared(app, |p| p.leading_model);
+        let top_to_top = leading == Some(vectnor_doc::LeadingModel::EmBoxTop);
         if menu_item(ui, tl!("Top-to-Top Leading"), has, top_to_top) {
             format(app, json!({"leadingModel": "emBoxTop"}));
         }
-        if menu_item(ui, tl!("Bottom-to-Bottom Leading"), has, has && !top_to_top) {
+        if menu_item(ui, tl!("Bottom-to-Bottom Leading"), has, leading == Some(vectnor_doc::LeadingModel::RomanBaseline)) {
             format(app, json!({"leadingModel": "romanBaseline"}));
         }
         // Hanging punctuation: a comma or full stop ending a line stands outside it.
-        let hang = style.as_ref().map(|(_, p)| p.burasagari);
+        let hang = shared(app, |p| p.burasagari);
         ui.add_enabled_ui(has, |ui| {
             // Indented like the items beside it (their check column).
             ui.menu_button(format!("   {}", tl!("Burasagari")), |ui| {
@@ -210,21 +265,36 @@ pub fn menu(app: &mut VectnorApp, ui: &mut Ui) {
         });
     }
     ui.separator();
-    let composer = style.as_ref().map(|(_, p)| p.composer);
-    for (c, label, id) in
-        [(Composer::SingleLine, tl!("Single-line Composer"), "singleLine"), (Composer::EveryLine, tl!("Every-line Composer"), "everyLine")]
-    {
+    let composer = shared(app, |p| p.composer);
+    for (c, label, id) in [
+        (Composer::SingleLine, tl!("Single-line Composer"), "singleLine"),
+        (Composer::EveryLine, tl!("Every-line Composer"), "everyLine"),
+        (Composer::WorldReadyParagraph, "World-Ready Paragraph Composer", "worldReadyParagraph"),
+    ] {
         if menu_item(ui, label, has, composer == Some(c)) {
             format(app, json!({ "composer": id }));
         }
     }
     ui.separator();
     if menu_item(ui, tl!("Reset Panel"), has, false) {
-        para_cmd(app, "text.setStyle", json!({"justify": "auto"}));
-        format(
-            app,
-            json!({"leftIndent": 0, "rightIndent": 0, "firstLineIndent": 0, "spaceBefore": 0, "spaceAfter": 0, "hyphenate": false, "direction": "auto", "leadingModel": "romanBaseline", "burasagari": "standard", "kinsoku": "hard", "composer": "everyLine"}),
-        );
+        reset_panel(app);
+    }
+}
+
+pub(super) fn reset_panel(app: &mut VectnorApp) {
+    super::character::end_typing(app);
+    let owns = app.session.active().is_some_and(|s| s.undo_group.is_none());
+    if owns {
+        app.session.begin_undo_group();
+    }
+    para_cmd(app, "text.setStyle", json!({"justify": "auto"}));
+    format(
+        app,
+        json!({"leftIndent": 0, "rightIndent": 0, "firstLineIndent": 0, "spaceBefore": 0, "spaceAfter": 0, "hyphenate": false, "direction": "auto", "leadingModel": "romanBaseline", "burasagari": "standard", "kinsoku": "hard", "composer": "everyLine"}),
+    );
+    run_on_paragraphs(app, "text.tabs.clear", json!({})).ok();
+    if owns {
+        app.session.end_undo_group(false);
     }
 }
 
@@ -241,10 +311,7 @@ mod tests {
         let mut app = VectnorApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 200})).unwrap();
         app.session.execute("text.create", &json!({"x": 200, "y": 50, "text": "שלום"})).unwrap();
-        let shown = |app: &VectnorApp| {
-            let para = text_style(app).unwrap().1;
-            shown_alignment(para.justify, resolved_rtl(app, &para))
-        };
+        let shown = |app: &VectnorApp| shared_alignment(app).unwrap();
         assert_eq!(shown(&app), Justify::Right);
         app.session.execute("text.setStyle", &json!({"justify": "left"})).unwrap();
         assert_eq!(shown(&app), Justify::Left);

@@ -2,7 +2,7 @@
 
 `[workspace.package].version` in the root `Cargo.toml` is the application version. Workspace packages inherit it; native About, executables and packaging use it. Vectnor owns its version sequence independently of upstream and Pagenor.
 
-The reviewed upstream backports retain **0.9.0**. No release, tag, public build or hosted web app is created by this source checkpoint. Run the full quality gate before committing; actual signing, installation and native platform execution are separate checks.
+The current version is **0.9.1**: the December 2026 Indic text, AI import, mask and Pathfinder work together with eleven data-loss and crash fixes. The December 17 builds of 0.9.0 have none of those fixes. No release, tag, public build or hosted web app is created by this source checkpoint. Run the full quality gate before committing; actual signing, installation and native platform execution are separate checks.
 
 The native document format version is independent of the application version. Version changes do not rename `.vcnr` documents or change the `vectnor` header. Format changes require compatibility and migration tests.
 

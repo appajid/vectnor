@@ -647,14 +647,22 @@ pub(crate) fn open_in_app(app: &mut VectnorApp, path: &str) -> Result<(), String
 /// File → Export for Screens with `document.exportForScreens` params: the files go into `folder`;
 /// without one the web downloads them (the ZIP, or each file) and the other frontends get them
 /// back as base64. With `openLocation`, the file manager shows the first file written.
-pub fn export_for_screens(app: &mut VectnorApp, params: Value) -> Result<Value, String> {
-    export_files(app, "document.exportForScreens", params)
+///
+/// Files already in the folder are asked about first (unless `overwrite` is given): the call
+/// returns `{pending}`, and OK replaces them.
+pub fn export_for_screens(app: &mut VectnorApp, mut params: Value) -> Result<Value, String> {
+    // Asked for by the Asset Export panel, before it asked whether to replace files.
+    let assets = params.as_object_mut().and_then(|o| o.remove("__assets")).is_some();
+    export_files(app, if assets { "assets.export" } else { "document.exportForScreens" }, params)
 }
 
 /// [`export_for_screens`] through command `id` (`document.exportForScreens` or `assets.export`).
 pub(crate) fn export_files(app: &mut VectnorApp, id: &str, params: Value) -> Result<Value, String> {
     let open_location = params.get("openLocation").and_then(Value::as_bool).unwrap_or(false);
     let folder = params.get("folder").and_then(Value::as_str).unwrap_or_default().to_string();
+    if let Some(pending) = ask_before_replacing(app, id, &params)? {
+        return Ok(pending);
+    }
     let r = app.run(id, params)?;
     let count = r["files"].as_array().map_or(0, Vec::len);
     // Files that came back as bytes: (name, base64).
@@ -686,6 +694,35 @@ pub(crate) fn export_files(app: &mut VectnorApp, id: &str, params: Value) -> Res
         app.status(format!("Downloaded {what}"));
     }
     Ok(r)
+}
+
+/// When export command `id` with `params` would replace files, ask first: OK runs it with
+/// `overwrite` → `{pending}` while it asks, `None` when there is nothing to ask.
+fn ask_before_replacing(app: &mut VectnorApp, id: &str, params: &Value) -> Result<Option<Value>, String> {
+    if params.get("overwrite").and_then(Value::as_bool).unwrap_or(false) {
+        return Ok(None);
+    }
+    let assets = id == "assets.export";
+    let whole = if assets { fileio::asset_screen_params(&app.session, params) } else { Ok(params.clone()) };
+    let there = whole.and_then(|p| fileio::screens_replaced(&app.session, &p)).map_err(|e| e.to_string())?;
+    let message = match there.as_slice() {
+        [] => return Ok(None),
+        [name] => crate::i18n::fmt(tl!("Replace “{name}”, which is already in the folder?"), &[("name", name)]),
+        names => crate::i18n::fmt(tl!("Replace {count} files that are already in the folder?"), &[("count", &names.len().to_string())]),
+    };
+    let detail = if there.len() > 1 {
+        let shown: Vec<&str> = there.iter().take(6).map(String::as_str).collect();
+        format!("{}{}", shown.join(", "), if there.len() > shown.len() { "…" } else { "" })
+    } else {
+        String::new()
+    };
+    let mut params = params.clone();
+    params["overwrite"] = json!(true);
+    if assets {
+        params["__assets"] = json!(true);
+    }
+    dialogs::confirm::ask(app, &message, &detail, "file.exportForScreens", params);
+    Ok(Some(json!({ "pending": dialogs::confirm::KIND })))
 }
 
 /// Place a file's bytes (no path, so embedded) centred in the view: `file.place`.
