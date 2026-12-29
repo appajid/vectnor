@@ -31,7 +31,8 @@ targets type-check.
 
 Combined on 2026-12-29 with the 26 local commits of December 11–17 (`codex/ai-text-frames-2026-10-22`, to
 `9e433c9`). All eight CI gates pass on Linux on the combined tree: 5,644 tests passed, none failed, 4 existing
-ignored; the Windows and macOS targets type-check. The version stays 0.9.0; no build was published.
+ignored; the Windows and macOS targets type-check. The version moves to 0.9.1; no build
+was published.
 
 ## 2026-12-11 local review — M0.upstream-december-correctness
 
