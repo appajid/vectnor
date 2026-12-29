@@ -37,6 +37,7 @@ overrides:
       - libx11-xcb1
       - libxcursor1
       - libxi6
+      - libxkbcommon-x11-0
       - libxrandr2
       - mesa-vulkan-drivers
       - xdg-desktop-portal
@@ -50,6 +51,7 @@ overrides:
       - libXcursor
       - libXi
       - libXrandr
+      - libxkbcommon-x11
       - mesa-vulkan-drivers
       - xdg-desktop-portal
 
