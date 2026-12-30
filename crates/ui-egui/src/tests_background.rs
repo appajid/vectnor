@@ -181,3 +181,36 @@ fn bad_options_fail_before_going_to_the_background() {
     }
     assert!(app.background.jobs.is_empty() && written(&files).is_empty());
 }
+
+/// Files an export names itself (one per artboard) are asked about when they are there already,
+/// also when the export ran in the background.
+#[test]
+fn an_export_beside_files_that_are_there_asks_first() {
+    let dir = vectnor_testkit::temp_dir("bg-there");
+    std::fs::write(dir.join("a-Artboard-2.png"), "mine").unwrap();
+    let path = dir.join("a.png").to_string_lossy().into_owned();
+    let p = json!({"path": path, "useArtboards": true});
+    let gate = Gate::default();
+    gate.open();
+    let (mut app, files) = app(gate);
+    app.run("file.new", json!({"width": 20, "height": 20, "artboards": 2})).unwrap();
+    app.run("file.exportAs", p.clone()).unwrap();
+    background::wait_all(&mut app);
+    let d = app.ui.dialog.as_ref().unwrap();
+    assert_eq!(d.str("message"), "Replace “a-Artboard-2.png”, which is already in the folder?");
+    assert!(written(&files).is_empty(), "nothing is written before OK");
+    // A dialog opened meanwhile stays; the status bar says why there is no export.
+    app.run("ui.fileInfoDialog", json!({})).unwrap();
+    let kind = app.ui.dialog.as_ref().unwrap().kind.clone();
+    app.run("file.exportAs", p.clone()).unwrap();
+    background::wait_all(&mut app);
+    assert_eq!(app.ui.dialog.take().unwrap().kind, kind);
+    assert!(app.ui.status.contains("already in the folder: a-Artboard-2.png"), "{}", app.ui.status);
+    app.run("file.exportAs", p).unwrap();
+    background::wait_all(&mut app);
+    crate::dialogs::confirm(&mut app).unwrap();
+    background::wait_all(&mut app);
+    assert_eq!(written(&files).len(), 2);
+    assert!(app.ui.dialog.is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}

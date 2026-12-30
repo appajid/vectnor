@@ -44,11 +44,22 @@ pub enum EngineError {
     NoDocument,
     #[error("no such object {0}")]
     NoNode(NodeId),
+    /// Files (named within the folder written to) are where an export would write and `overwrite`
+    /// wasn't given: nothing was written.
+    #[error("invalid parameters for `{cmd}`: already in the folder: {}. Nothing was exported; give overwrite: true to replace them", some_of(.files))]
+    FilesThere { cmd: String, files: Vec<String> },
     #[error("{0}")]
     Other(String),
     /// A bug: the command panicked. The document was rolled back to its state before the command.
     #[error("internal error in `{cmd}`: {msg} (the document was left as it was before; please report this bug)")]
     Internal { cmd: String, msg: String },
+}
+
+/// The first names of `files`, and how many more there are.
+fn some_of(files: &[String]) -> String {
+    let shown = files.get(..3).unwrap_or(files);
+    let more = files.len() - shown.len();
+    format!("{}{}", shown.join(", "), if more > 0 { format!(" and {more} more") } else { String::new() })
 }
 
 impl From<vectnor_doc::DocError> for EngineError {

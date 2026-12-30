@@ -429,3 +429,31 @@ fn setting_keys_are_their_json_values() {
         .unwrap();
     assert_eq!(serde_json::from_value::<cmd::webexport::WebSettings>(custom.to_json()).unwrap(), custom);
 }
+
+/// The images and the page beside `path` aren't replaced unasked; `path` itself is, as in any export.
+#[test]
+fn files_already_beside_the_path_are_kept_unless_overwrite() {
+    let mut s = two_colours();
+    let dir = std::env::temp_dir().join(format!("vectnor-web-there-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("images")).unwrap();
+    let (page, image) = (dir.join("page.html"), dir.join("images/page.gif"));
+    std::fs::write(&image, "mine").unwrap();
+    std::fs::write(&page, "old page").unwrap();
+    let p = json!({"path": page.to_string_lossy(), "output": "html"});
+    let e = s.execute("document.exportForWeb", &p).unwrap_err().to_string();
+    assert!(e.contains("images/page.gif") && !e.contains("page.html") && e.contains("overwrite: true"), "{e}");
+    assert_eq!((std::fs::read(&image).unwrap(), std::fs::read(&page).unwrap()), (b"mine".to_vec(), b"old page".to_vec()));
+    run(&mut s, "document.exportForWeb", merge(&p, json!({"overwrite": true})));
+    assert!(std::fs::read(&image).unwrap().starts_with(b"GIF89a"));
+    assert_ne!(std::fs::read(&page).unwrap(), b"old page");
+    // The page made from another name counts as beside it.
+    let e = s.execute("document.exportForWeb", &json!({"path": dir.join("page.gif").to_string_lossy(), "output": "html"})).unwrap_err().to_string();
+    assert!(e.contains("page.html"), "{e}");
+    // A lone image goes to the path itself.
+    let lone = dir.join("lone.gif");
+    std::fs::write(&lone, "old").unwrap();
+    run(&mut s, "document.exportForWeb", json!({"path": lone.to_string_lossy()}));
+    assert!(std::fs::read(&lone).unwrap().starts_with(b"GIF89a"));
+    let _ = std::fs::remove_dir_all(dir);
+}

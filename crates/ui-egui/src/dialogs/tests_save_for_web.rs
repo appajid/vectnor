@@ -149,3 +149,25 @@ fn colour_table_buttons_edit_the_lists() {
     save_for_web::set_table(&mut d, "sort", json!("hue"));
     assert_eq!(d.fields["colorTable"], json!({"locked": [], "webShift": ["#123456"], "sort": "hue"}));
 }
+
+#[test]
+fn images_already_beside_the_page_are_asked_about() {
+    let dir = vectnor_testkit::temp_dir("sfw-there");
+    let (mut app, _) = app(&dir, false);
+    let kept = dir.join("images/Untitled-1.gif");
+    std::fs::create_dir_all(dir.join("images")).unwrap();
+    std::fs::write(&kept, "mine").unwrap();
+    app.run("file.saveForWeb", json!({})).unwrap();
+    set(&mut app, "output", json!("html"));
+    assert_eq!(confirm(&mut app).unwrap()["pending"], confirm::KIND);
+    assert_eq!(app.ui.dialog.as_ref().unwrap().str("message"), "Replace “images/Untitled-1.gif”, which is already in the folder?");
+    assert!(std::fs::read(&kept).unwrap() == b"mine" && !dir.join("Untitled-1.html").exists(), "nothing is written before OK");
+    confirm(&mut app).unwrap();
+    assert!(std::fs::read(&kept).unwrap().starts_with(b"GIF89a") && dir.join("Untitled-1.html").exists());
+    assert!(app.ui.dialog.is_none());
+    // Previewed again and again without asking.
+    for _ in 0..2 {
+        assert!(app.run("file.saveForWeb.browser", json!({})).unwrap().get("pending").is_none());
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}

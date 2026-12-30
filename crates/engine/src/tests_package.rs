@@ -526,3 +526,27 @@ fn nesting_limit_copies_boundary_file_and_reports_uncollected_links() {
     let report = std::fs::read_to_string(folder.join("level0 Report.txt")).unwrap();
     assert!(report.contains("nesting limit reached"), "{report}");
 }
+
+/// Files already in the package folder aren't replaced unasked: nothing is written, not even the
+/// new ones.
+#[test]
+fn files_already_in_the_package_folder_are_kept_unless_overwrite() {
+    let dir = Folder::new("package-there");
+    let mut s = poster(&dir);
+    let out = dir.file("out");
+    let (kept, fresh) = (dir.file("out/poster Folder/Links/red.png"), dir.file("out/poster Folder/poster.vcnr"));
+    write(&kept, b"mine");
+    let e = s.execute("file.package", &json!({"folder": out})).unwrap_err();
+    assert!(matches!(&e, EngineError::FilesThere { cmd, files } if cmd == "file.package" && files.len() == 1), "{e:?}");
+    let text = e.to_string().replace('\\', "/");
+    assert!(text.contains("Links/red.png") && text.contains("overwrite: true") && !text.contains("poster Folder"), "{text}");
+    assert_eq!(std::fs::read(&kept).unwrap(), b"mine");
+    assert!(!std::path::Path::new(&fresh).exists(), "nothing written");
+    run(&mut s, "file.package", json!({"folder": out, "overwrite": true}));
+    assert_eq!(std::fs::read(&kept).unwrap(), png(600, 300, RED));
+    // Again: all five files are there now.
+    let e = s.execute("file.package", &json!({"folder": out})).unwrap_err().to_string();
+    assert!(e.contains("and 2 more"), "{e}");
+    // The zip replaces nothing.
+    run(&mut s, "file.package", json!({}));
+}

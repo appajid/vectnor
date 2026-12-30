@@ -53,7 +53,8 @@ pub(super) fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let p = &*expanded;
     let doc = &*source(s, f, p, "document.export")?;
     let enc = encode_all(doc, f.id, p)?;
-    write_encoded(path, &default_name(doc, f.extensions[0]), doc, &enc, json!({ "format": f.id, "warnings": enc.warnings }))
+    let overwrite = bool_or(p, "overwrite", false);
+    write_encoded(path, &default_name(doc, f.extensions[0]), doc, &enc, overwrite, json!({ "format": f.id, "warnings": enc.warnings }))
 }
 
 /// The document an export of `st` writes: the whole document, or with `selectedOnly` just the

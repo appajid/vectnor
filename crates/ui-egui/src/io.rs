@@ -234,13 +234,27 @@ fn with_save_extension(path: &str, f: &Format) -> String {
 }
 
 /// Write every file of an export (one per artboard, linked images) for the destination `path`.
-/// → the export's own files (without the linked images).
-fn write_encoded(write: Writer, doc: &vectnor_doc::Document, path: &str, enc: &fileio::Encoded) -> Result<Vec<String>, String> {
+/// → the export's own files (without the linked images), or the files beside `path` that are there
+/// already when it may not `overwrite` them: nothing is written then.
+fn write_encoded(
+    write: Writer,
+    doc: &vectnor_doc::Document,
+    path: &str,
+    enc: &fileio::Encoded,
+    overwrite: bool,
+) -> Result<Result<Vec<String>, Vec<String>>, String> {
     let named = enc.named(doc, path);
+    if !overwrite {
+        let beside = named.iter().map(|(p, _)| p.clone()).filter(|p| p != path);
+        let there = fileio::files_there(fileio::folder_of(path), beside).map_err(|e| e.to_string())?;
+        if !there.is_empty() {
+            return Ok(Err(there));
+        }
+    }
     for (p, bytes) in &named {
         write(p, bytes)?;
     }
-    Ok(named.into_iter().take(enc.files.len()).map(|(p, _)| p).collect())
+    Ok(Ok(named.into_iter().take(enc.files.len()).map(|(p, _)| p).collect()))
 }
 
 fn plan(app: &VectnorApp, mode: SaveMode, p: &Value) -> Result<SavePlan, String> {
@@ -477,7 +491,8 @@ pub fn recent_files(app: &VectnorApp) -> &[String] {
 /// `document.export` options in `params` (artboard, range, useArtboards, selectedOnly, ppi, SVG
 /// options…): every file it writes (one per artboard, linked images) goes next to `path`. The
 /// document keeps its path. → `{path, warnings, files?}` (`files`: every file when there are
-/// several).
+/// several). Files beside `path` that are there already are asked about first (unless `overwrite`
+/// is given): `{pending}`, and OK replaces them.
 pub fn export(app: &mut VectnorApp, format: Option<&str>, path: Option<String>, params: &Value) -> Result<Value, String> {
     let f = fileio::writable_format(format, path.as_deref())?;
     let st = app.session.active().ok_or("no document")?;
@@ -501,9 +516,15 @@ pub fn export(app: &mut VectnorApp, format: Option<&str>, path: Option<String>, 
     // Background Export: encoded and written from this snapshot while editing goes on.
     let label = format!("Exporting {}", fileio::file_name(&path));
     let (params, target) = (params.clone(), path.clone());
+    again["path"] = json!(path);
+    // The web downloads: nothing is replaced.
+    let overwrite = is_web(app) || params.get("overwrite").and_then(Value::as_bool).unwrap_or(false);
     let work = move |write: Writer| {
         let enc = fileio::encode_all(&doc, f.id, &params).map_err(|e| e.to_string())?;
-        let files = write_encoded(write, &doc, &path, &enc)?;
+        let files = match write_encoded(write, &doc, &path, &enc, overwrite)? {
+            Ok(files) => files,
+            Err(there) => return Ok(json!({ "there": there })),
+        };
         let mut out = json!({ "path": files.first().unwrap_or(&path), "warnings": enc.warnings });
         if files.len() > 1 {
             out["files"] = json!(files);
@@ -511,8 +532,16 @@ pub fn export(app: &mut VectnorApp, format: Option<&str>, path: Option<String>, 
         Ok(out)
     };
     let enabled = app.session.prefs.background_export;
-    let mut r = background::run(app, enabled, label, None, work, |app, r| {
+    let mut r = background::run(app, enabled, label, None, work, move |app, r| {
         let r = r?;
+        if let Some(there) = r["there"].as_array() {
+            let there: Vec<String> = there.iter().filter_map(Value::as_str).map(str::to_string).collect();
+            // Exported in the background while another dialog opened: that one stays.
+            if app.ui.dialog.is_some() {
+                return Err(format!("already in the folder: {}. Nothing was exported", there.join(", ")));
+            }
+            return Ok(ask_to_replace(app, &there, "file.exportAs", again));
+        }
         let what = match r["files"].as_array() {
             Some(files) => format!("{} files", files.len()),
             None => r["path"].as_str().unwrap_or_default().to_string(),
@@ -524,7 +553,7 @@ pub fn export(app: &mut VectnorApp, format: Option<&str>, path: Option<String>, 
         });
         Ok(r)
     })?;
-    if r.get("path").is_none() {
+    if r.get("path").is_none() && r.get("pending").is_none() {
         r["path"] = json!(target);
     }
     Ok(r)
@@ -705,8 +734,29 @@ fn ask_before_replacing(app: &mut VectnorApp, id: &str, params: &Value) -> Resul
     let assets = id == "assets.export";
     let whole = if assets { fileio::asset_screen_params(&app.session, params) } else { Ok(params.clone()) };
     let there = whole.and_then(|p| fileio::screens_replaced(&app.session, &p)).map_err(|e| e.to_string())?;
-    let message = match there.as_slice() {
-        [] => return Ok(None),
+    if there.is_empty() {
+        return Ok(None);
+    }
+    let mut params = params.clone();
+    if assets {
+        params["__assets"] = json!(true);
+    }
+    Ok(Some(ask_to_replace(app, &there, "file.exportForScreens", params)))
+}
+
+/// Run engine export `id` with `params`. When it would replace files it wasn't told to, ask
+/// first: `{pending}`, and OK runs UI command `again` with the same params and `overwrite`.
+pub(crate) fn export_or_ask(app: &mut VectnorApp, id: &str, params: Value, again: &str) -> Result<Value, String> {
+    match app.session.execute(id, &params) {
+        Err(EngineError::FilesThere { files, .. }) => Ok(ask_to_replace(app, &files, again, params)),
+        r => r.map_err(|e| e.to_string()),
+    }
+}
+
+/// Ask whether to replace the files `there`; OK runs `command` with `params` and `overwrite` →
+/// `{pending}`.
+pub(crate) fn ask_to_replace(app: &mut VectnorApp, there: &[String], command: &str, mut params: Value) -> Value {
+    let message = match there {
         [name] => crate::i18n::fmt(tl!("Replace “{name}”, which is already in the folder?"), &[("name", name)]),
         names => crate::i18n::fmt(tl!("Replace {count} files that are already in the folder?"), &[("count", &names.len().to_string())]),
     };
@@ -716,13 +766,9 @@ fn ask_before_replacing(app: &mut VectnorApp, id: &str, params: &Value) -> Resul
     } else {
         String::new()
     };
-    let mut params = params.clone();
     params["overwrite"] = json!(true);
-    if assets {
-        params["__assets"] = json!(true);
-    }
-    dialogs::confirm::ask(app, &message, &detail, "file.exportForScreens", params);
-    Ok(Some(json!({ "pending": dialogs::confirm::KIND })))
+    dialogs::confirm::ask(app, &message, &detail, command, params);
+    json!({ "pending": dialogs::confirm::KIND })
 }
 
 /// Place a file's bytes (no path, so embedded) centred in the view: `file.place`.

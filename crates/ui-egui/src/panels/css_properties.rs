@@ -10,6 +10,7 @@ use std::sync::Arc;
 use egui::text::{LayoutJob, TextFormat};
 use egui::{FontId, Ui};
 use serde_json::{Value, json};
+use vectnor_engine::cmd::{css::image_paths, fileio};
 use vectnor_svg::{CssOptions, CssUnits};
 
 use super::{pstate, set_pstate};
@@ -187,20 +188,26 @@ pub(crate) fn copy(app: &mut VectnorApp, p: &Value) -> Result<Value, String> {
 
 /// `css.exportFile {path?, scope?, …css.selection options}`: `css.export` written to `path`, else
 /// a picked file (the web downloads it), its pictures next to it → `{path, rules, images}`.
+/// Pictures already there are asked about first (unless `overwrite` is given): `{pending}`.
 pub(crate) fn export_file(app: &mut VectnorApp, p: &Value) -> Result<Value, String> {
     let mut q = p.clone();
     let path = q.as_object_mut().and_then(|o| o.remove("path")).and_then(|v| v.as_str().map(str::to_string));
     let r = app.session.execute("css.export", &q).map_err(|e| e.to_string())?;
     let path = io::target_path(app, path, "css")?;
+    let pictures: Vec<(&str, &str)> =
+        r["images"].as_array().into_iter().flatten().filter_map(|im| Some((im["name"].as_str()?, im["dataBase64"].as_str()?))).collect();
+    let images = image_paths(&path, pictures.iter().map(|(name, _)| *name));
+    if !io::is_web(app) && !q["overwrite"].as_bool().unwrap_or(false) {
+        let there = fileio::files_there(fileio::folder_of(&path), images.iter().cloned()).map_err(|e| e.to_string())?;
+        if !there.is_empty() {
+            q["path"] = json!(path);
+            return Ok(io::ask_to_replace(app, &there, "css.exportFile", q));
+        }
+    }
     io::write_to(&mut app.services, &path, r["data"].as_str().unwrap_or_default().as_bytes())?;
-    let folder = std::path::Path::new(&path).parent().map(std::path::Path::to_path_buf);
-    let mut images = Vec::new();
-    for im in r["images"].as_array().into_iter().flatten() {
-        let (Some(name), Some(data)) = (im["name"].as_str(), im["dataBase64"].as_str()) else { continue };
+    for (at, (_, data)) in images.iter().zip(&pictures) {
         let bytes = vectnor_format::base64_decode(data).ok_or("the export returned unreadable data")?;
-        let at = folder.as_ref().map_or_else(|| name.to_string(), |f| f.join(name).to_string_lossy().into_owned());
-        io::write_to(&mut app.services, &at, &bytes)?;
-        images.push(at);
+        io::write_to(&mut app.services, at, &bytes)?;
     }
     app.status(format!("Exported {path}"));
     Ok(json!({ "path": path, "rules": r["rules"], "images": images }))

@@ -101,3 +101,20 @@ fn copy_and_export_go_through_the_ui_commands() {
     assert!(css.contains(".rectangle {") && css.contains("background-image: url(path.png);"), "{css}");
     assert!(log[1].1.starts_with(b"\x89PNG"));
 }
+
+#[test]
+fn pictures_already_next_to_the_sheet_are_asked_about() {
+    let (mut app, log) = app();
+    app.run("shape.star", json!({"cx": 100, "cy": 50, "radius1": 30, "radius2": 15})).unwrap();
+    let dir = vectnor_testkit::temp_dir("css-there");
+    std::fs::write(dir.join("path.png"), "mine").unwrap();
+    let p = json!({"path": dir.join("site.css").to_string_lossy(), "scope": "all", "rasterize": true});
+    let r = app.run("css.exportFile", p).unwrap();
+    assert_eq!(r["pending"], crate::dialogs::confirm::KIND);
+    assert_eq!(app.ui.dialog.as_ref().unwrap().str("message"), "Replace “path.png”, which is already in the folder?");
+    assert!(log.borrow().is_empty(), "nothing is written before OK");
+    crate::dialogs::confirm(&mut app).unwrap();
+    assert_eq!(log.borrow().len(), 2);
+    assert!(app.ui.dialog.is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}

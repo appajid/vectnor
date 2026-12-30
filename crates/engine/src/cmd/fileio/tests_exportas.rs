@@ -117,3 +117,32 @@ fn formats_list_use_artboards() {
     }
     assert!(opts("vectnor").get("useArtboards").is_none());
 }
+
+/// Files the export names itself (one per artboard, image maps) aren't replaced unasked.
+#[test]
+fn files_already_beside_the_path_are_kept_unless_overwrite() {
+    let mut s = session(60.0, 40.0, 3);
+    let dir = tmp_dir("there");
+    let (path, kept, fresh) = (dir.join("Logo.png"), dir.join("Logo-Artboard-2.png"), dir.join("Logo-Artboard-1.png"));
+    std::fs::write(&kept, "mine").unwrap();
+    let mut p = json!({"path": path.to_string_lossy(), "useArtboards": true});
+    let e = s.execute("document.export", &p).unwrap_err().to_string();
+    assert!(e.contains("already in the folder: Logo-Artboard-2.png.") && e.contains("overwrite: true"), "{e}");
+    assert_eq!(std::fs::read(&kept).unwrap(), b"mine");
+    assert!(!fresh.exists(), "nothing written");
+    p["overwrite"] = json!(true);
+    s.execute("document.export", &p).unwrap();
+    assert_eq!(rgba(&std::fs::read(&kept).unwrap()).dimensions(), (60, 40));
+    // One file goes where it was asked to, replacing what is there.
+    let one = json!({"path": kept.to_string_lossy()});
+    s.execute("document.export", &one).unwrap();
+    s.execute("document.export", &one).unwrap();
+    // An image map beside it.
+    s.execute("shape.rectangle", &json!({"x": 5, "y": 5, "width": 20, "height": 20})).unwrap();
+    s.execute("attributes.set", &json!({"url": "https://example.com/", "imageMap": "rectangle"})).unwrap();
+    std::fs::write(dir.join("map.html"), "mine").unwrap();
+    let map = json!({"path": dir.join("map.jpg").to_string_lossy(), "imageMap": "client"});
+    let e = s.execute("document.export", &map).unwrap_err().to_string();
+    assert!(e.contains("map.html") && !dir.join("map.jpg").exists(), "{e}");
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -126,12 +126,16 @@ fn confirm(app: &mut VectnorApp, d: &Dialog) -> Result<Value, String> {
         return Ok(json!({ "remembered": true }));
     }
     let r = save(app, p)?;
-    app.ui.dialog = None;
+    // While it asks about files already there, that question took this dialog's place.
+    if r.get("pending").is_none() {
+        app.ui.dialog = None;
+    }
     Ok(r)
 }
 
 /// `file.saveForWeb` with settings: write the files (`path`, else a picked file: the page with HTML
-/// output, else the image); the web downloads them.
+/// output, else the image); the web downloads them. Files beside it that are there already are
+/// asked about first (unless `overwrite` is given): `{pending}`.
 pub(crate) fn save(app: &mut VectnorApp, mut p: Value) -> Result<Value, String> {
     // Bad settings never open a save panel.
     let s = app.session.web_settings(&p)?;
@@ -153,7 +157,10 @@ pub(crate) fn save(app: &mut VectnorApp, mut p: Value) -> Result<Value, String> 
     if let Some(o) = p.as_object_mut() {
         o.insert("path".into(), json!(path));
     }
-    let r = app.run("document.exportForWeb", p)?;
+    let r = io::export_or_ask(app, "document.exportForWeb", p, "file.saveForWeb")?;
+    if r.get("pending").is_some() {
+        return Ok(r);
+    }
     let n = r["files"].as_array().map_or(0, Vec::len);
     app.status(if n > 1 { format!("Saved {n} files beside {path}") } else { format!("Saved {path}") });
     Ok(r)
@@ -172,6 +179,8 @@ pub(crate) fn browser_preview(app: &mut VectnorApp, p: &Value) -> Result<Value, 
     if let Some(o) = q.as_object_mut() {
         o.insert("path".into(), json!(path));
         o.insert("output".into(), json!("html"));
+        // The last preview's files, in a folder of the app's own.
+        o.insert("overwrite".into(), json!(true));
     }
     app.run("document.exportForWeb", q)?;
     app.open_url(&io::file_url(&path));

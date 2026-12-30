@@ -10,7 +10,7 @@ mod colorcmds;
 pub mod colormgmt;
 pub mod colortheme;
 mod create;
-mod css;
+pub mod css;
 mod cut;
 pub(crate) mod distortcmds;
 mod docinfo;
