@@ -91,7 +91,7 @@ impl Encoded {
     /// under their own names, then the image maps as `{image stem}.html` or `.map`.
     pub fn named<'a>(&'a self, doc: &Document, path: &str) -> Vec<(String, Cow<'a, [u8]>)> {
         // Siblings keep the path's own separators (this runs on every platform and on the web).
-        let dir = &path[..path.rfind(['/', '\\']).map_or(0, |i| i + 1)];
+        let dir = super::folder_of(path);
         let sibling = |name: &str| format!("{dir}{name}");
         let mut out: Vec<(String, Cow<[u8]>)> = match self.files.as_slice() {
             [(_, bytes)] => vec![(path.to_string(), Cow::Borrowed(bytes.as_slice()))],

@@ -2030,7 +2030,9 @@ files in `Links/` (relinked: the packaged document points at the copies; the ope
 type uses in `Fonts/` (fonts whose licence doesn't allow embedding are listed in `skippedFonts` instead) and
 `<document> Report.txt`. A placed `.vcnr` document is packaged with its own linked files and fonts, relinked to
 the copies (each file copied once); one that can't be read is copied as it is, and a cycle of placed documents or one
-past the nesting limit stops there, each with a line in `warnings` and the report. Every option defaults to true. Without `folder` (the web, or an agent that wants the bytes) the
+past the nesting limit stops there, each with a line in `warnings` and the report. Every option defaults to true.
+When files it would write are already in `folder/name`, nothing is written and the error names them; `overwrite: true`
+replaces them. Without `folder` (the web, or an agent that wants the bytes) the
 result carries the same files as a zip (`{name: "<name>.zip", dataBase64}`, entries under `<name>/`).
 
 `document.info {selectionOnly?, category?, format?: "text"}` adds `sections` (`[{id, title, rows: [[label, value]]}]`:
@@ -2278,7 +2280,9 @@ transparent, webShift, sort}`; for JPEG `quality`, `progressive`, `optimized`, `
 GIF/JPEG comment; `convertToSrgb` marks PNGs as sRGB. With slices (`slice.list`) each image slice becomes
 `images/<slice name>.<ext>` (`slices: selected` writes the selected ones, `none` one image); `output: html` adds
 `<stem>.html` placing them, with each slice's URL, target, alt text and status message, and No Image / HTML Text cells.
-Without `path` the files come back as `{name, dataBase64}`.
+Without `path` the files come back as `{name, dataBase64}`. When files it would write besides `path` itself are already
+there, nothing is written and the error names them; `overwrite: true` replaces them (also for the files
+`document.export` writes beside its `path`: one per artboard, linked images, image maps).
 
 `document.exportForWeb.preview` returns what Save writes for the same settings without writing it: `bytes` (the exact
 file size), `seconds` to download at `kbps` (default 56.6), the size, and for palette formats the colour table
@@ -2331,7 +2335,8 @@ says when CSS can't describe the art exactly (`unsupported`: other shapes, image
 written as its box, or with `rasterize: true` as `background-image: url(<class>.png)`. `units` is `px` (1 px per
 point, as in SVG export), `pt`, `mm`, `cm` or `in`; `unnamed: false` leaves out unnamed objects (counted in
 `skipped`). `css.generate` does the same for the whole document, and `css.export {path?, scope?: selection|all}`
-writes the `.css` file with the PNGs of rasterized art next to it (no path: `data` and `images` as base64). In the app,
+writes the `.css` file with the PNGs of rasterized art next to it (no path: `data` and `images` as base64); when such a PNG is
+already there, nothing is written and the error names it, unless `overwrite: true` is given. In the app,
 `css.copy` copies the CSS and `css.exportFile` writes it through a save panel (the web downloads it).
 
 ```json

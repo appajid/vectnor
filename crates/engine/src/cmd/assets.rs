@@ -68,6 +68,7 @@ pub fn specs() -> Vec<CommandSpec> {
 fn of_cmd(cmd: &str, e: EngineError) -> EngineError {
     match e {
         EngineError::BadParams { msg, .. } => bad(cmd, msg),
+        EngineError::FilesThere { files, .. } => EngineError::FilesThere { cmd: cmd.into(), files },
         e => e,
     }
 }

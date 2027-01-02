@@ -16,7 +16,8 @@ use super::super::*;
 use super::encode::single_artboard;
 use super::export::{isolated, without_artboards};
 use super::{
-    ARTBOARD_PARAMS, ArtboardPick, Format, artboard_file_names, create_dir, encode, is_there, unique_file_names, writable, write_file, write_new_file,
+    ARTBOARD_PARAMS, ArtboardPick, Format, artboard_file_names, create_dir, encode, files_there, unique_file_names, writable, write_file,
+    write_new_file,
 };
 
 const C: &str = "document.exportForScreens";
@@ -359,10 +360,7 @@ pub(crate) fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let job = Job::of(s, p)?;
     let there = job.replaced()?;
     if !there.is_empty() {
-        let shown: Vec<&str> = there.iter().take(3).map(String::as_str).collect();
-        let more = there.len() - shown.len();
-        let more = if more > 0 { format!(" and {more} more") } else { String::new() };
-        return Err(bad(C, format!("already in the folder: {}{more}. Nothing was exported; give overwrite: true to replace them", shown.join(", "))));
+        return Err(EngineError::FilesThere { cmd: C.into(), files: there });
     }
     job.write()
 }
@@ -417,7 +415,7 @@ impl Job {
             self.each_file(&mut out)?;
             out.names
         };
-        Ok(names.into_iter().filter(|n| is_there(&format!("{dir}/{n}"))).collect())
+        files_there(dir, names.iter().map(|n| format!("{dir}/{n}")))
     }
 
     /// What goes before every file name (a prefix names files, not folders).

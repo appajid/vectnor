@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use vectnor_doc::NodeId;
 use vectnor_svg::{CssOptions, CssSheet, css_rules};
 
-use super::fileio::{default_name, encode, isolated, write_file};
+use super::fileio::{Writing, default_name, encode, folder_of, isolated};
 use super::*;
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -27,7 +27,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export CSS",
             [],
             None,
-            "{path?, scope?: selection|all (default selection; ids? picks the objects), …css.selection options} write the CSS (css.selection, or css.generate for all) to path and, with rasterize, each picture its rules refer to next to it (PNG of the object's visual bounds, 1 px per point) → {path, bytes, rules: n, images: [path…], warnings}; no path → {data: the CSS, name: <document>.css, rules, images: [{name, dataBase64}], warnings}",
+            "{path?, scope?: selection|all (default selection; ids? picks the objects), overwrite?: false, …css.selection options} write the CSS (css.selection, or css.generate for all) to path and, with rasterize, each picture its rules refer to next to it (PNG of the object's visual bounds, 1 px per point; pictures already there: an error that names them, and nothing is written, unless overwrite: true) → {path, bytes, rules: n, images: [path…], warnings}; no path → {data: the CSS, name: <document>.css, rules, images: [{name, dataBase64}], warnings}",
             has_doc,
             export
         ),
@@ -82,6 +82,12 @@ fn generate(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(result(&sheet(s, p, ids, "css.generate")?))
 }
 
+/// Where the pictures `names` of a style sheet at `path` go: next to it.
+pub fn image_paths<'a>(path: &str, names: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let folder = std::path::Path::new(path).parent();
+    names.into_iter().map(|name| folder.map_or_else(|| name.to_string(), |f| f.join(name).to_string_lossy().into_owned())).collect()
+}
+
 fn export(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "css.export";
     let ids = match str_param(p, "scope").unwrap_or("selection") {
@@ -110,13 +116,11 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let n = sheet.rules.len();
     match str_param(p, "path") {
         Some(path) => {
-            write_file(path, css.as_bytes())?;
-            let folder = std::path::Path::new(path).parent();
-            let mut written = Vec::new();
-            for (name, bytes) in &images {
-                let at = folder.map_or_else(|| name.to_string(), |f| f.join(name).to_string_lossy().into_owned());
-                write_file(&at, bytes)?;
-                written.push(at);
+            let written = image_paths(path, images.iter().map(|(name, _)| name.as_str()));
+            let mut writing = Writing::start(C, folder_of(path), written.iter().cloned(), Some(path), bool_or(p, "overwrite", false))?;
+            writing.write(path, css.as_bytes())?;
+            for (at, (_, bytes)) in written.iter().zip(&images) {
+                writing.write(at, bytes)?;
             }
             Ok(json!({ "path": path, "bytes": css.len(), "rules": n, "images": written, "warnings": sheet.warnings }))
         }

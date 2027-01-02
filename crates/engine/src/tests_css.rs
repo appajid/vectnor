@@ -115,3 +115,25 @@ fn export_to_a_path_puts_the_pictures_next_to_the_sheet() {
     assert!(std::fs::read(&png).unwrap().starts_with(b"\x89PNG"));
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn pictures_already_next_to_the_sheet_are_kept_unless_overwrite() {
+    let mut s = session();
+    run(&mut s, "shape.star", json!({"cx": 100, "cy": 50, "radius1": 30, "radius2": 15}));
+    let dir = std::env::temp_dir().join(format!("vectnor-css-there-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (sheet, png) = (dir.join("site.css"), dir.join("path.png"));
+    std::fs::write(&png, "mine").unwrap();
+    let mut p = json!({"path": sheet.to_string_lossy(), "rasterize": true});
+    let e = s.execute("css.export", &p).unwrap_err().to_string();
+    assert!(e.contains("already in the folder: path.png."), "{e}");
+    assert_eq!(std::fs::read(&png).unwrap(), b"mine");
+    assert!(!sheet.exists(), "nothing written");
+    p["overwrite"] = json!(true);
+    run(&mut s, "css.export", p);
+    assert!(sheet.exists() && std::fs::read(&png).unwrap().starts_with(b"\x89PNG"));
+    // The sheet alone replaces the sheet it names.
+    run(&mut s, "css.export", json!({"path": sheet.to_string_lossy()}));
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -483,7 +483,7 @@ impl SaveJob {
         let warnings = std::mem::take(&mut enc.warnings);
         let extra = json!({ "format": plan.format.id, "warnings": warnings });
         let Some(path) = &plan.path else {
-            let mut out = write_encoded(None, &plan.name, doc, &enc, extra)?;
+            let mut out = write_encoded(None, &plan.name, doc, &enc, false, extra)?;
             out["name"] = json!(plan.name);
             if let Some(folder) = &plan.folder {
                 out["folder"] = json!(folder);

@@ -23,8 +23,13 @@ code is written for this tree; the upstream changes named were read for the beha
 Behaviour that changes for scripts: `document.exportForScreens` and `assets.export` into a folder that holds
 the files already need `overwrite: true`.
 
-Not covered: Package, Save for Web and CSS export still replace files beside the one picked. The clipboard on
-Windows and macOS was type-checked, not run.
+Since 2026-12-30 the same holds for the files Package, Save for Web, CSS export and Export As (one file per
+artboard, linked images, image maps) write under names of their own: the app asks, and `file.package`,
+`document.exportForWeb`, `css.export` and `document.export` refuse and name the files unless `overwrite: true` is
+given (`vectnor-cli convert --overwrite`). The file picked, or given as `path`, is still replaced.
+
+Not covered: Save As with a file per artboard or linked images still replaces files beside the one picked. The
+clipboard on Windows and macOS was type-checked, not run.
 
 All eight CI gates pass on Linux: 5,379 tests passed, none failed, 4 existing ignored. The Windows and macOS
 targets type-check.

@@ -139,3 +139,23 @@ fn package_without_a_location_says_so() {
     assert!(confirm(&mut app).is_err());
     assert!(app.ui.dialog.is_some(), "stays open");
 }
+
+#[test]
+fn files_already_in_the_package_folder_are_asked_about() {
+    let dir = Folder::new("there");
+    let mut app = saved(&dir);
+    let root = dir.0.join("card Folder");
+    let kept = root.join("Links/pic.png");
+    std::fs::create_dir_all(root.join("Links")).unwrap();
+    std::fs::write(&kept, "mine").unwrap();
+    app.run("ui.packageDialog", json!({})).unwrap();
+    assert_eq!(confirm(&mut app).unwrap()["pending"], confirm::KIND);
+    let d = app.ui.dialog.as_ref().unwrap();
+    assert_eq!(d.str("message").replace('\\', "/"), "Replace “Links/pic.png”, which is already in the folder?");
+    assert_eq!(std::fs::read(&kept).unwrap(), b"mine");
+    assert!(!root.join("card.vcnr").exists(), "nothing is written before OK");
+    // OK packages, then offers to show the folder as usual.
+    confirm(&mut app).unwrap();
+    assert!(root.join("card.vcnr").is_file() && std::fs::read(&kept).unwrap() != b"mine");
+    assert_eq!(app.ui.dialog.as_ref().unwrap().str("__command"), "file.showPackage");
+}

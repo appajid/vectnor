@@ -351,3 +351,25 @@ fn run_with_a_closed_stdout_ends_quietly_and_finishes_the_batch() {
     let out = Command::new(BIN).args(["run", "--cmd", "not-a-command"]).stdout(Stdio::null()).output().unwrap();
     assert!(!out.status.success());
 }
+
+#[test]
+fn convert_keeps_files_beside_out_unless_overwrite() {
+    let (doc, out_file) = (tmp("there.vcnr"), tmp("there.svg"));
+    let kept = out_file.with_file_name(format!("{}-Artboard-2.svg", out_file.file_stem().unwrap().to_str().unwrap()));
+    let made = Command::new(BIN)
+        .args(["run", "--cmd", "file.new", "--params", r#"{"width":20,"height":20,"artboards":2}"#, "--export", doc.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    std::fs::write(&kept, "mine").unwrap();
+    let convert = |more: &[&str]| {
+        Command::new(BIN).args(["convert", doc.to_str().unwrap(), out_file.to_str().unwrap(), "--range", "1-2"]).args(more).output().unwrap()
+    };
+    let r = convert(&[]);
+    let e = String::from_utf8_lossy(&r.stderr).into_owned();
+    assert!(!r.status.success() && e.contains("already in the folder"), "{e}");
+    assert_eq!(std::fs::read(&kept).unwrap(), b"mine");
+    let r = convert(&["--overwrite"]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert_ne!(std::fs::read(&kept).unwrap(), b"mine");
+}

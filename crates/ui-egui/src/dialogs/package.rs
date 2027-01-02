@@ -5,7 +5,7 @@
 //!
 //! Fields: `folder` (the location), `name` (the package folder), `copyLinks`, `linksFolder`,
 //! `relink`, `copyFonts`, `report`. OK runs `file.package` with them, then offers to show the
-//! package folder (`file.showPackage`).
+//! package folder (`file.showPackage`). Files already in the package folder are asked about first.
 
 use serde_json::{Value, json};
 
@@ -95,11 +95,15 @@ fn body(app: &mut VectnorApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
 }
 
 fn confirm(app: &mut VectnorApp, d: &Dialog) -> Result<Value, String> {
-    let mut params = Value::Object(d.fields.clone());
+    package(app, Value::Object(d.fields.clone()))
+}
+
+/// Package with `file.package` params (the dialog's fields, and `overwrite` once asked).
+pub(crate) fn package(app: &mut VectnorApp, mut params: Value) -> Result<Value, String> {
     let web = downloads(app);
     if web {
         params["folder"] = Value::Null;
-    } else if d.str("folder").trim().is_empty() {
+    } else if params["folder"].as_str().unwrap_or_default().trim().is_empty() {
         return Err("choose a location for the package".into());
     }
     // The package holds the document as saved.
@@ -110,7 +114,10 @@ fn confirm(app: &mut VectnorApp, d: &Dialog) -> Result<Value, String> {
             return Ok(r);
         }
     }
-    let r = app.run("file.package", params)?;
+    let r = io::export_or_ask(app, "file.package", params, "ui.packageDialog")?;
+    if r.get("pending").is_some() {
+        return Ok(r);
+    }
     app.ui.dialog = None;
     let n = r["files"].as_array().map_or(0, Vec::len);
     let missing = r["missingLinks"].as_array().map_or(0, Vec::len);
