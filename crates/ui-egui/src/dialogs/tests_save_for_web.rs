@@ -136,6 +136,10 @@ fn preview_in_browser_opens_the_page() {
     assert!(std::fs::read_to_string(&page).unwrap().contains("images/Untitled-1.jpg"));
     let log = log.borrow();
     assert!(log.last().unwrap().starts_with("open file://") && log.last().unwrap().ends_with("Untitled-1.html"), "{log:?}");
+    // Previewed again without asking about the last preview's files. (Only this test previews: the
+    // folder is shared.)
+    drop(log);
+    assert!(app.run("file.saveForWeb.browser", json!({"format": "jpg"})).unwrap().get("pending").is_none());
 }
 
 #[test]
@@ -165,9 +169,5 @@ fn images_already_beside_the_page_are_asked_about() {
     confirm(&mut app).unwrap();
     assert!(std::fs::read(&kept).unwrap().starts_with(b"GIF89a") && dir.join("Untitled-1.html").exists());
     assert!(app.ui.dialog.is_none());
-    // Previewed again and again without asking.
-    for _ in 0..2 {
-        assert!(app.run("file.saveForWeb.browser", json!({})).unwrap().get("pending").is_none());
-    }
     let _ = std::fs::remove_dir_all(dir);
 }
